@@ -1,7 +1,7 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
     "gameVersion":  "0.3.5i",
-    "updatedAt":  "2026-12-26 18:50",
+    "updatedAt":  "2026-12-26 18:53",
     "mods":  [
                  {
                      "order":  1,
@@ -50,12 +50,12 @@
                      "id":  "tao_hoa_thien_sinh",
                      "slug":  "tao-hoa-thien-sinh",
                      "name":  "Tạo Hóa Thiên Sinh",
-                     "version":  "1.1.1",
+                     "version":  "1.1.2",
                      "gameVersion":  "0.3.5i",
                      "group":  "rules",
                      "affectsRules":  true,
                      "zip":  "latest/tao-hoa-thien-sinh.zip",
-                     "size":  26857,
+                     "size":  26865,
                      "where":  "Nút Định Thiên Sinh ở màn Khởi đầu \u0026 Bến Vong Xuyên",
                      "summary":  "Chọn sẵn linh căn, thể chất, huyết mạch, xuất thân, gia phả, nghề và hành trang trước khi vào kiếp."
                  },
