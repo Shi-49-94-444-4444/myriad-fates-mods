@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Gắn thẻ rủi ro và tóm tắt kết quả dưới từng lựa chọn sự kiện, có đường phân tách rõ từng mục.
-  Rê chuột vào chỉ số, vật phẩm, thương thế hay đối thủ để xem giải thích ngay; bấm Chi tiết để xem đủ các nhánh. Không khóa Tỉ thí và tự nhường nếu Trợ Lý Mèo đang bật Hé lộ.
+  Hiện mức rủi ro và tóm tắt kết quả dưới mỗi lựa chọn sự kiện. Rê chuột vào chỉ số, vật phẩm, thương thế hay đối thủ để xem giải thích ngay, bấm Chi tiết để xem đủ các nhánh. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

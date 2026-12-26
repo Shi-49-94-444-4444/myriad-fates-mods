@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Gắn nút Giá bán ngay cạnh đầu Túi đồ, dòng giá bán cao nhất trong thẻ vật phẩm và bảng chênh giá khi vào thành, trấn.
-  Tìm tuyến buôn đặc sản lời nhất, chỉ rõ thành thu mua đồ trong túi cao nhất và báo vùng đang bão hòa hàng. Chỉ đọc dữ liệu, không khóa Tỉ thí.
+  Xem tuyến buôn đặc sản lời nhất, nơi thu mua đồ trong túi giá cao nhất và vùng đang bão hòa. Mở từ nút Giá bán cạnh Dọn túi hoặc khi vào thành, trấn. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

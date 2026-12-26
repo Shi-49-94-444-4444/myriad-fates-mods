@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Mở rộng chặng đường sau Hóa Thần với 3 đại cảnh giới (Luyện Hư, Hợp Thể, Đại Thừa), mỗi cảnh giới có cơ chế chiến đấu và tu luyện riêng.
-  Gồm 3 bậc trang bị mới có hiệu ứng ánh sắc riêng (Thánh phẩm kim sắc, Chí Bảo xích sắc, Đạo Bảo vô sắc ngũ thái), 29 vật phẩm, 3 bộ trang bị, 3 đan phương, 8 yêu thú và mật cảnh Thái Hư Cổ Chiến Trường mở từ Động phủ.
+  Thêm 3 cảnh giới sau Hóa Thần (Luyện Hư, Hợp Thể, Đại Thừa) có cơ chế riêng, 3 bậc đồ mới (Thánh phẩm, Chí Bảo, Đạo Bảo), 29 vật phẩm, 3 bộ trang bị, 8 yêu thú và mật cảnh Thái Hư mở từ Động phủ.
 realms:
   - id: luyen_hu
     ten: Luyện Hư

@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Gắn nút Gia tộc & Sử ký ngay trên màn Nhân mạch và dòng thọ nguyên trên thẻ từng người thân.
-  Cảnh báo khi cha mẹ, đạo lữ hoặc con cái sắp hết thọ hay bị thương, đồng thời tự ghi lại các dấu mốc của kiếp để xuất file .html cổ thư hoặc .md. Không khóa Tỉ thí.
+  Theo dõi tuổi thọ, thương thế của người thân và tự ghi Biên Niên Sử xuất ra file HTML hoặc Markdown. Mở từ nút Gia tộc & Sử ký trên màn Nhân mạch. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

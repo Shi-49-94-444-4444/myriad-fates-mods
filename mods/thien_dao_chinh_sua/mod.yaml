@@ -6,9 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Bảng tùy chỉnh trực tiếp trong kiếp (gắn nút Chỉnh nhanh trên màn Nhân vật và 4 nút nhanh trên thẻ NPC):
-  - Tiện ích (×1 đến ×10): tốc độ đi đường, mở rộng 5 loại túi và kho (tự khóa mức thấp để không mất đồ), chỉnh lượng đồ rơi và tỉ lệ đồ hiếm.
-  - Nhân vật, Bảo khố, Nghề, Dị hỏa, Bản mệnh, Ngự linh, Tông môn, Nhân mạch và dịch chuyển bản đồ.
+  Chỉnh trực tiếp trong kiếp: tốc độ đi đường, sức chứa túi/kho, tỉ lệ rơi đồ, cảnh giới, vật phẩm, nghề, dị hỏa, ngự linh, tông môn, NPC và dịch chuyển. Mở từ nút Chỉnh nhanh trên màn Nhân vật hoặc 4 nút nhanh trên thẻ NPC.
 styles:
   - ui/main.css
 script: main.js

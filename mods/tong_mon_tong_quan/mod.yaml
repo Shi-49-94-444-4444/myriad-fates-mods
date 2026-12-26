@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Theo dõi tông môn và thử sức bộ trận ngay trên thanh Kinh mạch, khung Tông môn và thẻ NPC đồng môn.
-  Xem ngân khố, nghị sự, oán khí đệ tử, báo động vây sơn và đấu thử 1, 5 hoặc 10 trận với bất kỳ đối thủ nào mà không mất khí huyết hay thời gian. Chỉ đọc dữ liệu, không khóa Tỉ thí.
+  Theo dõi ngân khố, nghị sự, oán khí đệ tử, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất máu hay thời gian. Mở từ thanh Kinh mạch hoặc khi vào Tông môn. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

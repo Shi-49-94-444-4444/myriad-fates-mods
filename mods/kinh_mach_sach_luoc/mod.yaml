@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Gắn nút Gợi ý trận và Bộ trận ngay trên thanh công cụ Kinh mạch.
-  Khóa giữ các mảnh muốn cố định, so sánh trực tiếp hơn-thua theo 4 hướng (Công kích, Tu luyện, Phòng thủ, Cân bằng) rồi tự quyết có áp dụng hay không, kèm sổ lưu bộ trận riêng cho từng kiếp. Không khóa Tỉ thí.
+  So sánh cách xếp kinh mạch theo 4 hướng (giữ nguyên các mảnh đã khóa) và lưu bộ trận riêng cho từng kiếp. Mở từ nút Gợi ý trận và Bộ trận trên thanh Kinh mạch. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

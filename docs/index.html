@@ -310,16 +310,16 @@
 
       <div class="guide">
         <div class="guide-step">
-          <strong>1. Cài lần đầu từ link</strong>
-          Bấm "Chép link cài" ở từng mod bên dưới. Trong game mở Cấu hình → Mods → Cài mod → dán vào ô "Dán link tới .zip / .js" rồi bấm Cài.
+          <strong>1. Cài bằng link</strong>
+          Chép link mod bên dưới, rồi vào game chọn Cấu hình → Mods → Cài mod và dán vào ô cài từ link.
         </div>
         <div class="guide-step">
-          <strong>2. Cập nhật không cần gỡ mod cũ</strong>
-          Khi có bản mới, mở Cấu hình → Mods, bấm vào tên mod rồi chọn "Kiểm bản mới" → "Lên bản mới". Game tự ghi đè và giữ nguyên tùy chọn cũ.
+          <strong>2. Cập nhật trong game</strong>
+          Khi có bản mới, bấm vào tên mod trong game rồi chọn "Kiểm bản mới" → "Lên bản mới", không cần gỡ cài lại.
         </div>
         <div class="guide-step">
-          <strong>3. Thứ tự và Tỉ thí online</strong>
-          Xếp đúng thứ tự từ 1 đến 11. Nếu muốn vào Tỉ thí online với người khác, chỉ cần tắt nhóm 1–5 và giữ bật nhóm 6–11.
+          <strong>3. Thứ tự và Tỉ thí</strong>
+          Xếp đúng từ 1 đến 11. Muốn đánh Tỉ thí online thì tắt nhóm 1–5, nhóm 6–11 vẫn bật bình thường.
         </div>
       </div>
 
@@ -327,16 +327,16 @@
         <div class="filters" id="filters">
           <button type="button" class="btn is-on" data-filter="all">Tất cả (11)</button>
           <button type="button" class="btn" data-filter="rules">Mở rộng & Tùy chỉnh (5)</button>
-          <button type="button" class="btn" data-filter="support">Hỗ trợ chỉ đọc · Không khóa Tỉ thí (6)</button>
+          <button type="button" class="btn" data-filter="support">Hỗ trợ · Không khóa Tỉ thí (6)</button>
         </div>
-        <button type="button" class="btn btn-primary" id="copyAllBtn">Chép cả 11 link theo thứ tự</button>
+        <button type="button" class="btn btn-primary" id="copyAllBtn">Chép cả 11 link</button>
       </div>
     </header>
 
     <main id="modContainer"></main>
 
     <footer>
-      Địa chỉ link mỗi mod giữ cố định nên sau này chỉ cần bấm "Kiểm bản mới" ngay trong game. Nếu có dùng Vạn Kiếp Họa Đồ Giám hoặc Trợ Lý Mèo, đặt hai mod đó lên trước số 1.
+      Link từng mod giữ cố định nên về sau chỉ cần bấm "Kiểm bản mới" trong game. Nếu có dùng Họa Đồ Giám hay Trợ Lý Mèo thì kéo hai mod đó lên trên số 1.
     </footer>
   </div>
 
@@ -407,7 +407,7 @@
 
       const ruleBadge = document.createElement('span');
       ruleBadge.className = 'badge ' + (m.affectsRules ? 'is-rules' : 'is-safe');
-      ruleBadge.textContent = m.affectsRules ? 'Đổi luật (tạm khóa Tỉ thí)' : 'Chỉ đọc · Không khóa Tỉ thí';
+      ruleBadge.textContent = m.affectsRules ? 'Sửa luật (khóa Tỉ thí)' : 'Không khóa Tỉ thí';
       top.append(titleWrap, ruleBadge);
 
       const sum = document.createElement('p');
@@ -451,8 +451,8 @@
 
       const list = manifestData.mods || [];
       const groups = [
-        { key: 'rules', title: 'Nhóm 1 (Thứ tự 1–5): Mở rộng cảnh giới, biến thể đồ & tùy chỉnh' },
-        { key: 'support', title: 'Nhóm 2 (Thứ tự 6–11): Hỗ trợ chỉ đọc — Không khóa Tỉ thí' },
+        { key: 'rules', title: 'Nhóm 1–5: Mở rộng & Tùy chỉnh' },
+        { key: 'support', title: 'Nhóm 6–11: Hỗ trợ (không khóa Tỉ thí)' },
       ];
 
       for (const g of groups) {

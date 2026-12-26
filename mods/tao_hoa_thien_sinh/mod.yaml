@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Chọn sẵn nhân vật trước khi mở kiếp mới và gỡ giới hạn điểm ở Bến Vong Xuyên.
-  Chọn tự do Linh căn, hệ ngũ hành hoặc biến dị, 20 Thể chất, 16 Huyết mạch Yêu tộc (có thể bật Đa Thể Chất), 24 Xuất thân, Gia phả, 6 Chỉ số, Nghề và Hành trang khởi đầu. Mở ngay từ nút Định Thiên Sinh ở màn Khởi đầu.
+  Chọn sẵn linh căn, thể chất, huyết mạch (hỗ trợ Đa Thể Chất), xuất thân, gia phả, chỉ số, nghề và hành trang trước khi mở kiếp mới. Mở từ nút Định Thiên Sinh ở màn Khởi đầu.
 styles:
   - ui/main.css
 script: main.js

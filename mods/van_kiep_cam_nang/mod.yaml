@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Sổ tay tra nhanh ngoại tuyến và máy tính tỉ lệ trực tiếp cho Đột phá, 4 nghề Luyện chế (Đan, Phù, Bảo, Trận), Dị hỏa và Ngự linh.
-  Tự đọc nhân vật để nhắc điểm dễ hớ đúng lúc ngay tại màn Đột phá, Luyện chế, Dị hỏa và Ngự linh. Chỉ đọc dữ liệu, không khóa Tỉ thí.
+  Sổ tay tra nhanh ngoại tuyến và tính % trực tiếp cho đột phá, 4 nghề luyện chế, dị hỏa và ngự linh. Kèm nhắc các điểm dễ hớ theo nhân vật hiện tại. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

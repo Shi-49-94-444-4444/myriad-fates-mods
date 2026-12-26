@@ -6,9 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Thêm hai tùy chọn lối chơi bật/tắt riêng trong cài đặt mod:
-  - Chu Kỳ Linh Khí: luân phiên giữa Linh Khí Phục Tô, Bình Hòa và Mạt Pháp theo vòng 50, 100 hoặc 150 năm, ảnh hưởng tới linh khí, đột phá, yêu thú, đồ rơi và giá thị trường.
-  - Nhất Kiếp Thành Tiên: đi đường nhanh gấp đôi, tăng tỉ lệ đột phá, tăng đồ rơi hiếm và mở thêm 1 ô kinh mạch mỗi tiểu cảnh.
+  Thêm Chu Kỳ Linh Khí (Phục Tô, Bình Hòa, Mạt Pháp theo vòng 50 / 100 / 150 năm) và chế độ Nhất Kiếp Thành Tiên. Bật hoặc tắt riêng từng mục trong cài đặt mod.
 options:
   - key: bat_chu_ky
     label: Bật Chu Kỳ Linh Khí Đại Lục

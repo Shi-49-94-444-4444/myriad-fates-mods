@@ -6,8 +6,7 @@ game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Công pháp và pháp khí mới nhận có cơ hội kèm thêm 1 dòng Linh Vận thuộc 3 bậc: Linh Ấn, Đạo Vận hoặc Thái Cổ Ấn.
-  Đồ đã khắc ấn giữ nguyên ô kinh mạch và chiêu gốc, chỉ thêm chỉ số bị động, tăng giá linh thạch và đổi màu viền nổi bật trong túi. Chỉnh tỉ lệ khắc ấn (10%–100%) ngay trong cài đặt hoặc bảng Mod.
+  Công pháp và pháp khí mới nhận có tỉ lệ kèm thêm 1 dòng bị động thuộc 3 bậc (Linh Ấn, Đạo Vận, Thái Cổ Ấn), đổi màu viền ô trong túi. Chỉnh tỉ lệ 10%–100% trong cài đặt hoặc bảng Mod.
 options:
   - key: ti_le_khac_an
     label: Tỉ lệ khắc ấn Linh Vận (%)
