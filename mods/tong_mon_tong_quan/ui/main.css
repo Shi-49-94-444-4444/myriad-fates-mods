@@ -34,6 +34,12 @@
   box-sizing: border-box;
 }
 
+.tmtq-km-btn {
+  border-color: rgba(46, 110, 88, 0.45) !important;
+  color: var(--ui-jade, #2e6e58) !important;
+  font-weight: 600;
+}
+
 .hud-khung.mod-panel:has(.tmtq-root) {
   width: min(460px, calc(100vw - 24px));
   align-self: flex-end;

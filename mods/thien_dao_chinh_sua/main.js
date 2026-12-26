@@ -142,14 +142,37 @@ let lastSeed = null;
       },
     });
 
-    // Gắn trực tiếp vào màn Nhân vật (thẻ Mod -> Thiên Đạo) để thao tác rộng rãi ngay cạnh kinh mạch & túi đồ
-    mod.ui.addSlot('characterTab', {
-      id: 'thien_dao_tab',
-      title: 'Thiên Đạo',
-      mount(el, ttApi) {
-        return mountPanel(el, ttApi, { inModal: true, openWideModal });
-      },
-    });
+    // Gắn nút «Chỉnh nhanh» gọn ngay thanh đầu màn Nhân vật (cạnh nút Gọn | ? | ×)
+    if (typeof document !== 'undefined' && document.body) {
+      const inject = () => {
+        const bagBar = document.querySelector('.bnv-tieu-de-tui-nut');
+        const dlg = bagBar?.closest('.ui-modal, [role="dialog"], .hud-popup') || document.body;
+        if (!dlg || dlg.querySelector('.tdcs-char-btn')) return;
+        const gonBtn = [...dlg.querySelectorAll('button')].find((b) => {
+          const t = (b.textContent || '').trim();
+          return t === 'Gọn' || t === 'Đủ';
+        });
+        if (!gonBtn?.parentElement) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tdcs-char-btn';
+        btn.textContent = 'Chỉnh nhanh';
+        btn.title = 'Mở Thiên Đạo Chỉnh Sửa';
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          openWideModal();
+        };
+        gonBtn.parentElement.insertBefore(btn, gonBtn);
+      };
+      let queued = false;
+      const obs = new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; inject(); });
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      inject();
+    }
 
     // Gắn nút chỉnh nhanh ngay trên thẻ chi tiết NPC (màn Nhân mạch & nơi chốn)
     mod.ui.addSlot('npcCard', {
@@ -226,7 +249,7 @@ function mountPanel(el, tt, opts = {}) {
       const topBar = document.createElement('div');
       topBar.className = 'tdcs-row-between';
       topBar.append(
-        kit.text({ text: 'Cũng mở rộng sẵn tại: Nhân vật → Mod → Thiên Đạo', variant: 'muted', size: 'sm' }),
+        kit.text({ text: 'Mở khung lớn để xem rộng hơn:', variant: 'muted', size: 'sm' }),
         kit.button({ text: 'Mở khung rộng', kind: 'flat', size: 'xs', onClick: () => opts.openWideModal() }),
       );
       root.append(topBar);
@@ -282,13 +305,13 @@ function renderTabTienIch(box, tt) {
     const scopeBar = document.createElement('div');
     scopeBar.className = 'tdcs-scope-bar';
     scopeBar.append(
-      kit.text({ text: 'Phạm vi lưu các hệ số & công tắc:', bold: true, size: 'sm' }),
+      kit.text({ text: 'Áp dụng thiết lập cho:', bold: true, size: 'sm' }),
       kit.segmented({
         size: 'xs',
         value: scope,
         options: [
-          { value: 'run', label: 'Áp cho kiếp này' },
-          { value: 'global', label: 'Mặc định mọi kiếp' },
+          { value: 'run', label: 'Riêng kiếp này' },
+          { value: 'global', label: 'Mọi kiếp' },
         ],
         onChange: (v) => {
           scope = v;
@@ -358,26 +381,26 @@ function renderTabTienIch(box, tt) {
         const note = document.createElement('div');
         note.className = 'tdcs-lock-note';
         note.style.width = '100%';
-        note.textContent = `🔒 Khóa an toàn: ${lockReasonAny}`;
+        note.textContent = `Đã khóa mức thấp hơn: ${lockReasonAny}`;
         row.append(note);
       }
       return row;
     };
 
-    // 1. Cước lực
+    // 1. Tốc độ di chuyển
     const c1 = document.createElement('div');
     c1.className = 'tdcs-card';
-    c1.append(kit.text({ text: 'Cước Lực — Tốc Độ Di Chuyển', variant: 'heading' }));
+    c1.append(kit.text({ text: 'Tốc độ di chuyển', variant: 'heading' }));
     c1.append(
       makeMultRow({
         label: 'Tốc độ đi đường',
-        desc: 'Chia thẳng thời gian di chuyển theo bội số (tác dụng ngay, gồm cả sàn thời gian đi ngắn).',
+        desc: 'Rút ngắn thời gian đi lại trên bản đồ theo bội số đang chọn.',
         field: 'travelMult',
       }),
     );
     wrap.append(c1);
 
-    // 2. Túi đồ & 5 Kho chứa (kèm khóa cứng chống giảm gây mất đồ)
+    // 2. Sức chứa túi đồ & kho
     const parts = computeBagParts(run.nhanVat, tt.content, cfg);
     const cave = getCaveStorageUsage(run);
     const fam = getFamiliarBagUsage(run);
@@ -385,9 +408,9 @@ function renderTabTienIch(box, tt) {
     const c2 = document.createElement('div');
     c2.className = 'tdcs-card';
     c2.append(
-      kit.text({ text: 'Túi Đồ & Kho Chứa (Khóa An Toàn Chống Mất Đồ)', variant: 'heading' }),
+      kit.text({ text: 'Sức chứa túi & kho', variant: 'heading' }),
       kit.text({
-        text: `Game gốc đã cho chồng vô hạn cùng loại/hạng trên 1 ô. Túi hiện dùng ${parts.used} / ${parts.total} ô. Các mức thấp hơn số ô đang chứa đồ sẽ tự động khóa lại.`,
+        text: `Túi đang dùng ${parts.used} / ${parts.total} ô. Các mức thấp hơn số ô đang chứa đồ sẽ tự khóa để tránh mất đồ.`,
         variant: 'muted',
         size: 'sm',
       }),
@@ -396,31 +419,31 @@ function renderTabTienIch(box, tt) {
     const lockFn = (field) => (step) => checkStorageLockReason(run, tt.content, field, step);
     c2.append(
       makeMultRow({
-        label: 'Túi gốc nhân vật',
-        usageText: `Hiện cấp ${parts.baseSlots} ô (gốc ${runtime.baseBal?.SUC_CHUA_GOC ?? 40} × ${cfg.bagBaseMult})`,
+        label: 'Túi nhân vật',
+        usageText: `${parts.baseSlots} ô (gốc ${runtime.baseBal?.SUC_CHUA_GOC ?? 40} × ${cfg.bagBaseMult})`,
         field: 'bagBaseMult',
         lockChecker: lockFn('bagBaseMult'),
       }),
       makeMultRow({
-        label: 'Nhẫn / Túi Trữ Vật đang đeo',
-        usageText: parts.ringBase > 0 ? `Đang đeo cấp ${parts.ringSlots} ô (gốc ${parts.ringBase} × ${cfg.bagRingMult})` : 'Chưa đeo túi/nhẫn trữ vật (sẽ tự nhân khi đeo)',
+        label: 'Túi / nhẫn trữ vật',
+        usageText: parts.ringBase > 0 ? `${parts.ringSlots} ô (gốc ${parts.ringBase} × ${cfg.bagRingMult})` : 'Chưa đeo túi hoặc nhẫn trữ vật',
         field: 'bagRingMult',
         lockChecker: lockFn('bagRingMult'),
       }),
       makeMultRow({
-        label: 'Phương tiện / Tọa kỵ đang dùng',
-        usageText: parts.vehBase > 0 ? `Đang dùng cấp ${parts.vehSlots} ô (gốc ${parts.vehBase} × ${cfg.bagVehicleMult})` : 'Chưa có phương tiện tăng ô túi',
+        label: 'Phương tiện / tọa kỵ',
+        usageText: parts.vehBase > 0 ? `${parts.vehSlots} ô (gốc ${parts.vehBase} × ${cfg.bagVehicleMult})` : 'Chưa có phương tiện cộng ô túi',
         field: 'bagVehicleMult',
         lockChecker: lockFn('bagVehicleMult'),
       }),
       makeMultRow({
-        label: 'Kho Động Phủ',
-        usageText: cave.caveCount ? `${cave.caveCount} động phủ · Đang dùng nhiều nhất ${cave.maxUsed} / ${cave.cap} ô` : `Chưa lập động phủ · Sức chứa dự kiến ${cave.cap} ô`,
+        label: 'Kho Động phủ',
+        usageText: cave.caveCount ? `${cave.caveCount} động phủ · nhiều nhất ${cave.maxUsed} / ${cave.cap} ô` : `Chưa có động phủ (dự kiến ${cave.cap} ô)`,
         field: 'caveStorageMult',
         lockChecker: lockFn('caveStorageMult'),
       }),
       makeMultRow({
-        label: 'Ngự Linh Đại (túi chứa linh thú)',
+        label: 'Ngự Linh Đại',
         usageText: `Đang chứa ${fam.used} / ${fam.cap} linh thú`,
         field: 'familiarBagMult',
         lockChecker: lockFn('familiarBagMult'),
@@ -428,38 +451,37 @@ function renderTabTienIch(box, tt) {
     );
     wrap.append(c2);
 
-    // 3. Cơ duyên & Rơi đồ 2 trục độc lập
+    // 3. Đồ rơi sau trận
     const c3 = document.createElement('div');
     c3.className = 'tdcs-card';
     c3.append(
-      kit.text({ text: 'Cơ Duyên & Rơi Đồ (Đúng Bảng Rơi Gốc, Không Sinh Đồ Ngoài Bảng)', variant: 'heading' }),
+      kit.text({ text: 'Đồ rơi sau trận', variant: 'heading' }),
       makeMultRow({
-        label: 'Trục 1 — Sản lượng tài nguyên rơi',
-        desc: 'Nhân số lượng nguyên liệu/linh dược mỗi lần rơi, yêu đan, ngân sách & số lượt rút từ chính bảng rơi của quái.',
+        label: 'Số lượng nguyên liệu & yêu đan',
+        desc: 'Nhân số lượng nguyên liệu, linh dược và yêu đan rơi ra từ quái.',
         field: 'lootQtyMult',
       }),
       makeMultRow({
-        label: 'Trục 2 — Cơ duyên & Phẩm chất đồ rơi',
-        desc: 'Nhân tỉ lệ rơi đồ hiếm, nổ đồ ngon vượt cấp, đồ hạng Thượng trên tu sĩ địch, yêu tài và trứng linh thú (trần 100%).',
+        label: 'Tỉ lệ đồ hiếm & trứng thú',
+        desc: 'Nhân tỉ lệ rơi đồ phẩm cao, đồ hạng Thượng và trứng linh thú (tối đa 100%).',
         field: 'lootQualMult',
       }),
     );
 
-    // Bảng đối chiếu tỉ lệ thực tế theo bội số đang chọn
     const base = runtime.baseBal;
     const rm = cfg.lootQualMult || 1;
     const tbl = document.createElement('table');
     tbl.className = 'tdcs-preview-table';
     const pct = (v) => `${Math.min(100, Math.round(v * 1000) / 10)}%`;
     const rows = [
-      ['Đồ hiếm Địa phẩm (Phẩm 4)', pct(base.RARE_DROP_CHANCE[3]), pct(base.RARE_DROP_CHANCE[3] * rm)],
-      ['Đồ hiếm Thiên phẩm (Phẩm 5)', pct(base.RARE_DROP_CHANCE[4]), pct(base.RARE_DROP_CHANCE[4] * rm)],
-      ['Đồ hiếm Tiên phẩm (Phẩm 6)', pct(base.RARE_DROP_CHANCE[5]), pct(base.RARE_DROP_CHANCE[5] * rm)],
-      ['Nổ đồ ngon · Boss', pct(base.LOOT_JACKPOT_CHANCE.boss), pct(Math.min(0.95, base.LOOT_JACKPOT_CHANCE.boss * rm))],
-      ['Trứng linh thú · Tinh anh', pct(base.EGG_DROP_CHANCE.tinh_anh), pct(Math.min(0.95, base.EGG_DROP_CHANCE.tinh_anh * rm))],
+      ['Đồ Địa phẩm', pct(base.RARE_DROP_CHANCE[3]), pct(base.RARE_DROP_CHANCE[3] * rm)],
+      ['Đồ Thiên phẩm', pct(base.RARE_DROP_CHANCE[4]), pct(base.RARE_DROP_CHANCE[4] * rm)],
+      ['Đồ Tiên phẩm', pct(base.RARE_DROP_CHANCE[5]), pct(base.RARE_DROP_CHANCE[5] * rm)],
+      ['Đồ ngon từ Boss', pct(base.LOOT_JACKPOT_CHANCE.boss), pct(Math.min(0.95, base.LOOT_JACKPOT_CHANCE.boss * rm))],
+      ['Trứng thú (Tinh anh)', pct(base.EGG_DROP_CHANCE.tinh_anh), pct(Math.min(0.95, base.EGG_DROP_CHANCE.tinh_anh * rm))],
     ];
     tbl.innerHTML =
-      '<thead><tr><th>Mục tỉ lệ (theo gốc game)</th><th>Gốc (×1)</th><th>Hiện tại (×' + rm + ')</th></tr></thead><tbody>' +
+      '<thead><tr><th>Loại đồ</th><th>Mặc định</th><th>Đang chọn (×' + rm + ')</th></tr></thead><tbody>' +
       rows.map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td><strong>${c}</strong></td></tr>`).join('') +
       '</tbody>';
     const tblWrap = document.createElement('div');
@@ -745,7 +767,7 @@ function renderTabBaoKho(box, tt) {
   // 1. Lấy Vật Phẩm
   const c1 = document.createElement('div');
   c1.className = 'tdcs-card';
-  c1.append(kit.text({ text: 'Lấy Vật Phẩm (Hỗ trợ chọn hạng Hạ / Trung / Thượng của bản 0.3.5)', variant: 'heading' }));
+  c1.append(kit.text({ text: 'Lấy vật phẩm', variant: 'heading' }));
 
   const allItems = [...(content.items?.values?.() || [])].filter((x) => x && x.id && x.ten);
   const kinds = [...new Set(allItems.map((x) => x.loai).filter(Boolean))].sort();
@@ -918,7 +940,7 @@ function renderTabDaoVan(box, tt) {
     // 1. Công tắc Đạo Luật
     const c1 = document.createElement('div');
     c1.className = 'tdcs-card';
-    c1.append(kit.text({ text: 'Công Tắc Đạo Luật (Bật/Tắt Tức Thì)', variant: 'heading' }));
+    c1.append(kit.text({ text: 'Công tắc bật / tắt nhanh', variant: 'heading' }));
     const tGrid = document.createElement('div');
     tGrid.className = 'tdcs-grid-2';
 

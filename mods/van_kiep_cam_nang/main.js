@@ -1,4 +1,4 @@
-// Vạn Kiếp Cẩm Nang — Sổ tay ngoại tuyến cá nhân hóa + Nhắc hớ theo ngữ cảnh (100% không khóa Tỉ thí)
+// Vạn Kiếp Cẩm Nang — Sổ tay tra nhanh ngoại tuyến + Máy tính % Đột phá & Luyện chế 4 nghề (không khóa Tỉ thí)
 import { WIKI_CATS } from './lib/wiki_data.js';
 import {
   MOD_ID,
@@ -8,9 +8,16 @@ import {
   buildPersonalBrief,
   QUICK_SHEETS,
 } from './lib/advisor.js';
+import {
+  CRAFT_PROFS,
+  calcBreakthroughView,
+  calcCraftingView,
+  calcFireAndFamiliarView,
+} from './lib/calculators.js';
 
 let alertCfg = loadAlertCfg();
 let pendingArticleId = null;
+let pendingTab = null;
 
 function stripVi(s) {
   return String(s || '')
@@ -23,10 +30,13 @@ function stripVi(s) {
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
-    // 1. Bảng Cẩm Nang chính (hỗ trợ mở cả trong panel lẫn modal rộng nếu ngoài .hud-phai)
     let activeModal = null;
-    const openHandbook = () => {
-      if (typeof document !== 'undefined' && document.querySelector('.hud-phai')) {
+    const openHandbook = (tabId = null, articleId = null) => {
+      pendingTab = tabId;
+      pendingArticleId = articleId;
+      // Nếu đang mở màn modal khác (Luyện chế / Đột phá / Nhân vật) thì mở modal riêng cho rộng rãi
+      const hasOpenModal = typeof document !== 'undefined' && !!document.querySelector('.hud-man, .ui-modal');
+      if (!hasOpenModal && typeof document !== 'undefined' && document.querySelector('.hud-phai')) {
         mod.ui.openPanel('cam_nang');
         return;
       }
@@ -48,15 +58,8 @@ function stripVi(s) {
         return mountHandbookPanel(el, tt);
       },
     });
-    mod.ui.addSlot('characterTab', {
-      id: 'cam_nang_tab',
-      title: 'Cẩm Nang',
-      mount(el, ttApi) {
-        return mountHandbookPanel(el, ttApi);
-      },
-    });
 
-    // 2. Gắn dòng nhắc hớ siêu gọn vào cuối khối Chỉ số nhân vật (slot chuẩn characterStats)
+    // Dòng nhắc hớ gọn ở cuối khối Chỉ số nhân vật
     mod.ui.addSlot('characterStats', {
       id: 'nhac_ho_nv',
       mount(el) {
@@ -68,15 +71,12 @@ function stripVi(s) {
           const bar = document.createElement('div');
           bar.className = 'vkcn-inline-banner';
           const txt = document.createElement('span');
-          txt.textContent = `Cẩm nang nhắc: ${top.title}${list.length > 1 ? ` (+${list.length - 1} lưu ý)` : ''}`;
+          txt.textContent = `${top.title}${list.length > 1 ? ` (+${list.length - 1})` : ''}`;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'vkcn-inline-link';
-          btn.textContent = 'Xem ngay';
-          btn.onclick = () => {
-            pendingArticleId = top.article || null;
-            openHandbook();
-          };
+          btn.textContent = 'Cẩm nang';
+          btn.onclick = () => openHandbook('tra_nhanh', top.article || null);
           bar.append(txt, btn);
           el.append(bar);
         };
@@ -85,29 +85,27 @@ function stripVi(s) {
       },
     });
 
-    // 3. Nhắc hớ gọn trên màn Đột phá, Dị hỏa và Ngự linh (DOM nhẹ, không mod.patch)
-    attachContextualAlertObserver(tt, openHandbook);
+    // Gắn nút mở nhanh ngay trên màn Luyện chế, Đột phá, Dị hỏa, Ngự linh (chỉ đọc DOM, không mod.patch)
+    attachContextualObserver(tt, openHandbook);
   },
 });
 
-function attachContextualAlertObserver(tt, openHandbook) {
+function attachContextualObserver(tt, openHandbook) {
   if (typeof document === 'undefined' || !document.body) return;
   const MARK = 'vkcn-ctx-tip';
 
-  const makeBanner = (alert) => {
+  const makeBanner = (label, btnText, tabId, articleId = null) => {
     const bar = document.createElement('div');
     bar.className = `vkcn-inline-banner ${MARK}`;
-    bar.dataset.key = `${alert.cat}:${alert.title}`;
     const txt = document.createElement('span');
-    txt.textContent = `Lưu ý trước khi làm: ${alert.title} — ${alert.text}`;
+    txt.textContent = label;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vkcn-inline-link';
-    btn.textContent = 'Mở Cẩm Nang';
+    btn.textContent = btnText;
     btn.onclick = (ev) => {
       ev.stopPropagation();
-      pendingArticleId = alert.article || null;
-      openHandbook();
+      openHandbook(tabId, articleId);
     };
     bar.append(txt, btn);
     return bar;
@@ -115,17 +113,35 @@ function attachContextualAlertObserver(tt, openHandbook) {
 
   const scan = () => {
     const alerts = collectAlerts(tt, alertCfg);
-    // Màn Ngự linh (.ui-familiar)
+
+    // 1. Màn Luyện chế (.lc-than)
+    const craftPane = document.querySelector('.lc-than');
+    if (craftPane && craftPane.parentElement && !craftPane.parentElement.querySelector(`.${MARK}`)) {
+      const bar = makeBanner('So sánh tỉ lệ thành công, hỏng nặng và hạng Thượng qua 3 mức lửa:', 'Tính % Luyện chế', 'tinh_pct');
+      craftPane.parentElement.insertBefore(bar, craftPane);
+    }
+
+    // 2. Màn Đột phá (.dp-tabs / .dp-nguon — bỏ qua nếu đang nằm bên trong màn Luyện chế .lc-than)
+    const dpAnchor = document.querySelector('.dp-tabs, .dp-nguon');
+    const inCraftModal = dpAnchor?.closest('.ui-modal, .hud-popup, [role="dialog"]')?.querySelector('.lc-than');
+    if (dpAnchor && !inCraftModal && dpAnchor.parentElement && !dpAnchor.parentElement.querySelector(`.${MARK}`)) {
+      const a = alerts.find((x) => x.cat === 'dot_pha');
+      const label = a ? `${a.title} — ${a.text}` : 'Kiểm tra tỉ lệ đột phá, đan hạng Thượng và bậc phẩm trước khi xung kích:';
+      dpAnchor.parentElement.insertBefore(makeBanner(label, 'Tính % & Mẹo', 'tinh_pct', a?.article || null), dpAnchor);
+    }
+
+    // 3. Màn Ngự linh (.ui-familiar)
     const famPane = document.querySelector('.ui-familiar .fam-views, .ui-familiar');
     if (famPane && !famPane.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'ngu_linh');
-      if (a) famPane.prepend(makeBanner(a));
+      if (a) famPane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Mở Cẩm Nang', 'tra_nhanh', a.article || null));
     }
-    // Màn Dị hỏa (.bm-ds)
+
+    // 4. Màn Dị hỏa (.bm-ds)
     const firePane = document.querySelector('.bm-ds');
     if (firePane && !firePane.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'di_hoa');
-      if (a) firePane.prepend(makeBanner(a));
+      if (a) firePane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Mở Cẩm Nang', 'tra_nhanh', a.article || null));
     }
   };
 
@@ -147,7 +163,8 @@ function mountHandbookPanel(el, tt) {
   root.className = 'vkcn-root';
   el.append(root);
 
-  let activeTab = pendingArticleId ? 'tra_nhanh' : 'kiep_nay';
+  let activeTab = pendingTab || (pendingArticleId ? 'tra_nhanh' : 'kiep_nay');
+  pendingTab = null;
 
   const render = () => {
     root.replaceChildren();
@@ -158,7 +175,8 @@ function mountHandbookPanel(el, tt) {
         onChange: (id) => { activeTab = id; },
         tabs: [
           { id: 'kiep_nay', title: 'Kiếp Này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; render(); }) },
-          { id: 'tra_nhanh', title: 'Tra Nhanh (24)', mount: (b) => renderTraNhanh(b, tt) },
+          { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
+          { id: 'tra_nhanh', title: 'Tra Nhanh', mount: (b) => renderTraNhanh(b, tt) },
           { id: 'bang_meo', title: 'Bảng Mẹo', mount: (b) => renderBangMeo(b, tt) },
         ],
       }),
@@ -170,7 +188,7 @@ function mountHandbookPanel(el, tt) {
 }
 
 // =========================================================================
-// TAB 1: CẨM NANG CÁ NHÂN HÓA THEO KIẾP & CÔNG TẮC NHẮC HỚ
+// TAB 1: LỘ TRÌNH KIẾP NÀY & NHẮC HỚ
 // =========================================================================
 function renderKiepNay(box, tt, openArticle) {
   const kit = tt.ui.kit;
@@ -180,13 +198,12 @@ function renderKiepNay(box, tt, openArticle) {
 
   const brief = buildPersonalBrief(tt);
   if (!brief) {
-    wrap.append(kit.empty({ text: 'Đang ngoài màn hình chính. Vào một kiếp để xem Cẩm nang cá nhân hóa và cảnh báo hớ theo đúng nhân vật của bạn.' }));
+    wrap.append(kit.empty({ text: 'Vào một kiếp để xem gợi ý lộ trình và các lưu ý cho nhân vật hiện tại.' }));
   } else {
-    // Thẻ nhân vật & hướng đi
     const card = document.createElement('div');
     card.className = 'vkcn-card';
     card.append(
-      kit.text({ text: `Đạo Lộ Kiếp Này — ${brief.ten} (${brief.canhGioi})`, variant: 'heading' }),
+      kit.text({ text: `${brief.ten} — ${brief.canhGioi}`, variant: 'heading' }),
       kit.row({ label: 'Linh căn', value: `${brief.linhCan} · ${brief.heText}` }),
       kit.row({ label: 'Thể chất', value: brief.theChat }),
       kit.text({ text: `Hướng chơi hợp hệ: ${brief.buildHint}`, size: 'sm', block: true }),
@@ -200,15 +217,14 @@ function renderKiepNay(box, tt, openArticle) {
     }
     wrap.append(card);
 
-    // Các cảnh báo hớ đang phát hiện
     const alerts = collectAlerts(tt, alertCfg);
     const alertCard = document.createElement('div');
     alertCard.className = 'vkcn-card';
-    alertCard.append(kit.text({ text: `Lưu Ý Đừng Hớ Ngay Lúc Này (${alerts.length})`, variant: 'heading' }));
+    alertCard.append(kit.text({ text: `Điểm cần chú ý ngay (${alerts.length})`, variant: 'heading' }));
     if (!alerts.length) {
       const ok = document.createElement('div');
       ok.className = 'vkcn-alert is-good';
-      ok.textContent = 'Hiện chưa phát hiện điểm dễ hớ nào ở kiếp này. Cứ yên tâm tu luyện!';
+      ok.textContent = 'Chưa thấy lỗi hay điểm dễ hớ nào ở thời điểm hiện tại.';
       alertCard.append(ok);
     } else {
       for (const a of alerts) {
@@ -223,7 +239,7 @@ function renderKiepNay(box, tt, openArticle) {
           const lnk = document.createElement('button');
           lnk.type = 'button';
           lnk.className = 'vkcn-inline-link';
-          lnk.textContent = 'Đọc bài gốc';
+          lnk.textContent = 'Xem bài';
           lnk.onclick = () => openArticle(a.article);
           hd.append(lnk);
         }
@@ -236,16 +252,15 @@ function renderKiepNay(box, tt, openArticle) {
     wrap.append(alertCard);
   }
 
-  // Công tắc tắt/bật từng nhóm nhắc hớ
   const cfgCard = document.createElement('div');
   cfgCard.className = 'vkcn-card';
-  cfgCard.append(kit.text({ text: 'Bật / Tắt Nhắc Hớ Theo Từng Mảng', variant: 'heading' }));
+  cfgCard.append(kit.text({ text: 'Bật / tắt nhắc theo từng mảng', variant: 'heading' }));
   const items = [
-    ['dot_pha', 'Nhắc trước Đột phá (Ý cảnh Dị Anh, Đan Thượng phẩm, Tâm ma, Đạo chướng)'],
-    ['kinh_mach', 'Nhắc Kinh mạch (Điểm nghịch, Đứt mạch, Vượt ngưỡng nén Đan điền)'],
-    ['di_hoa', 'Nhắc Dị hỏa (Chưa luyện hóa, Hỏa độc cao)'],
-    ['ngu_linh', 'Nhắc Ngự linh (Mốc Hóa Hình Nguyên Anh, Cổ trùng tụt đàn)'],
-    ['tam_ma_tong', 'Nhắc Tâm ma cao & Bảo vật mượn tông môn'],
+    ['dot_pha', 'Đột phá (Ý cảnh Dị Anh, Đan Thượng phẩm, Tâm ma, Đạo chướng)'],
+    ['kinh_mach', 'Kinh mạch (Điểm nghịch, Đứt mạch, Vượt trần Đan điền)'],
+    ['di_hoa', 'Dị hỏa (Chưa luyện hóa, Hỏa độc cao)'],
+    ['ngu_linh', 'Ngự linh (Hóa hình Nguyên Anh, Cổ trùng đói)'],
+    ['tam_ma_tong', 'Tâm ma cao & Bảo vật mượn tông môn'],
   ];
   for (const [key, label] of items) {
     cfgCard.append(
@@ -263,7 +278,160 @@ function renderKiepNay(box, tt, openArticle) {
 }
 
 // =========================================================================
-// TAB 2: SỔ TAY TRA NHANH 24 BÀI HƯỚNG DẪN NGOẠI TUYẾN
+// TAB 2: MÁY TÍNH % TRỰC TIẾP (ĐỘT PHÁ · LUYỆN CHẾ 4 NGHỀ · DỊ HỎA / NGỰ LINH)
+// =========================================================================
+function renderTinhPct(box, tt) {
+  const kit = tt.ui.kit;
+  const wrap = document.createElement('div');
+  wrap.className = 'vkcn-root';
+  box.append(wrap);
+
+  let craftFilter = 'all';
+
+  const draw = () => {
+    wrap.replaceChildren();
+    if (!tt.state?.()?.run?.nhanVat) {
+      wrap.append(kit.empty({ text: 'Vào một kiếp để tính tỉ lệ Đột phá và Luyện chế theo đúng chỉ số nhân vật.' }));
+      return;
+    }
+
+    // 1. Đột phá cảnh giới kế tiếp
+    const bt = calcBreakthroughView(tt);
+    const btCard = document.createElement('div');
+    btCard.className = 'vkcn-card';
+    btCard.append(kit.text({ text: bt.available ? `Đột phá lên ${bt.nextRealmName}` : 'Đột phá cảnh giới', variant: 'heading' }));
+    if (!bt.available) {
+      btCard.append(kit.text({ text: bt.reason || 'Không có dữ liệu.', variant: 'muted', size: 'sm' }));
+    } else {
+      const kpi = document.createElement('div');
+      kpi.className = 'vkcn-kpi-grid';
+      const addKpi = (lbl, val, sub) => {
+        const cell = document.createElement('div');
+        cell.className = 'vkcn-kpi';
+        cell.innerHTML = `<div class="vkcn-kpi-lbl">${lbl}</div><div class="vkcn-kpi-val">${val}</div>${sub ? `<div class="vkcn-kpi-sub">${sub}</div>` : ''}`;
+        kpi.append(cell);
+      };
+      addKpi('Xung kích trần', `${bt.basePct}%`, 'Chưa dùng đan');
+      addKpi(
+        'Dùng đan sẵn trong túi',
+        `${bt.withPillsPct}%`,
+        bt.withPillsNames.length ? bt.withPillsNames.join(' + ') : 'Túi chưa có đan đột phá',
+      );
+      if (bt.withSiteRentPct > bt.withPillsPct) {
+        addKpi('Thêm mượn linh mạch', `${bt.withSiteRentPct}%`, 'Linh khí cao nhất');
+      }
+      btCard.append(kpi);
+
+      const g = bt.withPillsGrades || bt.baseGrades;
+      if (g && bt.nextRealm >= 2) {
+        const gl = document.createElement('div');
+        gl.className = 'vkcn-p';
+        gl.textContent = `Khả năng ra phẩm (nếu thành): Hoàn Mỹ ${g.hoan_my}% · Thượng ${g.thuong}% · Trung ${g.trung}% · Hạ ${g.ha}%`;
+        btCard.append(gl);
+      }
+      if (bt.blockReason) {
+        const blk = document.createElement('div');
+        blk.className = 'vkcn-alert';
+        blk.textContent = `Đang bị chặn: ${bt.blockReason}`;
+        btCard.append(blk);
+      }
+      if (bt.baseSources.length) {
+        const det = document.createElement('div');
+        det.className = 'vkcn-p';
+        det.style.opacity = '0.88';
+        det.textContent = 'Chi tiết nguồn tỉ lệ trần: ' + bt.baseSources.map((s) => `${s.label} (${s.pct >= 0 ? '+' : ''}${s.pct}%)`).join(' · ');
+        btCard.append(det);
+      }
+    }
+    wrap.append(btCard);
+
+    // 2. Luyện chế 4 nghề (Đan · Phù · Bảo · Trận)
+    const cr = calcCraftingView(tt, craftFilter);
+    const crCard = document.createElement('div');
+    crCard.className = 'vkcn-card';
+    crCard.append(kit.text({ text: 'Luyện chế 4 nghề — So sánh 3 mức lửa', variant: 'heading' }));
+
+    if (cr.available) {
+      // Dòng trạng thái 4 nghề & cảnh báo hụt Tâm đắc nghề
+      const pRow = document.createElement('div');
+      pRow.className = 'vkcn-cat-bar';
+      for (const p of cr.profs) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'vkcn-chip' + (craftFilter === p.id ? ' is-on' : '');
+        const paceWarn = p.rank >= 0 && !p.keepsPace ? ' (!)' : '';
+        b.textContent = `${p.name}: ${p.rankName}${p.insights ? ` · ${p.insights} tâm đắc` : ''}${paceWarn}`;
+        b.onclick = () => {
+          craftFilter = craftFilter === p.id ? 'all' : p.id;
+          draw();
+        };
+        pRow.append(b);
+      }
+      crCard.append(pRow);
+
+      const lagging = cr.profs.filter((p) => p.rank >= 0 && !p.keepsPace);
+      if (lagging.length) {
+        const warn = document.createElement('div');
+        warn.className = 'vkcn-alert is-gold';
+        warn.textContent = `Nghề chưa kịp cảnh giới (${lagging.map((p) => p.name).join(', ')}): nên thi lên bậc trước khi đột phá để không mất suất chọn Tâm đắc nghề.`;
+        crCard.append(warn);
+      }
+
+      if (!cr.recipes.length) {
+        crCard.append(kit.text({ text: 'Chưa thuộc bí phương nào trong nhóm nghề đang chọn.', variant: 'muted', size: 'sm' }));
+      } else {
+        const tbl = document.createElement('table');
+        tbl.className = 'vkcn-table';
+        tbl.innerHTML = '<thead><tr><th>Bí phương</th><th>Lửa nhỏ</th><th>Lửa vừa</th><th>Lửa lớn</th><th>Sẵn</th></tr></thead>';
+        const tb = document.createElement('tbody');
+        for (const r of cr.recipes.slice(0, 14)) {
+          const tr = document.createElement('tr');
+          const fmtFire = (f) => f
+            ? `${f.successPct}% (${f.thuongPct > 0 ? `Thượng ${f.thuongPct}%` : `Trung ${f.trungPct}%`}${f.heavyFailPct > 0 ? ` · nổ ${f.heavyFailPct}%` : ''})`
+            : '—';
+          tr.innerHTML = `<td><strong>${r.name}</strong><div style="font-size:11px;opacity:.75">${r.profName}${r.canHigh ? '' : ' · chưa mở Thượng'}</div></td>`
+            + `<td>${fmtFire(r.fires[0])}</td>`
+            + `<td>${fmtFire(r.fires[1])}</td>`
+            + `<td>${fmtFire(r.fires[2])}</td>`
+            + `<td>${r.maxBatch > 0 ? `${r.maxBatch} mẻ` : 'Thiếu'}</td>`;
+          tb.append(tr);
+        }
+        tbl.append(tb);
+        const tw = document.createElement('div');
+        tw.style.overflowX = 'auto';
+        tw.append(tbl);
+        crCard.append(tw);
+      }
+    }
+    wrap.append(crCard);
+
+    // 3. Dị hỏa & Ngự linh
+    const ff = calcFireAndFamiliarView(tt);
+    if (ff.fire || ff.familiars.length) {
+      const ffCard = document.createElement('div');
+      ffCard.className = 'vkcn-card';
+      ffCard.append(kit.text({ text: 'Dị hỏa & Ngự linh', variant: 'heading' }));
+      if (ff.fire) {
+        const p = document.createElement('div');
+        p.className = 'vkcn-p';
+        p.textContent = `Dị hỏa đang đeo: ${ff.fire.name} · ${ff.fire.refined ? 'Đã luyện hóa' : `Chưa luyện hóa${ff.fire.refineChancePct !== null ? ` (tỉ lệ dự kiến ${ff.fire.refineChancePct}%)` : ''}`} · Hỏa độc: ${ff.fire.toxin}`;
+        ffCard.append(p);
+      }
+      for (const f of ff.familiars.slice(0, 6)) {
+        const p = document.createElement('div');
+        p.className = 'vkcn-p';
+        p.textContent = `${f.name} (tầng ${f.realm})${f.swarm !== null ? ` · độ no đàn ${f.swarm}%` : ''}${f.needsTransform ? ` · Cần Hóa hình Nguyên Anh${f.transformBlock ? ` (${f.transformBlock})` : ' (đủ điều kiện)'}` : ''}`;
+        ffCard.append(p);
+      }
+      wrap.append(ffCard);
+    }
+  };
+
+  draw();
+}
+
+// =========================================================================
+// TAB 3: TRA NHANH 24 BÀI HƯỚNG DẪN NGOẠI TUYẾN
 // =========================================================================
 function renderTraNhanh(box, tt) {
   const kit = tt.ui.kit;
@@ -275,7 +443,7 @@ function renderTraNhanh(box, tt) {
   let query = '';
 
   const searchInp = kit.input({
-    placeholder: 'Tìm nhanh không dấu (vd: di anh, dot pha, di hoa, nen dan dien, hoa hinh)…',
+    placeholder: 'Tìm không dấu (vd: di anh, dot pha, di hoa, tam dac, hoa hinh)…',
     prefix: 'search',
     onChange: (v) => {
       query = v || '';
@@ -350,7 +518,7 @@ function renderTraNhanh(box, tt) {
       );
     }
     if (!shown) {
-      listEl.append(kit.empty({ text: 'Không tìm thấy mục nào khớp từ khóa này.' }));
+      listEl.append(kit.empty({ text: 'Không có mục nào khớp từ khóa.' }));
     }
   };
 
@@ -360,7 +528,7 @@ function renderTraNhanh(box, tt) {
 }
 
 // =========================================================================
-// TAB 3: BẢNG TRA CỨU NHANH (DỊ HỎA, BÍ CẢNH, LUÂN HỒI)
+// TAB 4: BẢNG TRA CỨU NHANH
 // =========================================================================
 function renderBangMeo(box, tt) {
   const kit = tt.ui.kit;

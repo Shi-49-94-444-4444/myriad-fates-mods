@@ -213,7 +213,7 @@ function mountMainPanel(el, tt, opts = {}) {
     const renderSummary = () => {
       summaryEl.replaceChildren();
       if (!liveCfg.enabled) {
-        summaryEl.append(kit.text({ text: 'Đang tạm tắt — kiếp mới sẽ sinh hoàn toàn theo luật gốc. Bật công tắc trên để dùng cấu hình dưới đây.', variant: 'muted', size: 'sm' }));
+        summaryEl.append(kit.text({ text: 'Đang tắt — kiếp mới dùng thiết lập mặc định của game. Bật công tắc trên để áp cấu hình bên dưới.', variant: 'muted', size: 'sm' }));
         return;
       }
       const tags = [];

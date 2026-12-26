@@ -130,7 +130,7 @@ function appendSep(parent, sepText) {
         box.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:calc(13px * var(--co-chu, 1))';
         box.append(
           kit.text({
-            text: 'Phân màu theo mức rủi ro (Xanh: An toàn · Vàng: Đánh trận / Rủi ro · Đỏ: Bẫy tâm ma / Phản tông / Bị thương · Xám: Bỏ qua). Rê chuột vào tên chỉ số hoặc vật phẩm có gạch chấm bên dưới để xem giải thích ngay.',
+            text: 'Gắn thẻ màu theo mức rủi ro dưới mỗi lựa chọn. Rê chuột lên chữ có gạch chấm để xem nhanh giải thích chỉ số, vật phẩm hoặc thương thế.',
             variant: 'muted',
             size: 'sm',
             block: true,
@@ -196,6 +196,9 @@ function appendSep(parent, sepText) {
         }
         const res = analyzeChoice(preview);
         if (!res) return;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'tclc-choice-wrap';
 
         const row = document.createElement('div');
         row.className = `tclc-line is-${res.risk}`;
@@ -284,7 +287,8 @@ function appendSep(parent, sepText) {
         };
 
         row.append(main, moreBtn);
-        el.append(row);
+        wrap.append(row);
+        el.append(wrap);
         return () => hideFloatTip();
       },
     });

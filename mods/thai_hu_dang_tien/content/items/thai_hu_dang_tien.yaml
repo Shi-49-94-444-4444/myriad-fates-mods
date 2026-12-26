@@ -1,4 +1,4 @@
-# Thái Hư Đăng Tiên Lục — 29 vật phẩm mở rộng (Hư phẩm · Hợp phẩm · Thừa phẩm)
+# Thái Hư Đăng Tiên Lục — 29 vật phẩm mở rộng (Thánh phẩm · Chí Bảo · Đạo Bảo)
 
 # --- YÊU ĐAN CẢNH GIỚI 6 - 8 ---
 - id: item.thai_hu_dang_tien_yeu_dan_6
@@ -108,7 +108,7 @@
   canh_gioi: 6
   dung_cu: luyen_dan
   gia: 42000
-  mo_ta: Đan lô đúc bằng tinh kim hư không khắc chín vòng tĩnh hỏa trận, đủ sức luyện các loại đan dược Hư phẩm và Hợp phẩm.
+  mo_ta: Đan lô đúc bằng tinh kim hư không khắc chín vòng tĩnh hỏa trận, đủ sức luyện các loại đan dược Thánh phẩm và Chí Bảo.
 
 - id: item.thai_hu_dang_tien_dan_lo_hop
   ten: Hỗn Nguyên Tiên Đỉnh
@@ -117,7 +117,7 @@
   canh_gioi: 7
   dung_cu: luyen_dan
   gia: 120000
-  mo_ta: Tiên đỉnh ba chân khắc bát quái cổ đại, điều hòa hỏa hầu tự nhiên để luyện cả Đại Thừa Tiên Đan lẫn đan dược Thừa phẩm.
+  mo_ta: Tiên đỉnh ba chân khắc bát quái cổ đại, điều hòa hỏa hầu tự nhiên để luyện cả Đại Thừa Tiên Đan lẫn đan dược Đạo Bảo.
 
 - id: item.thai_hu_dang_tien_dp_pha_hu
   ten: Phá Hư Đan phương

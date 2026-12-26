@@ -1,4 +1,4 @@
-// Thái Hư Đăng Tiên Lục — Đại mở rộng Luyện Hư · Hợp Thể · Đại Thừa + Mật cảnh Thái Hư + Bộ ảnh & hiệu ứng
+// Thái Hư Đăng Tiên Lục — Mở rộng Luyện Hư · Hợp Thể · Đại Thừa + Thánh phẩm / Chí Bảo / Đạo Bảo + Mật cảnh Thái Hư
 import {
   INTENT_VIEN_MAN_TIER,
   REALM_PROFILES,
@@ -45,6 +45,16 @@ const ENEMY_ART_MAP = [
   'thien_kiep_loi_tuong', 'thai_hu_co_ma',
 ];
 
+function safeState(tt) {
+  if (!tt || tt.phase !== 'ready') return null;
+  try { return tt.state?.() || null; } catch { return null; }
+}
+
+function safeWorld(tt) {
+  if (!tt || tt.phase !== 'ready') return null;
+  try { return tt.game?.env?.world || null; } catch { return null; }
+}
+
 function readOpts(opts) {
   return {
     requireIntent: opts?.yeu_cau_y_canh !== false,
@@ -75,12 +85,14 @@ function saveLiveCfg(next) {
 
 function findSlotForPlace(world, placeId) {
   if (!world) return '';
-  if (typeof world.hasSlot === 'function' && world.hasSlot(placeId)) return placeId;
-  const slots = Array.isArray(world.slots) ? world.slots : [];
-  for (const s of slots) {
-    if (!s || typeof s !== 'object') continue;
-    if (s.id === placeId || s.dia_danh === placeId || s.diaDanh === placeId) return s.id;
-  }
+  try {
+    if (typeof world.hasSlot === 'function' && world.hasSlot(placeId)) return placeId;
+    const slots = Array.isArray(world.slots) ? world.slots : [];
+    for (const s of slots) {
+      if (!s || typeof s !== 'object') continue;
+      if (s.id === placeId || s.dia_danh === placeId || s.diaDanh === placeId) return s.id;
+    }
+  } catch {}
   return '';
 }
 
@@ -104,9 +116,8 @@ function registerSecretRealmPainter(tt) {
   try {
     tt.mapgen.setPainter('thai_hu_painter', {
       ground(g, map) {
-        // Vẽ các vết nứt hư không màu lam tím ẩn dưới nền cổ chiến trường
         g.save();
-        g.strokeStyle = 'rgba(78, 127, 168, 0.24)';
+        g.strokeStyle = 'rgba(200, 138, 4, 0.24)';
         g.lineWidth = 1.4;
         for (const p of map.points(140)) {
           if (p.r < 0.45) continue;
@@ -119,14 +130,15 @@ function registerSecretRealmPainter(tt) {
         g.restore();
       },
       air(g, map) {
-        // Bụi linh quang vàng - lam trôi chậm trong không gian Thái Hư
         g.save();
         const flies = map.fly(48, { speed: 14, angle: 28, sway: 12 });
         for (const f of flies) {
           const alpha = 0.25 + 0.35 * Math.abs(Math.sin(map.time * 1.4 + f.r * 9));
-          g.fillStyle = f.r > 0.5
-            ? `rgba(194, 138, 30, ${alpha.toFixed(2)})`
-            : `rgba(104, 156, 204, ${alpha.toFixed(2)})`;
+          g.fillStyle = f.r > 0.62
+            ? `rgba(230, 174, 24, ${alpha.toFixed(2)})`
+            : f.r > 0.3
+              ? `rgba(217, 22, 86, ${(alpha * 0.85).toFixed(2)})`
+              : `rgba(14, 165, 198, ${(alpha * 0.9).toFixed(2)})`;
           g.beginPath();
           g.arc(f.x, f.y, 1.5 + f.r * 2.2, 0, Math.PI * 2);
           g.fill();
@@ -137,6 +149,118 @@ function registerSecretRealmPainter(tt) {
   } catch {}
 }
 
+/**
+ * Tự dò mã số phẩm cấp mà engine đã gán cho hu_pham / hop_pham / thua_pham (thường là 10, 11, 12)
+ * rồi gắn hiệu ứng chữ & viền lưu quang (Kim sắc · Xích sắc · Vô sắc ngũ thái) cho các ô đồ và danh sách.
+ */
+function injectGradeShimmerCss(tt) {
+  if (typeof document === 'undefined' || !document.head) return;
+  let g6 = 10;
+  let g7 = 11;
+  let g8 = 12;
+  try {
+    const items = tt.content?.items;
+    const i6 = items?.get?.(`item.${MOD_ID}_yeu_dan_6`);
+    const i7 = items?.get?.(`item.${MOD_ID}_yeu_dan_7`);
+    const i8 = items?.get?.(`item.${MOD_ID}_yeu_dan_8`);
+    if (Number.isInteger(i6?.pham_cap)) g6 = i6.pham_cap;
+    if (Number.isInteger(i7?.pham_cap)) g7 = i7.pham_cap;
+    if (Number.isInteger(i8?.pham_cap)) g8 = i8.pham_cap;
+  } catch {}
+
+  const css = `
+@keyframes thdt-shimmer-text {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 220% 50%; }
+}
+
+/* THÁNH PHẨM (Kim sắc lưu quang — giàu tương phản trên nền giấy) */
+:is(.bnv-pham, .ten-vat, .bm-pham).pham-${g6} {
+  background-image: linear-gradient(105deg, #7a4b00 0%, #b87700 28%, #df9d0c 48%, #a66900 72%, #7a4b00 100%) !important;
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  filter: drop-shadow(0 0 0.6px rgba(122, 75, 0, 0.35));
+  animation: thdt-shimmer-text 4.4s linear infinite;
+}
+:is(.bnv-o, .bnv-tt-anh).pham-${g6} {
+  --pc: #d89b08;
+  border-color: #d89b08 !important;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 246, 198, 0.85) 0%, rgba(235, 180, 32, 0.36) 52%, transparent 82%),
+    conic-gradient(from var(--goc-nt, 0deg), rgba(240, 184, 32, 0.42), rgba(255, 244, 188, 0.72), rgba(204, 136, 4, 0.38), rgba(255, 232, 130, 0.65), rgba(240, 184, 32, 0.42)) !important;
+  box-shadow: 0 0 6px rgba(216, 155, 8, 0.7), inset 0 0 6px rgba(255, 238, 160, 0.55) !important;
+  animation: nghich-thien 7s linear infinite;
+}
+.km-manh.pham-${g6} {
+  --pc: #d89b08;
+  --pcm: #ffe89a;
+  background: conic-gradient(from var(--goc-nt, 0deg), rgba(240, 184, 32, 0.24), rgba(255, 244, 188, 0.42), rgba(204, 136, 4, 0.24), rgba(240, 184, 32, 0.24)) !important;
+  animation: nghich-thien 7s linear infinite;
+}
+
+/* CHÍ BẢO (Xích sắc lưu ly — sắc đỏ son ánh kim rực rõ) */
+:is(.bnv-pham, .ten-vat, .bm-pham).pham-${g7} {
+  background-image: linear-gradient(105deg, #8a0b30 0%, #d91656 30%, #e84828 50%, #c81048 74%, #8a0b30 100%) !important;
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  filter: drop-shadow(0 0 0.6px rgba(138, 11, 48, 0.35));
+  animation: thdt-shimmer-text 3.8s linear infinite;
+}
+:is(.bnv-o, .bnv-tt-anh).pham-${g7} {
+  --pc: #e11d48;
+  border-color: #e11d48 !important;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 232, 238, 0.85) 0%, rgba(225, 29, 72, 0.34) 52%, transparent 82%),
+    conic-gradient(from var(--goc-nt, 0deg), rgba(225, 29, 72, 0.48), rgba(255, 198, 92, 0.7), rgba(185, 16, 62, 0.46), rgba(255, 118, 146, 0.65), rgba(225, 29, 72, 0.48)) !important;
+  box-shadow: 0 0 7px rgba(225, 29, 72, 0.68), 0 0 12px rgba(255, 180, 60, 0.42), inset 0 0 6px rgba(255, 214, 224, 0.5) !important;
+  animation: nghich-thien 6.2s linear infinite;
+}
+.km-manh.pham-${g7} {
+  --pc: #e11d48;
+  --pcm: #ffd6de;
+  background: conic-gradient(from var(--goc-nt, 0deg), rgba(225, 29, 72, 0.26), rgba(255, 196, 90, 0.38), rgba(185, 16, 62, 0.26), rgba(225, 29, 72, 0.26)) !important;
+  animation: nghich-thien 6.2s linear infinite;
+}
+
+/* ĐẠO BẢO (Vô sắc ngũ thái hỗn độn) */
+:is(.bnv-pham, .ten-vat, .bm-pham).pham-${g8} {
+  background-image: linear-gradient(100deg, #1b365d 0%, #0d9488 22%, #6d28d9 42%, #c98600 58%, #be185d 76%, #0284c7 90%, #1b365d 100%) !important;
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.32));
+  animation: thdt-shimmer-text 3.8s linear infinite;
+}
+:is(.bnv-o, .bnv-tt-anh).pham-${g8} {
+  --pc: #ffffff;
+  border-color: rgba(255, 255, 255, 0.96) !important;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.96) 0%, rgba(242, 252, 255, 0.56) 34%, transparent 70%),
+    conic-gradient(from var(--goc-nt, 0deg), rgba(56, 189, 248, 0.65), rgba(250, 204, 21, 0.62), rgba(244, 114, 182, 0.62), rgba(167, 139, 250, 0.66), rgba(45, 212, 191, 0.65), rgba(255, 255, 255, 0.78), rgba(56, 189, 248, 0.65)) !important;
+  box-shadow: 0 0 7px rgba(255, 255, 255, 0.95), 0 0 13px rgba(56, 189, 248, 0.6), 0 0 18px rgba(167, 139, 250, 0.45) !important;
+  animation: nghich-thien 5.5s linear infinite;
+}
+.km-manh.pham-${g8} {
+  --pc: #e0f7ff;
+  --pcm: #ffffff;
+  background: conic-gradient(from var(--goc-nt, 0deg), rgba(56, 189, 248, 0.32), rgba(250, 204, 21, 0.3), rgba(244, 114, 182, 0.3), rgba(167, 139, 250, 0.34), rgba(45, 212, 191, 0.32), rgba(56, 189, 248, 0.32)) !important;
+  animation: nghich-thien 5.5s linear infinite;
+}
+`;
+  let styleEl = document.getElementById('thdt-grade-vfx');
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'thdt-grade-vfx';
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = css;
+}
+
 let cfg = readOpts({});
 
 (window.tuTienMods ??= []).push({
@@ -144,20 +268,26 @@ let cfg = readOpts({});
   boot(tt, mod) {
     cfg = loadLiveCfg(mod.options);
 
-    // 1. Đăng ký toàn bộ bộ ảnh công bút vật phẩm & ảnh thủy mặc yêu thú của mod
+    // 1. Đăng ký bộ ảnh vật phẩm & yêu thú (chỉ gọi assets.set khi assetUrl trả về chuỗi hợp lệ)
     if (tt.assets?.set && typeof mod.assetUrl === 'function') {
       for (const slug of ITEM_ART_MAP) {
-        tt.assets.set('item', `item.${MOD_ID}_${slug}`, mod.assetUrl(`img/items/${slug}.svg`));
+        try {
+          const url = mod.assetUrl(`img/items/${slug}.svg`);
+          if (typeof url === 'string' && url) tt.assets.set('item', `item.${MOD_ID}_${slug}`, url);
+        } catch {}
       }
       for (const slug of ENEMY_ART_MAP) {
-        tt.assets.set('enemy', `enemy.${MOD_ID}_${slug}`, mod.assetUrl(`img/enemies/${slug}.svg`));
+        try {
+          const url = mod.assetUrl(`img/enemies/${slug}.svg`);
+          if (typeof url === 'string' && url) tt.assets.set('enemy', `enemy.${MOD_ID}_${slug}`, url);
+        } catch {}
       }
     }
 
-    // 2. Đăng ký họa sĩ bản đồ cho Mật cảnh «Thái Hư Cổ Chiến Trường»
+    // 2. Họa sĩ canvas cho mật cảnh Thái Hư Cổ Chiến Trường
     registerSecretRealmPainter(tt);
 
-    // 3. Cân bằng các bảng theo cảnh giới cho tầng 6–8
+    // 3. Bảng cân bằng cho cảnh giới tầng 6–8
     mod.setBalance({
       'combat.ENEMY_BASE_STAT.6': 36,
       'combat.ENEMY_BASE_STAT.7': 42,
@@ -192,115 +322,172 @@ let cfg = readOpts({});
       }
     }
 
-    // 5. Đặc quyền cơ chế riêng cho từng cảnh giới 6 / 7 / 8
-    const curNv = () => tt.state?.()?.run?.nhanVat;
+    // 5. Đặc quyền cơ chế cảnh giới 6–8 (an toàn tuyệt đối ngay cả khi engine gọi sớm trước pha ready)
+    const curNv = () => safeState(tt)?.run?.nhanVat || null;
 
     mod.modify('playerSheet', ({ value }) => {
-      if (!cfg.enableRealmPerks) return value;
-      const nv = curNv();
-      if (!nv || (nv.canhGioi || 0) < 6) return value;
-      const intent = getPlayerIntent(tt, nv);
-      return computeRealmSheetBonus(nv.canhGioi, intent?.tier || 0, value);
+      try {
+        if (!cfg.enableRealmPerks) return value;
+        const nv = curNv();
+        if (!nv || (nv.canhGioi || 0) < 6) return value;
+        const intent = getPlayerIntent(tt, nv);
+        return computeRealmSheetBonus(nv.canhGioi, intent?.tier || 0, value);
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('damage', ({ attacker, target, skill, value }) => {
-      if (!cfg.enableRealmPerks) return value;
-      const nv = curNv();
-      if (!nv || (nv.canhGioi || 0) < 6) return value;
-      const attackerIsPlayer = attacker?.ma === 'ta';
-      const targetIsPlayer = target?.ma === 'ta';
-      if (!attackerIsPlayer && !targetIsPlayer) return value;
-      const intent = getPlayerIntent(tt, nv);
-      // Ước lượng cảnh giới địch từ trận hiện tại (nếu có)
-      const tran = tt.state?.()?.run?.tran;
-      const otherCode = attackerIsPlayer ? target?.ma : attacker?.ma;
-      const foe = (tran?.dich || []).find((u) => u.ma === otherCode);
-      const enemyRealm = foe?.canhGioi ?? 0;
-      const mult = computeRealmDamageMult({
-        playerRealm: nv.canhGioi,
-        attackerIsPlayer,
-        enemyRealm,
-        intentMatchesSkill: doesSkillMatchIntent(intent?.key, skill),
-      });
-      return Math.max(0, value * mult);
+      try {
+        if (!cfg.enableRealmPerks) return value;
+        const nv = curNv();
+        if (!nv || (nv.canhGioi || 0) < 6) return value;
+        const attackerIsPlayer = attacker?.ma === 'ta';
+        const targetIsPlayer = target?.ma === 'ta';
+        if (!attackerIsPlayer && !targetIsPlayer) return value;
+        const intent = getPlayerIntent(tt, nv);
+        const tran = safeState(tt)?.run?.tran;
+        const otherCode = attackerIsPlayer ? target?.ma : attacker?.ma;
+        const foe = (tran?.dich || []).find((u) => u.ma === otherCode);
+        const enemyRealm = foe?.canhGioi ?? 0;
+        const mult = computeRealmDamageMult({
+          playerRealm: nv.canhGioi,
+          attackerIsPlayer,
+          enemyRealm,
+          intentMatchesSkill: doesSkillMatchIntent(intent?.key, skill),
+        });
+        const out = Number(value) * mult;
+        return Number.isFinite(out) && out >= 0 ? out : value;
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('shieldAmount', ({ target, value }) => {
-      if (!cfg.enableRealmPerks || target?.ma !== 'ta') return value;
-      const cg = curNv()?.canhGioi || 0;
-      return cg >= 6 ? value * computeRealmSupportMult(cg, 'shield') : value;
+      try {
+        if (!cfg.enableRealmPerks || target?.ma !== 'ta') return value;
+        const cg = curNv()?.canhGioi || 0;
+        if (cg < 6) return value;
+        const out = Number(value) * computeRealmSupportMult(cg, 'shield');
+        return Number.isFinite(out) && out >= 0 ? out : value;
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('healAmount', ({ target, value }) => {
-      if (!cfg.enableRealmPerks || target?.ma !== 'ta') return value;
-      const cg = curNv()?.canhGioi || 0;
-      return cg >= 6 ? value * computeRealmSupportMult(cg, 'heal') : value;
+      try {
+        if (!cfg.enableRealmPerks || target?.ma !== 'ta') return value;
+        const cg = curNv()?.canhGioi || 0;
+        if (cg < 6) return value;
+        const out = Number(value) * computeRealmSupportMult(cg, 'heal');
+        return Number.isFinite(out) && out >= 0 ? out : value;
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('effectChance', ({ attacker, value }) => {
-      if (!cfg.enableRealmPerks || attacker?.ma !== 'ta') return value;
-      const cg = curNv()?.canhGioi || 0;
-      if (cg < 6) return value;
-      return Math.max(0, Math.min(1, value + computeRealmSupportMult(cg, 'effect')));
+      try {
+        if (!cfg.enableRealmPerks || attacker?.ma !== 'ta') return value;
+        const cg = curNv()?.canhGioi || 0;
+        if (cg < 6) return value;
+        const out = Number(value) + computeRealmSupportMult(cg, 'effect');
+        return Number.isFinite(out) ? Math.max(0, Math.min(1, out)) : value;
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('spiritQi', ({ value }) => {
-      if (!cfg.enableRealmPerks) return value;
-      const cg = curNv()?.canhGioi || 0;
-      return cg >= 6 ? value * computeRealmSupportMult(cg, 'spiritQi') : value;
+      try {
+        if (!cfg.enableRealmPerks) return value;
+        const cg = curNv()?.canhGioi || 0;
+        if (cg < 6) return value;
+        const out = Number(value) * computeRealmSupportMult(cg, 'spiritQi');
+        return Number.isFinite(out) && out >= 0 ? out : value;
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('fogRadius', ({ value }) => {
-      if (!cfg.enableRealmPerks) return value;
-      const cg = curNv()?.canhGioi || 0;
-      return cg >= 6 ? value * computeRealmSupportMult(cg, 'fog') : value;
+      try {
+        if (!cfg.enableRealmPerks) return value;
+        const cg = curNv()?.canhGioi || 0;
+        if (cg < 6) return value;
+        const out = Number(value) * computeRealmSupportMult(cg, 'fog');
+        return Number.isFinite(out) && out >= 0 ? out : value;
+      } catch {
+        return value;
+      }
     });
 
     // 6. Cửa ải Ý cảnh Viên mãn khi bước từ Hóa Thần (5) lên Luyện Hư (6)
     mod.modify('breakthroughBlock', ({ realmFrom, npc, value }) => {
-      if (value) return value;
-      const nv = curNv();
-      const intent = getPlayerIntent(tt, nv);
-      return checkVoidBreakthroughGate({
-        realmFrom,
-        isNpc: !!npc,
-        requireIntent: cfg.requireIntent,
-        intentTier: intent?.tier || 0,
-      });
+      try {
+        if (value) return value;
+        const nv = curNv();
+        const intent = getPlayerIntent(tt, nv);
+        return checkVoidBreakthroughGate({
+          realmFrom,
+          isNpc: !!npc,
+          requireIntent: cfg.requireIntent,
+          intentTier: intent?.tier || 0,
+        });
+      } catch {
+        return value;
+      }
     });
 
-    // 7. Sắc thái hiển thị: dòng đặc quyền ở bảng Nhân vật, văn đột phá & nhật ký chiến đấu
+    // 7. Hiển thị đặc quyền ở bảng Nhân vật, văn đột phá & ghi chú bản đồ
     mod.modify('characterStats', ({ value }) => {
-      if (!cfg.enableRealmPerks || !Array.isArray(value)) return value;
-      const profile = getRealmTierProfile(curNv()?.canhGioi);
-      if (!profile) return value;
-      return [...value, { key: 'thdt_law', label: 'Pháp tắc cảnh giới', value: profile.badge }];
+      try {
+        if (!cfg.enableRealmPerks || !Array.isArray(value)) return value;
+        const profile = getRealmTierProfile(curNv()?.canhGioi);
+        if (!profile) return value;
+        if (value.some((r) => r?.key === 'thdt_law')) return value;
+        return [...value, { key: 'thdt_law', label: 'Pháp tắc cảnh giới', value: profile.badge }];
+      } catch {
+        return value;
+      }
     });
 
     mod.modify('breakthroughSummary', ({ realmTo, value }) => {
-      const lines = Array.isArray(value) ? [...value] : [];
-      if (realmTo === 6) {
-        lines.push('Nguyên Thần hóa hư hòa vào thiên địa nguyên khí — chính thức mở khóa «Phản Hư Nguyên Khí».');
-      } else if (realmTo === 7) {
-        lines.push('Nhục thân và Nguyên Thần quy nhất, sau lưng ngưng tụ hư ảnh — mở khóa «Pháp Tướng Thiên Địa».');
-      } else if (realmTo === 8) {
-        lines.push('Tiểu Thiên Địa trong đan điền tự thành, một niệm điều động pháp tắc — mở khóa «Uy Áp Nhất Giới».');
+      try {
+        const lines = Array.isArray(value) ? [...value] : [];
+        if (realmTo === 6) {
+          lines.push('Nguyên Thần hóa hư hòa vào nguyên khí đất trời — mở khóa Phản Hư Nguyên Khí.');
+        } else if (realmTo === 7) {
+          lines.push('Nhục thân và Nguyên Thần hợp nhất — mở khóa Pháp Tướng Thiên Địa.');
+        } else if (realmTo === 8) {
+          lines.push('Tiểu Thiên Địa trong đan điền tự thành — mở khóa Uy Áp Nhất Giới.');
+        }
+        return lines;
+      } catch {
+        return value;
       }
-      return lines;
     });
 
     mod.modify('mapTooltip', ({ slot, diaDanh, value }) => {
-      if (!cfg.upgradeZones) return value;
-      const world = tt.game?.env?.world;
-      const resolvedDd = diaDanh || (slot && world?.hasSlot?.(slot) ? world.slot(slot)?.dia_danh : '');
-      const hit = ZONE_BY_ID.get(resolvedDd) || ZONE_BY_ID.get(slot);
-      if (!hit) return value;
-      const lines = Array.isArray(value) ? value : [];
-      return [...lines, `Thái Hư Đăng Tiên · Hiểm địa tầng ${hit.tier} (${hit.realmName})`];
+      try {
+        if (!cfg.upgradeZones) return value;
+        const world = safeWorld(tt);
+        const resolvedDd = diaDanh || (slot && world?.hasSlot?.(slot) ? world.slot?.(slot)?.dia_danh : '');
+        const hit = ZONE_BY_ID.get(resolvedDd) || ZONE_BY_ID.get(slot);
+        if (!hit) return value;
+        const lines = Array.isArray(value) ? value : [];
+        return [...lines, `Hiểm địa tầng ${hit.tier} (${hit.realmName})`];
+      } catch {
+        return value;
+      }
     });
   },
 
   ready(tt, mod) {
+    // Gắn hiệu ứng lưu quang cho 3 phẩm chất mới (Thánh phẩm / Chí Bảo / Đạo Bảo)
+    injectGradeShimmerCss(tt);
+
     mod.ui.addPanel({
       id: 'thai_hu_panel',
       title: 'Thái Hư Đăng Tiên Lục',
@@ -309,25 +496,16 @@ let cfg = readOpts({});
       },
     });
 
-    // Gắn ngay trong màn Nhân vật -> Mod -> Đăng Tiên
-    mod.ui.addSlot('characterTab', {
-      id: 'thai_hu_tab',
-      title: 'Đăng Tiên',
-      mount(el, ttApi) {
-        return mountPanel(el, ttApi);
-      },
-    });
-
-    // Gắn nhắc hiểm địa tầng 6-8 hoặc lối vào Mật cảnh Thái Hư ngay trong khung Vào Nơi Chốn (placeInfo)
+    // Nhắc hiểm địa tầng 6–8 hoặc lối mở Mật cảnh ngay trong khung Vào Nơi Chốn (placeInfo)
     mod.ui.addSlot('placeInfo', {
       id: 'thai_hu_place',
       title: 'Thái Hư Đăng Tiên',
       mount(el, ttApi) {
-        const run = ttApi.state?.()?.run;
+        const run = safeState(ttApi)?.run;
         const curSlot = run?.viTri || '';
-        const world = ttApi.game?.env?.world;
+        const world = safeWorld(ttApi);
         const info = (curSlot && world?.hasSlot?.(curSlot)) ? world.info?.(curSlot) : null;
-        const dd = (curSlot && world?.hasSlot?.(curSlot)) ? world.slot(curSlot)?.dia_danh : '';
+        const dd = (curSlot && world?.hasSlot?.(curSlot)) ? world.slot?.(curSlot)?.dia_danh : '';
         const zone = cfg.upgradeZones ? (ZONE_BY_ID.get(dd) || ZONE_BY_ID.get(curSlot)) : null;
         const isCave = info?.diaDanh?.loai === 'dong_phu' || info?.loai === 'dong_phu';
         const det = el.closest('details');
@@ -339,23 +517,23 @@ let cfg = readOpts({});
         const box = document.createElement('div');
         box.className = 'thdt-meta';
         if (zone) {
-          box.textContent = `Hiểm địa tầng ${zone.tier} (${zone.realmName}): xuất hiện ${zone.bossHint}.`;
+          box.textContent = `Hiểm địa tầng ${zone.tier} (${zone.realmName}): có ${zone.bossHint}.`;
         } else {
           const cg = run?.nhanVat?.canhGioi || 0;
           box.textContent = cg >= 5
-            ? 'Mật cảnh «Thái Hư Cổ Chiến Trường» có thể mở ngay từ Động phủ này (hồi 10 năm) để săn Linh Dược Thái Cổ và boss Thái Hư Cổ Ma.'
-            : 'Từ cảnh giới Hóa Thần trở lên có thể mở lối vào Mật cảnh «Thái Hư Cổ Chiến Trường» ngay tại Động phủ này.';
+            ? 'Mở được mật cảnh Thái Hư Cổ Chiến Trường ngay tại Động phủ này (hồi 10 năm) để săn linh dược thái cổ và Thái Hư Cổ Ma.'
+            : 'Đạt Hóa Thần trở lên có thể mở mật cảnh Thái Hư Cổ Chiến Trường ngay tại Động phủ này.';
         }
         el.append(box);
       },
     });
 
-    // Hiện phù hiệu Pháp tắc cảnh giới 6-8 ở đầu màn chiến đấu (combatTop)
+    // Phù hiệu Pháp tắc cảnh giới 6–8 ở đầu màn chiến đấu (combatTop)
     mod.ui.addSlot('combatTop', {
       id: 'thai_hu_combat_law',
       mount(el, ttApi) {
         if (!cfg.enableRealmPerks) return;
-        const nv = ttApi.state?.()?.run?.nhanVat;
+        const nv = safeState(ttApi)?.run?.nhanVat;
         const prof = getRealmTierProfile(nv?.canhGioi);
         if (!prof) return;
         const pill = document.createElement('div');
@@ -375,56 +553,56 @@ function mountPanel(el, tt) {
 
   const draw = () => {
     root.replaceChildren();
-    const run = tt.state?.()?.run;
+    const run = safeState(tt)?.run;
     const nv = run?.nhanVat;
-    const world = tt.game?.env?.world;
+    const world = safeWorld(tt);
 
-    // 1. Bảng trạng thái hiện tại
+    // 1. Trạng thái hiện tại
     const banner = document.createElement('div');
     const cg = nv?.canhGioi || 0;
     banner.className = `thdt-banner${cg === 7 ? ' is-r7' : cg >= 8 ? ' is-r8' : ''}`;
     if (!nv) {
-      banner.textContent = 'Đang ở ngoài kiếp. 3 cảnh giới (Luyện Hư · Hợp Thể · Đại Thừa), 3 Bộ trang bị cao phẩm và Mật cảnh Thái Hư Cổ Chiến Trường đã sẵn sàng.';
+      banner.textContent = 'Đang ngoài kiếp. 3 cảnh giới sau Hóa Thần (Luyện Hư, Hợp Thể, Đại Thừa), 3 bậc đồ mới (Thánh phẩm, Chí Bảo, Đạo Bảo) và mật cảnh Thái Hư đã sẵn sàng.';
     } else {
       const intentMod = tt.core?.['progress/intent'];
       const active = getPlayerIntent(tt, nv);
       const intentText = active
         ? `${intentMod?.intentName?.(active.key) || active.key} · ${intentMod?.intentTierName?.(active.tier) || `tầng ${active.tier}`}`
-        : 'Chưa khai mở Ý cảnh';
+        : 'Chưa có Ý cảnh';
       const prof = getRealmTierProfile(cg);
       const titleEl = document.createElement('div');
       titleEl.style.fontWeight = '700';
       titleEl.textContent = prof
-        ? `Đang kích hoạt đặc quyền: ${prof.ten} — ${prof.title}`
+        ? `Đang kích hoạt: ${prof.ten} — ${prof.title}`
         : `Cảnh giới tầng ${cg} · Ý cảnh: ${intentText}`;
       const subEl = document.createElement('div');
       subEl.className = 'thdt-meta';
       subEl.textContent = prof
-        ? `Ý cảnh hiện tại: ${intentText} · Mật cảnh «Thái Hư Cổ Chiến Trường» có thể mở từ Động phủ (từ Hóa Thần trở lên).`
+        ? `Ý cảnh: ${intentText} · Mật cảnh Thái Hư Cổ Chiến Trường mở trong Động phủ (từ Hóa Thần).`
         : (!cfg.requireIntent || (active && active.tier >= INTENT_VIEN_MAN_TIER))
-          ? 'Điều kiện Ý cảnh lên Luyện Hư: Đã đạt (hoặc đang tắt yêu cầu). Có thể vào Mật cảnh Thái Hư ở Động phủ từ Hóa Thần.'
-          : 'Điều kiện lên Luyện Hư: Cần rèn Ý cảnh lên Viên mãn (tầng 4).';
+          ? 'Đã đủ điều kiện Ý cảnh để lên Luyện Hư. Từ Hóa Thần có thể vào mật cảnh Thái Hư ở Động phủ.'
+          : 'Muốn bước lên Luyện Hư cần rèn Ý cảnh đạt Viên mãn (tầng 4).';
       banner.append(titleEl, subEl);
     }
     root.append(banner);
 
-    // 2. Công tắc nhanh
+    // 2. Tùy chỉnh nhanh
     const optCard = document.createElement('div');
     optCard.className = 'thdt-card';
     optCard.append(
-      kit.text({ text: 'Tùy chỉnh cơ chế Đăng Tiên', variant: 'heading' }),
+      kit.text({ text: 'Tùy chỉnh nhanh', variant: 'heading' }),
       kit.toggle({
-        label: 'Bật đặc quyền riêng của Luyện Hư / Hợp Thể / Đại Thừa',
+        label: 'Bật đặc quyền của Luyện Hư / Hợp Thể / Đại Thừa',
         checked: cfg.enableRealmPerks,
         onChange: (on) => {
           cfg = { ...cfg, enableRealmPerks: on };
           saveLiveCfg(cfg);
-          tt.ui.toast(on ? 'Đã bật đặc quyền cảnh giới 6–8' : 'Đã tạm tắt đặc quyền cảnh giới 6–8');
+          tt.ui.toast(on ? 'Đã bật đặc quyền cảnh giới 6–8' : 'Đã tắt đặc quyền cảnh giới 6–8');
           draw();
         },
       }),
       kit.toggle({
-        label: 'Yêu cầu Ý cảnh Viên mãn (tầng 4) để bước từ Hóa Thần lên Luyện Hư',
+        label: 'Cần Ý cảnh Viên mãn (tầng 4) để lên Luyện Hư',
         checked: cfg.requireIntent,
         onChange: (on) => {
           cfg = { ...cfg, requireIntent: on };
@@ -435,10 +613,10 @@ function mountPanel(el, tt) {
     );
     root.append(optCard);
 
-    // 3. Chi tiết đặc quyền 3 cảnh giới & 3 Bộ trang bị
+    // 3. Đặc quyền 3 cảnh giới & 3 bậc trang bị mới
     const roadCard = document.createElement('div');
     roadCard.className = 'thdt-card';
-    roadCard.append(kit.text({ text: 'Đặc Quyền 3 Cảnh Giới & Bộ Trang Bị Cao Phẩm', variant: 'heading' }));
+    roadCard.append(kit.text({ text: '3 Cảnh Giới Sau Hóa Thần & Phẩm Cấp Mới', variant: 'heading' }));
     for (const idx of [6, 7, 8]) {
       const p = REALM_PROFILES[idx];
       const box = document.createElement('div');
@@ -446,7 +624,7 @@ function mountPanel(el, tt) {
       const top = document.createElement('div');
       top.className = 'thdt-row';
       const title = document.createElement('strong');
-      title.textContent = `Cảnh giới ${idx}: ${p.ten} — ${p.title}`;
+      title.textContent = `${p.ten} — ${p.title}`;
       const badge = document.createElement('span');
       badge.className = `thdt-tag t${idx}`;
       badge.textContent = `${p.pham} · Thọ ${p.tho}`;
@@ -468,14 +646,14 @@ function mountPanel(el, tt) {
     }
     root.append(roadCard);
 
-    // 4. 9 Hiểm địa săn yêu thú tầng 6–8 & lối vào Mật cảnh
+    // 4. 9 Hiểm địa tầng 6–8
     if (cfg.upgradeZones) {
       const zoneCard = document.createElement('div');
       zoneCard.className = 'thdt-card';
       zoneCard.append(
-        kit.text({ text: '9 Hiểm Địa Tầng 6–8 & Mật Cảnh Thái Hư Cổ Chiến Trường', variant: 'heading' }),
+        kit.text({ text: '9 Hiểm Địa Tầng 6–8 & Mật Cảnh Thái Hư', variant: 'heading' }),
         kit.text({
-          text: 'Mật cảnh «Thái Hư Cổ Chiến Trường» mở ngay trong Động phủ từ Hóa Thần (hồi 10 năm), chứa Linh Dược Thái Cổ, Kiếm Trủng và boss Thái Hư Cổ Ma.',
+          text: 'Mật cảnh Thái Hư Cổ Chiến Trường mở từ Động phủ (từ Hóa Thần, hồi 10 năm), có linh dược thái cổ và boss Thái Hư Cổ Ma.',
           variant: 'muted',
           size: 'sm',
         }),
@@ -503,15 +681,15 @@ function mountPanel(el, tt) {
         if (nv && slotId) {
           zRow.append(
             kit.button({
-              text: 'Khởi hành',
+              text: 'Đi tới',
               kind: 'flat',
               size: 'xs',
               onClick: () => {
                 try {
                   tt.game.travelTo(slotId);
-                  tt.ui.toast(`Đang khởi hành tới ${z.ten} (tầng ${z.tier})`);
+                  tt.ui.toast(`Đang đi tới ${z.ten} (tầng ${z.tier})`);
                 } catch (e) {
-                  tt.ui.toast(`Chưa thể đi ngay: ${e?.message || e}`);
+                  tt.ui.toast(`Chưa đi được: ${e?.message || e}`);
                 }
               },
             }),

@@ -103,7 +103,22 @@ import {
       },
     });
 
-    // 4. Bảng chính 2 thẻ: Gia Tộc & Biên Niên Sử (mở được từ góc Mod VÀ ngay trong màn Nhân vật -> Mod -> Gia Tộc)
+    // 4. Bảng chính 2 thẻ: mở từ góc Mod VÀ nút «Gia tộc & Sử ký» gắn ngay trên thanh tab màn Nhân mạch
+    let relModal = null;
+    const openRelModal = () => {
+      try { relModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Gia Tộc & Biên Niên Sử',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountMain(el, tt);
+        },
+      });
+      relModal = h;
+      h?.closed?.then?.(() => { if (relModal === h) relModal = null; });
+    };
+
     mod.ui.addPanel({
       id: 'gia_toc_panel',
       title: 'Gia Tộc & Biên Niên Sử',
@@ -111,13 +126,33 @@ import {
         return mountMain(el, tt);
       },
     });
-    mod.ui.addSlot('characterTab', {
-      id: 'gia_toc_tab',
-      title: 'Gia Tộc',
-      mount(el, ttApi) {
-        return mountMain(el, ttApi);
-      },
-    });
+
+    if (typeof document !== 'undefined' && document.body) {
+      const inject = () => {
+        const relDialog = document.querySelector('.ui-relations');
+        if (!relDialog) return;
+        const tabBar = relDialog.querySelector('[role="tablist"], .ui-tabs');
+        if (!tabBar || tabBar.querySelector('.gtbn-rel-btn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gtbn-rel-btn';
+        btn.textContent = 'Gia tộc & Sử ký';
+        btn.title = 'Theo dõi thọ nguyên người thân và xuất Biên Niên Sử của kiếp này';
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          openRelModal();
+        };
+        tabBar.append(btn);
+      };
+      let queued = false;
+      const obs = new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; inject(); });
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      inject();
+    }
   },
 });
 

@@ -3,19 +3,19 @@
 const PUA_RE = /[\uE000-\uE01F]/g;
 const RICH_ITEM_RE = /\uE000([\uE010-\uE01F])([^\uE001]+)\uE001/g;
 
-// Bảng màu theo bậc phẩm của game (đồng bộ với hệ màu phẩm cấp)
+// Bảng màu theo bậc phẩm của game (đồng bộ với hệ màu phẩm cấp và Thái Hư Đăng Tiên)
 const GRADE_COLORS = {
   1: '#5c5549', // Phàm phẩm
-  2: '#3c6e47', // Hoàng phẩm
+  2: '#3c6e47', // Linh phẩm
   3: '#2e5d88', // Huyền phẩm
   4: '#6e3f8c', // Địa phẩm
-  5: '#a86910', // Thiên phẩm
-  6: '#a62626', // Tiên phẩm
-  7: '#8f1d4e', // Thần phẩm
-  8: '#8c5308', // Nghịch Thiên
-  10: '#4e7fa8', // Hư phẩm
-  11: '#7c5295', // Hợp phẩm
-  12: '#b07a14', // Thừa phẩm
+  5: '#b85c14', // Thiên phẩm
+  6: '#b53a86', // Tiên phẩm
+  7: '#a62626', // Thần phẩm
+  8: '#8a4fc0', // Nghịch Thiên
+  10: '#b87d00', // Thánh phẩm (Kim sắc)
+  11: '#d91656', // Chí Bảo (Xích sắc)
+  12: '#0d7c8c', // Đạo Bảo (Vô sắc ngũ thái)
 };
 
 const ITEM_KIND_LABEL = {
@@ -54,14 +54,14 @@ const ELEM_LABEL = {
   vo_sac: 'Vô sắc',
 };
 
-// Giải thích các chỉ số và khái niệm quen thuộc bằng văn tiếng Việt ngắn gọn, rõ ý
+// Giải thích các chỉ số, thương thế và cơ chế cốt lõi của game
 const STAT_GLOSSARY = [
   {
     key: 'dao_tam',
     names: ['Đạo tâm'],
     title: 'Đạo tâm',
     kind: 'Chỉ số nhân vật',
-    desc: 'Giữ tâm cảnh vững khi gặp ảo cảnh, ma chướng hay biến cố lớn. Đạo tâm cao giúp giảm mạnh nguy cơ sinh tâm ma lúc đột phá và dễ vượt các lựa chọn thử thách ý chí.',
+    desc: 'Giữ tâm cảnh vững trước ảo cảnh, ma chướng và đột phá lớn. Đạo tâm cao giúp tăng tỉ lệ đột phá (chính đạo), giảm nguy cơ sinh tâm ma và vượt các lựa chọn thử ý chí.',
     readVal: (run) => run?.nhanVat?.chiSo?.dao_tam,
   },
   {
@@ -69,7 +69,7 @@ const STAT_GLOSSARY = [
     names: ['Thân pháp'],
     title: 'Thân pháp',
     kind: 'Chỉ số nhân vật',
-    desc: 'Quyết định ai ra đòn trước trong giao đấu, tăng khả năng né đòn và tỉ lệ rút lui khi gặp địch mạnh. Ngoài trận dùng để vượt các thử thách cần nhanh nhẹn như leo trèo, né bẫy.',
+    desc: 'Quyết định ai ra tay trước trong giao đấu, tăng khả năng né đòn và rút lui. Ngoài trận dùng cho các pha leo trèo, tránh bẫy hoặc truy đuổi.',
     readVal: (run) => run?.nhanVat?.chiSo?.than_phap,
   },
   {
@@ -77,7 +77,7 @@ const STAT_GLOSSARY = [
     names: ['Thần thức'],
     title: 'Thần thức',
     kind: 'Chỉ số nhân vật',
-    desc: 'Tăng tầm dò xét bí cảnh và sức cảm ứng khi gặp trận pháp, vật ẩn hay bẫy giấu. Cũng là ngưỡng quyết định số linh thú, khôi lỗi hay cổ trùng bạn điều khiển cùng lúc.',
+    desc: 'Mở rộng tầm nhìn phá sương, phát hiện vật ẩn hoặc trận pháp. Là chỉ số chính cho luyện chế và quyết định số linh thú, khôi lỗi hay cổ trùng điều khiển cùng lúc.',
     readVal: (run) => run?.nhanVat?.chiSo?.than_thuc,
   },
   {
@@ -85,7 +85,7 @@ const STAT_GLOSSARY = [
     names: ['Căn cốt'],
     title: 'Căn cốt',
     kind: 'Chỉ số nhân vật',
-    desc: 'Quyết định sức bền thân thể, lượng khí huyết và độ chịu đòn trong giao chiến. Căn cốt cao giúp chịu tốt đòn vật lý, vượt ải thể lực và giảm chấn thương khi gặp nạn.',
+    desc: 'Quyết định sức bền thân thể, khí huyết tối đa và sức chịu đòn. Căn cốt cao giúp trụ tốt trước đòn vật lý và giảm chấn thương khi gặp nạn.',
     readVal: (run) => run?.nhanVat?.chiSo?.can_cot,
   },
   {
@@ -93,7 +93,7 @@ const STAT_GLOSSARY = [
     names: ['Ngộ tính'],
     title: 'Ngộ tính',
     kind: 'Chỉ số nhân vật',
-    desc: 'Tăng tốc độ lĩnh ngộ công pháp, học bí phương và tích lũy tâm đắc nghề. Ngộ tính cao cũng giúp dễ ngộ ra Ý cảnh và giải các thế cờ, bia đá cổ trong sự kiện.',
+    desc: 'Tăng tốc độ lĩnh ngộ công pháp, học bí phương, giảm tỉ lệ hỏng khi luyện đan và giúp dễ ngộ Ý cảnh hay giải bia đá cổ trong sự kiện.',
     readVal: (run) => run?.nhanVat?.chiSo?.ngo_tinh,
   },
   {
@@ -101,7 +101,7 @@ const STAT_GLOSSARY = [
     names: ['Khí vận'],
     title: 'Khí vận',
     kind: 'Chỉ số nhân vật',
-    desc: 'Ảnh hưởng trực tiếp tới vận may khi rút thưởng, gặp kỳ ngộ, nhặt đồ hiếm và các lựa chọn trông vào may rủi.',
+    desc: 'Ảnh hưởng trực tiếp đến vận may khi rút thưởng, gặp kỳ ngộ, nhặt đồ hiếm và các lựa chọn trông vào may rủi.',
     readVal: (run) => run?.nhanVat?.chiSo?.khi_van,
   },
   {
@@ -109,22 +109,22 @@ const STAT_GLOSSARY = [
     names: ['Tâm ma'],
     title: 'Tâm ma',
     kind: 'Cảnh báo',
-    desc: 'Tích tụ khi làm việc trái đạo tâm hoặc gặp biến cố nặng. Tâm ma càng cao thì lúc đột phá càng dễ thất bại nặng, thậm chí tẩu hỏa nhập ma nếu không giải trừ trước.',
+    desc: 'Tích tụ khi làm việc trái đạo hoặc gặp biến cố nặng. Tâm ma cao trừ thẳng tỉ lệ đột phá và khiến trận Tâm ma lúc lên Nguyên Anh, Hóa Thần khó hơn nhiều.',
     readVal: (run) => run?.nhanVat?.chiSo?.tam_ma,
   },
   {
     key: 'hao_cam',
     names: ['Hảo cảm', 'Thiện cảm'],
     title: 'Hảo cảm',
-    kind: 'Quan hệ nhân mạch',
-    desc: 'Mức độ quý mến của người đối diện với bạn. Hảo cảm cao dễ xin chỉ điểm, mượn bảo vật, nhờ trợ chiến, kết nghĩa hoặc tiến tới đạo lữ.',
+    kind: 'Nhân mạch',
+    desc: 'Độ thân thiết của đối phương với bạn. Hảo cảm cao dễ xin chỉ điểm, mượn bảo vật, rủ trợ chiến, kết nghĩa hoặc kết đạo lữ.',
   },
   {
     key: 'linh_thach',
     names: ['Linh thạch'],
     title: 'Linh thạch',
-    kind: 'Tiền tệ tu tiên',
-    desc: 'Tiền dùng mua bán tại phường thị, đấu giá, đóng lệ phí vào thành và làm phụ liệu khi luyện đan, luyện khí, bày trận.',
+    kind: 'Tiền tệ',
+    desc: 'Dùng mua bán ở phường thị, đấu giá, đóng phí vào thành và làm phụ liệu khi luyện đan, luyện bảo, chế phù, bày trận.',
     readVal: (run) => run?.nhanVat?.linhThach,
   },
   {
@@ -132,15 +132,23 @@ const STAT_GLOSSARY = [
     names: ['Tu vi'],
     title: 'Tu vi',
     kind: 'Tiến độ cảnh giới',
-    desc: 'Linh lực tích lũy để lên tiểu cảnh giới và đạt đủ điều kiện xung kích đột phá cảnh giới mới.',
+    desc: 'Linh lực tích lũy để lên tiểu cảnh giới và đủ điều kiện xung kích đột phá cảnh giới kế tiếp.',
     readVal: (run) => (run?.nhanVat ? Math.round(run.nhanVat.tuVi || 0) : undefined),
+  },
+  {
+    key: 'lich_luyen',
+    names: ['Lịch luyện'],
+    title: 'Lịch luyện',
+    kind: 'Kinh nghiệm hành tẩu',
+    desc: 'Tích lũy khi đi đây đó, xử lý biến cố và giao đấu. Lịch luyện giúp nới lỏng bình cảnh và mở điều kiện đột phá mượt hơn.',
+    readVal: (run) => (run?.nhanVat ? Math.round(run.nhanVat.lichLuyen || 0) : undefined),
   },
   {
     key: 'tho_nguyen',
     names: ['Thọ nguyên', 'năm thọ'],
     title: 'Thọ nguyên',
     kind: 'Tuổi thọ',
-    desc: 'Giới hạn tuổi sống ở cảnh giới hiện tại. Hết thọ nguyên mà chưa đột phá kịp lên bậc kế tiếp thì kiếp tu kết thúc.',
+    desc: 'Tuổi thọ tối đa ở cảnh giới hiện tại. Hết thọ mà chưa kịp đột phá lên bậc tiếp theo thì kiếp tu kết thúc.',
     readVal: (run) => (run?.nhanVat ? `${Math.floor(run.nhanVat.tuoi || 0)} tuổi` : undefined),
   },
   {
@@ -148,36 +156,128 @@ const STAT_GLOSSARY = [
     names: ['Cống hiến'],
     title: 'Cống hiến tông môn',
     kind: 'Tài nguyên sơn môn',
-    desc: 'Điểm tích lũy trong tông môn, dùng đổi công pháp tại Tàng Kinh Các, đổi đan dược ở Bảo khố hoặc xin thăng cấp bậc nội môn, chân truyền.',
+    desc: 'Điểm tích lũy trong tông môn, dùng đổi công pháp tại Tàng Kinh Các, đổi đan dược ở Bảo khố hoặc thăng cấp đệ tử.',
     readVal: (run) => run?.nhanVat?.congHien,
   },
   {
     key: 'danh_vong',
-    names: ['Danh vọng'],
+    names: ['Danh vọng', 'Tiếng tăm'],
     title: 'Danh vọng',
-    kind: 'Tiếng tăm',
-    desc: 'Độ uy tín của bạn ở vùng đất hoặc thế lực hiện tại. Danh vọng cao giúp vào cửa thuận lợi, được giảm giá hoặc mở các sự kiện riêng.',
+    kind: 'Thanh danh',
+    desc: 'Mức độ uy tín của bạn ở vùng đất hoặc thế lực. Danh vọng cao giúp vào cửa dễ hơn, được giảm giá hoặc mở thêm cơ duyên.',
+  },
+  {
+    key: 'thuong_nhe',
+    names: ['Thương nhẹ'],
+    title: 'Thương nhẹ',
+    kind: 'Thương thế (nấc 1)',
+    desc: 'Giảm một phần khí huyết tối đa và sức đánh. Dễ hồi lại bằng nghỉ ngơi, bế quan ngắn hoặc uống đan trị thương thông thường.',
+  },
+  {
+    key: 'thuong_vua',
+    names: ['Thương vừa', 'Trung thương'],
+    title: 'Thương vừa',
+    kind: 'Thương thế (nấc 2)',
+    desc: 'Giảm rõ khí huyết tối đa và uy lực chiêu thức. Nên uống đan trị thương hoặc dưỡng thương trước khi tiếp tục đánh trận hay luyện chế.',
+  },
+  {
+    key: 'thuong_nang',
+    names: ['Thương nặng', 'Trọng thương', 'Bị thương', 'Chữa thương', 'Thương thế'],
+    title: 'Thương thế',
+    kind: 'Trạng thái thân thể',
+    desc: 'Khi bị thương, khí huyết tối đa và sức chiến đấu tụt mạnh; thương nặng còn chặn cả luyện chế và xung kích đột phá cho tới khi chữa lành.',
+  },
+  {
+    key: 'tau_hoa',
+    names: ['Tẩu hỏa'],
+    title: 'Tẩu hỏa nhập ma',
+    kind: 'Hậu quả nặng',
+    desc: 'Tổn thương nặng tới đạo cơ, kinh mạch và có thể tụt tu vi hoặc tăng mạnh Tâm ma. Cần chữa lành đạo cơ trước khi thử đột phá lại.',
+  },
+  {
+    key: 'binh_canh',
+    names: ['Bình cảnh', 'Lỏng bình cảnh'],
+    title: 'Bình cảnh',
+    kind: 'Cửa ải đột phá',
+    desc: 'Rào cản cuối mỗi đại cảnh giới. Chưa phá bình cảnh khi xung kích sẽ bị trừ tới 20% tỉ lệ thành công và -1 bậc phẩm chất.',
+  },
+  {
+    key: 'dao_chuong',
+    names: ['Đạo chướng', 'Tâm chướng'],
+    title: 'Đạo chướng',
+    kind: 'Chướng ngại đột phá',
+    desc: 'Khúc mắc riêng chặn đường lên đại cảnh giới. Cần ra ngoài hành tẩu tìm sự kiện hợp chướng để hóa giải, ngồi bế quan mãi không hết được.',
+  },
+  {
+    key: 'khang_duoc',
+    names: ['Kháng dược'],
+    title: 'Kháng dược',
+    kind: 'Giới hạn đan dược',
+    desc: 'Uống nhiều đan tu luyện hoặc đan tăng chỉ số cùng cảnh giới sẽ giảm dần hiệu quả. Đan giải hỏa độc và đan trị thương không bị tính kháng dược.',
+  },
+  {
+    key: 'hoa_doc',
+    names: ['Hỏa độc'],
+    title: 'Hỏa độc',
+    kind: 'Trạng thái Dị hỏa',
+    desc: 'Tích tụ khi nuôi hoặc nuốt Dị hỏa. Hỏa độc cao dễ phản phệ; giải bằng Băng Tâm Đan hoặc Hàn Tủy Đan.',
+    readVal: (run) => (run?.nhanVat?.fireToxin ? Math.round(run.nhanVat.fireToxin) : undefined),
+  },
+  {
+    key: 'y_canh',
+    names: ['Ý cảnh'],
+    title: 'Ý cảnh',
+    kind: 'Cảm ngộ chiến đấu',
+    desc: 'Tích điểm qua giao đấu cùng hệ hoặc vũ khí để tăng sát thương theo tầng. Chốt Ý cảnh trước khi đột phá Nguyên Anh mới sinh được Dị Anh.',
+  },
+  {
+    key: 'tam_dac',
+    names: ['Tâm đắc'],
+    title: 'Tâm đắc nghề',
+    kind: 'Kỹ nghệ luyện chế',
+    desc: 'Chỉ nhận được khi đột phá đại cảnh giới trong lúc bậc nghề đã theo kịp. Số tâm đắc quyết định bạn luyện ra được đồ hạng Thượng tới phẩm nào.',
+  },
+  {
+    key: 'ma_khi',
+    names: ['Ma khí'],
+    title: 'Ma khí',
+    kind: 'Đường tu',
+    desc: 'Khí tức của đường tà đạo. Ma khí cao dễ bị tu sĩ chính đạo phát giác khi đi qua đất chính phái nếu chưa thu liễm khí tức.',
+  },
+  {
+    key: 'chinh_khi',
+    names: ['Chính khí', 'Công đức'],
+    title: 'Chính khí / Công đức',
+    kind: 'Đường tu',
+    desc: 'Khí tức thiện lành tích lũy qua việc nghĩa. Giúp dễ được chính đạo đón tiếp và giảm bớt nghiệp lực.',
+  },
+  {
+    key: 'toi_trang',
+    names: ['Tội', 'Môn quy', 'Phản tông', 'Tội trạng'],
+    title: 'Tội trạng / Môn quy',
+    kind: 'Cảnh báo thế lực',
+    desc: 'Vi phạm quy củ tông môn hoặc gây án sẽ bị ghi tội, nặng thì bị chấp pháp đường phạt, trục xuất hoặc phái người truy nã.',
   },
   {
     key: 'nghiep',
     names: ['Nghiệp'],
     title: 'Nhân quả / Nghiệp lực',
     kind: 'Nhân quả',
-    desc: 'Ghi dấu việc thiện ác đã làm. Nghiệp nặng dễ dẫn tới thiên kiếp gắt hơn hoặc gặp tu sĩ chính đạo truy xét về sau.',
+    desc: 'Ghi dấu việc thiện ác đã làm. Nghiệp nặng dễ khiến thiên kiếp gắt hơn hoặc gặp tu sĩ chính đạo truy xét về sau.',
   },
   {
-    key: 'thuong_the',
-    names: ['Bị thương', 'Thương nặng', 'Trọng thương', 'Chữa thương'],
-    title: 'Thương thế',
-    kind: 'Trạng thái thân thể',
-    desc: 'Khi bị thương, khí huyết tối đa và sức chiến đấu bị tụt đáng kể cho tới khi uống đan trị thương hoặc dưỡng thương lành hẳn.',
+    key: 'di_hoa',
+    names: ['Dị hỏa'],
+    title: 'Dị hỏa',
+    kind: 'Thiên địa linh hỏa',
+    desc: 'Ngọn lửa hiếm hỗ trợ luyện chế và tăng sát thương chiến đấu. Chỉ đeo ở ô trang bị mới phụ luyện chế, phải luyện hóa xong mới phát uy trong trận.',
   },
   {
-    key: 'binh_canh',
-    names: ['Lỏng bình cảnh'],
-    title: 'Lỏng bình cảnh',
-    kind: 'Cơ duyên đột phá',
-    desc: 'Bình cảnh ngăn cản giữa các cảnh giới nới lỏng ra, giúp lần xung kích đột phá sắp tới dễ thành công hơn.',
+    key: 'linh_khi',
+    names: ['Linh khí'],
+    title: 'Linh khí',
+    kind: 'Môi trường tu luyện',
+    desc: 'Độ đậm đặc linh khí tại nơi đứng, ảnh hưởng trực tiếp tới tốc độ bế quan tu luyện và tỉ lệ thành công khi xung kích đột phá.',
   },
   {
     key: 'thoi_gian',
@@ -185,7 +285,7 @@ const STAT_GLOSSARY = [
     matchRe: /^Mất\s+\d+\s*(ngày|tháng|năm)/i,
     title: 'Thời gian tiêu tốn',
     kind: 'Tuổi tác',
-    desc: 'Khoảng thời gian trôi qua khi thực hiện lựa chọn này. Thời gian trôi sẽ tính thẳng vào tuổi thọ của nhân vật và tiến độ thế cục xung quanh.',
+    desc: 'Khoảng thời gian trôi qua khi chọn phương án này. Thời gian tính thẳng vào tuổi thọ của bạn và nhịp biến động thế cục xung quanh.',
   },
 ];
 
@@ -194,19 +294,29 @@ export function stripRichMarkers(text) {
 }
 
 let cachedItemIndex = null;
+let cachedItemListDesc = null;
 let cachedItemSize = -1;
 
-function getItemNameIndex(content) {
+function ensureItemCaches(content) {
   const map = content?.items;
-  if (!map || typeof map.values !== 'function') return new Map();
-  if (cachedItemIndex && cachedItemSize === map.size) return cachedItemIndex;
-  const idx = new Map();
-  for (const it of map.values()) {
-    if (it?.ten && !idx.has(it.ten)) idx.set(it.ten, it);
+  if (!map || typeof map.values !== 'function') return { byName: new Map(), sorted: [] };
+  if (cachedItemIndex && cachedItemSize === map.size) {
+    return { byName: cachedItemIndex, sorted: cachedItemListDesc };
   }
+  const idx = new Map();
+  const list = [];
+  for (const it of map.values()) {
+    if (it?.ten && !idx.has(it.ten)) {
+      idx.set(it.ten, it);
+      list.push(it);
+    }
+  }
+  // Ưu tiên tên dài trước để tránh khớp nhầm từ ngắn nằm trong tên dài
+  list.sort((a, b) => b.ten.length - a.ten.length);
   cachedItemIndex = idx;
+  cachedItemListDesc = list;
   cachedItemSize = map.size;
-  return idx;
+  return { byName: idx, sorted: list };
 }
 
 function getGradeLabel(tt, item) {
@@ -214,19 +324,26 @@ function getGradeLabel(tt, item) {
   try {
     const pham = tt?.core?.['character/pham'];
     if (pham?.tenPham) return pham.tenPham(item.pham_cap);
+    if (pham?.pham) {
+      const d = pham.pham(item.pham_cap);
+      if (d?.ten) return d.ten;
+    }
   } catch {}
   const fallback = {
     1: 'Phàm phẩm',
-    2: 'Hoàng phẩm',
+    2: 'Linh phẩm',
     3: 'Huyền phẩm',
     4: 'Địa phẩm',
     5: 'Thiên phẩm',
     6: 'Tiên phẩm',
     7: 'Thần phẩm',
     8: 'Nghịch Thiên',
-    hu_pham: 'Hư phẩm',
-    hop_pham: 'Hợp phẩm',
-    thua_pham: 'Thừa phẩm',
+    10: 'Thánh phẩm',
+    11: 'Chí Bảo',
+    12: 'Đạo Bảo',
+    hu_pham: 'Thánh phẩm',
+    hop_pham: 'Chí Bảo',
+    thua_pham: 'Đạo Bảo',
   };
   return fallback[item.pham_cap] || `Phẩm ${item.pham_cap}`;
 }
@@ -272,7 +389,7 @@ export function buildItemTooltip(tt, item) {
     extras.push(`Chiêu thức: ${item.chieu.ten} (uy lực ${item.chieu.uy ?? '?'}, hao ${item.chieu.phi ?? '?'} linh lực)`);
   }
   if (item.linh_luc) {
-    extras.push(`Tăng linh lực hồi mỗi lượt: +${item.linh_luc}`);
+    extras.push(`Hồi linh lực mỗi lượt: +${item.linh_luc}`);
   }
   if (item.tru_vat) {
     extras.push(`Mở thêm ${item.tru_vat} ô túi đồ`);
@@ -285,12 +402,12 @@ export function buildItemTooltip(tt, item) {
   }
 
   const owned = Number(tt?.state?.()?.run?.nhanVat?.tuiDo?.[item.id]) || 0;
-  if (owned > 0) extras.push(`Đang có sẵn trong túi: ${owned}`);
+  if (owned > 0) extras.push(`Trong túi đang có: ${owned}`);
 
   return {
     title: item.ten || item.id,
     meta: metaParts.join(' · '),
-    desc: (item.mo_ta || '').trim() || 'Vật phẩm dùng trong quá trình tu luyện hoặc trao đổi.',
+    desc: (item.mo_ta || '').trim() || 'Vật phẩm dùng trong tu luyện hoặc trao đổi.',
     extra: extras.join(' · '),
   };
 }
@@ -306,29 +423,32 @@ export function buildEnemyTooltip(tt, enemy) {
   return {
     title: enemy.ten || enemy.id,
     meta: `Đối thủ giao đấu · ${rName} · ${mucLabel}${he}`,
-    desc: (enemy.mo_ta || '').trim() || 'Cần chuẩn bị khí huyết và công pháp trước khi chạm trán.',
+    desc: (enemy.mo_ta || '').trim() || 'Chuẩn bị khí huyết và công pháp trước khi chạm trán.',
     extra: '',
   };
 }
 
 function findStatEntry(cleanText) {
   const t = String(cleanText || '').trim();
+  const lower = t.toLowerCase();
   for (const entry of STAT_GLOSSARY) {
     if (entry.matchRe && entry.matchRe.test(t)) return entry;
-    if (entry.names.some((nm) => t.toLowerCase().includes(nm.toLowerCase()))) return entry;
+    if (entry.names.some((nm) => lower.includes(nm.toLowerCase()))) return entry;
   }
   return null;
 }
 
 /**
- * Tách một câu tóm tắt (có thể chứa mã màu vật phẩm \uE000..\uE001) thành các đoạn có thể gắn hover tooltip.
+ * Tách một câu tóm tắt (có thể chứa mã màu vật phẩm \uE000..\uE001) thành đoạn có gắn hover tooltip.
  */
 export function resolveSummaryToken(rawLine, tt, branchItemIds = []) {
   const raw = String(rawLine || '');
   const clean = stripRichMarkers(raw).trim();
   if (!clean) return null;
 
-  // 1. Kiểm tra nếu câu có chứa mã vật phẩm gốc (\uE000<grade><tên>\uE001)
+  const { byName, sorted } = ensureItemCaches(tt?.content);
+
+  // 1. Có mã vật phẩm gốc (\uE000<grade><tên>\uE001)
   RICH_ITEM_RE.lastIndex = 0;
   const m = RICH_ITEM_RE.exec(raw);
   if (m) {
@@ -337,15 +457,15 @@ export function resolveSummaryToken(rawLine, tt, branchItemIds = []) {
     const byBranch = branchItemIds
       .map((id) => tt?.content?.items?.get?.(id))
       .find((it) => it && it.ten === itemName);
-    const item = byBranch || getItemNameIndex(tt?.content).get(itemName) || null;
+    const item = byBranch || byName.get(itemName) || null;
     return {
       text: clean,
-      color: GRADE_COLORS[gradeCode] || '',
+      color: GRADE_COLORS[gradeCode] || GRADE_COLORS[item?.pham_cap] || '',
       tip: item ? buildItemTooltip(tt, item) : null,
     };
   }
 
-  // 2. Đối chiếu trực tiếp theo danh sách vật phẩm lấy từ nhánh effects (phòng trường hợp không có mã PUA)
+  // 2. Khớp theo danh sách vật phẩm từ nhánh effects
   for (const id of branchItemIds) {
     const it = tt?.content?.items?.get?.(id);
     if (it?.ten && clean.includes(it.ten)) {
@@ -357,7 +477,7 @@ export function resolveSummaryToken(rawLine, tt, branchItemIds = []) {
     }
   }
 
-  // 3. Đối chiếu bảng chỉ số & cơ chế (Đạo tâm, Thân pháp, Thần thức, Khí vận, Linh thạch, Hảo cảm...)
+  // 3. Khớp chỉ số & cơ chế quen thuộc (ưu tiên trước quét tên vật phẩm chung để tránh trùng từ ngắn)
   const stat = findStatEntry(clean);
   if (stat) {
     const run = tt?.state?.()?.run;
@@ -374,6 +494,18 @@ export function resolveSummaryToken(rawLine, tt, branchItemIds = []) {
     };
   }
 
+  // 4. Quét trực tiếp kho vật phẩm của game cho các dòng văn thường không có mã PUA (vd: "Nhận 1 Bạch Cốt Hoa")
+  if (sorted.length) {
+    const found = sorted.find((it) => it.ten.length >= 4 && clean.includes(it.ten));
+    if (found) {
+      return {
+        text: clean,
+        color: GRADE_COLORS[found.pham_cap] || '',
+        tip: buildItemTooltip(tt, found),
+      };
+    }
+  }
+
   return { text: clean, color: '', tip: null };
 }
 
@@ -383,7 +515,7 @@ export function buildStatCheckTooltip(tt, check) {
   const pS = Math.round((check.p || 0) * 100);
   const pF = Math.round((check.pFailure || 0) * 100);
   return {
-    title: entry ? `Kiểm tra ${entry.title}` : `Kiểm tra chỉ số`,
+    title: entry ? `Kiểm tra ${entry.title}` : 'Kiểm tra chỉ số',
     meta: `Chỉ số của bạn: ${Math.round(check.value || 0)} · Độ khó: ${Math.round(check.difficulty || 0)} · Thành công ${pS}%`,
     desc: entry ? entry.desc : 'So sánh chỉ số hiện tại với độ khó sự kiện để quyết định thành bại.',
     extra: pF > 0 ? `Tỉ lệ thất bại: ${pF}%` : '',

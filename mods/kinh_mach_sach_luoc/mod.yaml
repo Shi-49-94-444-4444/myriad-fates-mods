@@ -1,15 +1,13 @@
 id: kinh_mach_sach_luoc
 name: Kinh Mạch Sách Lược
-version: 1.0.4
+version: 1.1.0
 api_version: 1
 game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Phân tích kinh mạch bằng chính công thức của game, so sánh hơn–thua các cách bày trận và lưu bộ trận cá nhân:
-  - Không đổi luật, không khóa Tỉ thí, tuyệt đối không tự động động vào kinh mạch.
-  - Khóa giữ nguyên những món bạn muốn cố định, tính gợi ý theo 4 hướng (Công kích / Tu luyện / Phòng thủ / Cân bằng) rồi đối chiếu trực tiếp hơn–thua trước khi bạn tự quyết có bấm áp dụng hay không.
-  - Sổ Bộ Trận Kinh Mạch: lưu không giới hạn các bộ trận do chính bạn tự xếp cho từng kiếp và đổi nhanh chỉ với 1 bấm.
+  Gắn nút Gợi ý trận và Bộ trận ngay trên thanh công cụ Kinh mạch.
+  Khóa giữ các mảnh muốn cố định, so sánh trực tiếp hơn-thua theo 4 hướng (Công kích, Tu luyện, Phòng thủ, Cân bằng) rồi tự quyết có áp dụng hay không, kèm sổ lưu bộ trận riêng cho từng kiếp. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

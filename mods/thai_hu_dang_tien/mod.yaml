@@ -1,15 +1,13 @@
 id: thai_hu_dang_tien
 name: Thái Hư Đăng Tiên Lục
-version: 2.0.3
+version: 2.1.0
 api_version: 1
 game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Đại mở rộng lộ trình sau Hóa Thần lấy cảm hứng từ hệ thống Phản Hư – Hợp Thể – Đại Thừa – Độ Kiếp trong các bộ tiên hiệp kinh điển:
-  - 3 đại cảnh giới (Luyện Hư, Hợp Thể, Đại Thừa) với đặc quyền cơ chế riêng biệt chứ không chỉ tăng chỉ số thuần: Phản Hư cộng hưởng Ý cảnh, Hợp Thể hiển hóa Pháp Tướng Thiên Địa, Đại Thừa mở Tiên Khiếu và Uy Áp Nhất Giới.
-  - 3 phẩm đồ mới (Hư phẩm, Hợp phẩm, Thừa phẩm), 22 vật phẩm (yêu đan, đan đột phá, tiên đan, linh dược thái cổ, giới chỉ 80 ô, Thái Hư Chu phi hành vượt biển, 12 công pháp/pháp khí ghép thành 3 Bộ trang bị kích hoạt bộ 2 & 3 món), 3 đan phương luyện chế và 8 yêu thú / thủ lĩnh tầng 6–8.
-  - Tích hợp Mật cảnh Ngoại Vực tự tạo «Thái Hư Cổ Chiến Trường» có họa sĩ canvas vẽ rạn nứt hư không riêng, thiên tượng mới trên bản đồ thế giới, 3 thành tựu, bộ ảnh công bút đạm thái và hiệu ứng chiêu thức riêng.
+  Mở rộng chặng đường sau Hóa Thần với 3 đại cảnh giới (Luyện Hư, Hợp Thể, Đại Thừa), mỗi cảnh giới có cơ chế chiến đấu và tu luyện riêng.
+  Gồm 3 bậc trang bị mới có hiệu ứng ánh sắc riêng (Thánh phẩm kim sắc, Chí Bảo xích sắc, Đạo Bảo vô sắc ngũ thái), 29 vật phẩm, 3 bộ trang bị, 3 đan phương, 8 yêu thú và mật cảnh Thái Hư Cổ Chiến Trường mở từ Động phủ.
 realms:
   - id: luyen_hu
     ten: Luyện Hư
@@ -46,8 +44,8 @@ realms:
     yeuDan: item.thai_hu_dang_tien_yeu_dan_8
 grades:
   - id: hu_pham
-    ten: Hư phẩm
-    mau: "#4e7fa8"
+    ten: Thánh phẩm
+    mau: "#c88a04"
     canhGioi: 6
     heSo: 10
     hoiPhanTram: 0.75
@@ -56,8 +54,8 @@ grades:
     batchYears: 3
     rarity: 2
   - id: hop_pham
-    ten: Hợp phẩm
-    mau: "#7c5295"
+    ten: Chí Bảo
+    mau: "#d91656"
     canhGioi: 7
     heSo: 13
     hoiPhanTram: 0.8
@@ -66,8 +64,8 @@ grades:
     batchYears: 4
     rarity: 2
   - id: thua_pham
-    ten: Thừa phẩm
-    mau: "#c28a1e"
+    ten: Đạo Bảo
+    mau: "#0d7c8c"
     canhGioi: 8
     heSo: 17
     hoiPhanTram: 0.85
@@ -92,18 +90,18 @@ skill_effects:
     hit: { image: img/fx/fx_dai_thua.svg, size: 1.1, duration: 680 }
 options:
   - key: yeu_cau_y_canh
-    label: Yêu cầu Ý cảnh Viên mãn để đột phá Luyện Hư
-    hint: Khi bật, tu sĩ ở Hóa Thần cần đạt Ý cảnh bậc Viên mãn (tầng 4) mới được xung kích lên Luyện Hư.
+    label: Cần Ý cảnh Viên mãn để lên Luyện Hư
+    hint: Bật mục này thì tu sĩ Hóa Thần phải luyện Ý cảnh lên Viên mãn (tầng 4) mới đột phá Luyện Hư được.
     type: bool
     default: true
   - key: nang_cap_vung_hiem
-    label: Nâng cấp 9 hiểm địa hoang dã lên tầng 6–8
-    hint: Đẩy 9 vùng hoang dã và yêu sào tầng 5 vốn có trên bản đồ lên tầng 6, 7 và 8 để săn yêu thú và đồ cao phẩm.
+    label: Nâng 9 hiểm địa lên tầng 6–8
+    hint: Nâng 9 vùng hoang dã và yêu sào tầng 5 có sẵn lên tầng 6, 7, 8 để săn yêu thú và trang bị cao phẩm.
     type: bool
     default: true
   - key: bat_dac_quyen_canh_gioi
-    label: Bật đặc quyền cơ chế riêng cho Luyện Hư / Hợp Thể / Đại Thừa
-    hint: Bật Phản Hư Nguyên Khí (6), Pháp Tướng Thiên Địa (7) và Uy Áp Nhất Giới (8).
+    label: Bật đặc quyền cảnh giới 6–8
+    hint: Kích hoạt Phản Hư Nguyên Khí (Luyện Hư), Pháp Tướng Thiên Địa (Hợp Thể) và Uy Áp Nhất Giới (Đại Thừa).
     type: bool
     default: true
 styles:

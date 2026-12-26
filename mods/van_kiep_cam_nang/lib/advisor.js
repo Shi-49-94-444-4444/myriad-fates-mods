@@ -98,20 +98,20 @@ const STAGE_ROADMAP = [
     mucTieu: 'Luyện Hư (Phản Hư): luyện hóa Nguyên Thần quy hư, cảm ngộ Pháp Tắc sơ khởi và chuẩn bị cho Pháp Tướng Hợp Thể.',
     viecNenLam: [
       'Tận dụng uy lực Ý cảnh + Pháp Tắc Hư Không để săn yêu thú tầng 6 và vào Mật cảnh Thái Hư.',
-      'Tích lũy Hư phẩm công pháp/pháp khí và Hợp Đạo Đan trước khi xung kích Hợp Thể.',
+      'Tích lũy công pháp Thánh phẩm và Hợp Đạo Đan trước khi xung kích Hợp Thể.',
     ],
   },
   {
     mucTieu: 'Hợp Thể: Nhục thân và Nguyên Thần hợp nhất, kích hoạt Pháp Tướng Thiên Địa, chinh phục hiểm địa tầng 7.',
     viecNenLam: [
-      'Ưu tiên gom trọn Bộ trang bị Hợp phẩm và nuôi linh thú/khôi lỗi đồng hành theo kịp tầng 7.',
+      'Ưu tiên gom trọn Bộ trang bị Chí Bảo và nuôi linh thú/khôi lỗi đồng hành theo kịp tầng 7.',
       'Chuẩn bị Đại Thừa Tiên Đan và hàng phòng ngự thật dày cho Lôi Kiếp Đại Thừa.',
     ],
   },
   {
     mucTieu: 'Đại Thừa: Pháp tắc đại thành, uy áp nhất giới, độ Đại Thiên Kiếp và lưu danh sử sách.',
     viecNenLam: [
-      'Hoàn thiện bộ trang bị Thừa phẩm và khiêu chiến thủ lĩnh tầng 8 trong Mật cảnh Thái Hư.',
+      'Hoàn thiện bộ trang bị Đạo Bảo và khiêu chiến thủ lĩnh tầng 8 trong Mật cảnh Thái Hư.',
       'Giữ đường lui an toàn, gom đủ Bảo lục và danh hiệu trước khi khép lại kiếp đại thành.',
     ],
   },
@@ -324,6 +324,16 @@ export function buildPersonalBrief(tt) {
 
 // Các bảng tra cứu nhanh cô đọng (lấy từ Vạn Kiếp Cẩm Nang, không cần mở web)
 export const QUICK_SHEETS = [
+  {
+    title: 'Luật 4 nghề Luyện chế bản 0.3.5i (Đan · Phù · Bảo · Trận)',
+    headers: ['Điểm cần nhớ', 'Quy tắc thực tế', 'Mẹo tránh hớ'],
+    rows: [
+      ['3 hạng đồ tự luyện', 'Hạ / Trung / Thượng. Tiệm nhỏ chỉ bán Hạ & Trung, muốn có đồ Thượng đều thì phải tự luyện.', 'Đan đột phá hạng Thượng cộng thêm tỉ lệ nhảy 1 bậc phẩm chất khi xung kích.'],
+      ['3 mức lửa / nét', 'Lửa nhỏ không bao giờ hỏng nặng. Lửa lớn tăng tỉ lệ hạng Thượng nhưng rủi ro hỏng nặng mất hết nguyên liệu.', 'Chế phù, luyện bảo, trận bàn lửa lớn có thể đốt thọ để tránh hỏng nặng (luyện đan không có).'],
+      ['Tâm đắc nghề', 'Chỉ nhận được khi đột phá đại cảnh giới lúc bậc nghề đã theo kịp. Bỏ lỡ là mất hẳn suất đó.', 'Luôn thi lên bậc nghề trước khi bấm Xung kích đột phá để không hụt Tâm đắc.'],
+      ['Kiếm linh thạch sớm', 'Chế phù và luyện đan có lãi ngay từ đầu; luyện bảo và trận pháp lúc đầu dễ hòa vốn hoặc lỗ nhẹ.', 'Mới vào nghề cần tiền thì ưu tiên Phù hoặc Đan; đồ nhặt hạng Hạ có thể thuê thợ nâng lên Trung.'],
+    ],
+  },
   {
     title: 'Đan khắc chế khi Luyện hóa Dị hỏa',
     headers: ['Hệ Dị hỏa', 'Đan khắc chế ưu tiên', 'Tác dụng'],

@@ -1,16 +1,13 @@
 id: thien_co_lua_chon
 name: Thiên Cơ Lựa Chọn
-version: 1.1.0
+version: 1.2.0
 api_version: 1
 game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Hé lộ phần thưởng, tỉ lệ thành công và cảnh báo bẫy ngay dưới mỗi lựa chọn sự kiện mà không làm vỡ giao diện:
-  - Không đổi luật, không khóa Tỉ thí (dùng đúng slot encounterChoice chính thức của game).
-  - Chỉ tô màu theo mức Rủi ro & Bẫy (An toàn / Đánh trận / Bẫy nặng / Bỏ qua), phần thưởng liệt kê nguyên bản để người chơi tự cân nhắc.
-  - Bấm "Chi tiết" để xem đầy đủ 3 nhánh Thành công / Một phần / Thất bại và dấu hiệu nối chuỗi sự kiện.
-  - Tự phát hiện khi Trợ Lý Mèo đang bật Hé lộ để tránh chồng chữ.
+  Gắn thẻ rủi ro và tóm tắt kết quả dưới từng lựa chọn sự kiện, có đường phân tách rõ từng mục.
+  Rê chuột vào chỉ số, vật phẩm, thương thế hay đối thủ để xem giải thích ngay; bấm Chi tiết để xem đủ các nhánh. Không khóa Tỉ thí và tự nhường nếu Trợ Lý Mèo đang bật Hé lộ.
 styles:
   - ui/main.css
 script: main.js

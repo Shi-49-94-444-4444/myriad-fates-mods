@@ -37,7 +37,22 @@ import {
       } catch {}
     });
 
-    // 2. Bảng chính 3 thẻ (mở ở góc Mod VÀ ngay trong màn Nhân vật -> Mod -> Thương Hội)
+    // 2. Bảng chính 3 thẻ (mở từ góc Mod, khung Thành/Trấn và nút «Giá bán» ngay trên đầu Túi đồ)
+    let marketModal = null;
+    const openMarketModal = (defaultTab = 'bag') => {
+      try { marketModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Sổ Thương Hội',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountMain(el, tt, { defaultTab });
+        },
+      });
+      marketModal = h;
+      h?.closed?.then?.(() => { if (marketModal === h) marketModal = null; });
+    };
+
     mod.ui.addPanel({
       id: 'so_thuong_hoi_panel',
       title: 'Sổ Thương Hội',
@@ -45,13 +60,31 @@ import {
         return mountMain(el, tt);
       },
     });
-    mod.ui.addSlot('characterTab', {
-      id: 'thuong_hoi_tab',
-      title: 'Thương Hội',
-      mount(el, ttApi) {
-        return mountMain(el, ttApi);
-      },
-    });
+
+    if (typeof document !== 'undefined' && document.body) {
+      const inject = () => {
+        const bagBar = document.querySelector('.bnv-tieu-de-tui-nut');
+        if (!bagBar || bagBar.querySelector('.sth-bag-btn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bnv-don-nut sth-bag-btn';
+        btn.textContent = 'Giá bán';
+        btn.title = 'Xem thành nào thu mua đồ trong túi được giá cao nhất và các tuyến buôn lời nhất';
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          openMarketModal('bag');
+        };
+        bagBar.prepend(btn);
+      };
+      let queued = false;
+      const obs = new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; inject(); });
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      inject();
+    }
 
     // 3. Gắn ngay trong khung Vào Thành / Trấn / Kinh Đô (placeInfo): xem nhanh món nên mua/bán tại chỗ
     mod.ui.addSlot('placeInfo', {
@@ -130,13 +163,13 @@ import {
   },
 });
 
-function mountMain(el, tt) {
+function mountMain(el, tt, opts = {}) {
   const kit = tt.ui.kit;
   const root = document.createElement('div');
   root.className = 'sth-root';
   el.append(root);
 
-  let activeTab = 'routes';
+  let activeTab = opts.defaultTab || 'routes';
   const render = () => {
     root.replaceChildren();
     if (!tt.state?.()?.run) {

@@ -91,6 +91,33 @@
   overflow-y: auto;
 }
 
+.hud-man.ui-modal-backdrop:has(.mod-kit-modal) {
+  z-index: 80 !important;
+}
+
+.ui-modal.mod-kit-modal:has(.sth-root) {
+  width: min(760px, 94vw);
+  background: var(--giay, #f7f1e1) !important;
+  box-sizing: border-box;
+}
+
+.sth-bag-btn {
+  padding: 2px 8px;
+  border: 1px solid rgba(46, 110, 88, 0.45);
+  border-radius: 3px;
+  background: var(--giay, #f7f1e1);
+  color: var(--ui-jade, #2e6e58);
+  font-family: inherit;
+  font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sth-bag-btn:hover {
+  background: rgba(46, 110, 88, 0.1);
+}
+
 .hud-khung.mod-panel:has(.sth-root) {
   width: min(470px, calc(100vw - 24px));
   align-self: flex-end;

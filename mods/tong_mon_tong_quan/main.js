@@ -78,7 +78,22 @@ const RANK_LABELS = {
       } catch {}
     });
 
-    // 3. Bảng chính 3 thẻ (mở ở góc Mod VÀ ngay trong màn Nhân vật -> Mod -> Tông Môn)
+    // 3. Bảng chính 3 thẻ (mở từ góc Mod, khung Tông môn và nút Lôi Đài ngay trên thanh Kinh mạch)
+    let arenaModal = null;
+    const openArenaModal = (defaultTab = 'arena') => {
+      try { arenaModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Tông Môn & Lôi Đài',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountMain(el, tt, { defaultTab });
+        },
+      });
+      arenaModal = h;
+      h?.closed?.then?.(() => { if (arenaModal === h) arenaModal = null; });
+    };
+
     mod.ui.addPanel({
       id: 'tong_mon_panel',
       title: 'Tông Môn & Lôi Đài',
@@ -86,13 +101,35 @@ const RANK_LABELS = {
         return mountMain(el, tt);
       },
     });
-    mod.ui.addSlot('characterTab', {
-      id: 'tong_mon_tab',
-      title: 'Lôi Đài',
-      mount(el, ttApi) {
-        return mountMain(el, ttApi, { defaultTab: 'arena' });
-      },
-    });
+
+    // Gắn nút Lôi Đài ngay cạnh thanh công cụ Kinh mạch để xếp xong là thử trận ngay
+    if (typeof document !== 'undefined' && document.body) {
+      const inject = () => {
+        const anchor = document.querySelector('.km-hien-thi-nut, .km-dan-nut');
+        const bar = anchor?.parentElement;
+        if (!bar || bar.querySelector('.tmtq-km-btn')) return;
+        const helpBtn = bar.querySelector('.ui-help-nut');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'km-dan-nut tmtq-km-btn';
+        btn.textContent = 'Lôi Đài';
+        btn.title = 'Thử bộ trận kinh mạch với yêu thú / thủ lĩnh mà không mất máu hay thời gian';
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          openArenaModal('arena');
+        };
+        if (helpBtn) bar.insertBefore(btn, helpBtn);
+        else bar.append(btn);
+      };
+      let queued = false;
+      const obs = new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; inject(); });
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      inject();
+    }
 
     // 4. Gắn ngay trong khung Vào Tông Môn của chính mình (placeInfo)
     mod.ui.addSlot('placeInfo', {

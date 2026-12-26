@@ -1,15 +1,13 @@
 id: so_thuong_hoi
 name: Sổ Thương Hội & Chênh Lệch Giá Vùng
-version: 1.0.3
+version: 1.1.0
 api_version: 1
 game_version: "0.3.5i"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Sổ theo dõi giá cả thị trường giữa các kinh đô, thành trì và trấn lớn khắp Đông Thổ – Tây Thổ theo đúng công thức định giá của game (100% chỉ đọc, không khóa Tỉ thí):
-  - Tìm các tuyến buôn đặc sản lời nhất tính cả chênh lệch giá mua/bán, khoảng cách và lợi nhuận theo quãng đường.
-  - Quét đồ trong túi đồ để chỉ rõ thành nào đang thu mua giá cao nhất và tránh vùng đang bão hòa hàng.
-  - Tổng hợp các điểm bão hòa thị trường (tradeGlut) và tin tức biến động giá do thế cục thiên hạ gây ra.
+  Gắn nút Giá bán ngay cạnh đầu Túi đồ, dòng giá bán cao nhất trong thẻ vật phẩm và bảng chênh giá khi vào thành, trấn.
+  Tìm tuyến buôn đặc sản lời nhất, chỉ rõ thành thu mua đồ trong túi cao nhất và báo vùng đang bão hòa hàng. Chỉ đọc dữ liệu, không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

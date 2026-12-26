@@ -127,29 +127,38 @@ let liveCfg = readOptionsFromMod({});
     });
 
     // 3. Đổi màu viền ô vật phẩm trong túi & trên lưới kinh mạch theo bậc Linh Vận
-    mod.modify('itemTile', ({ item, value }) => {
-      const meta = detectVariantMeta(item);
-      if (!meta) return value;
-      return { ...value, color: meta.tier.color };
+    // Luôn trả {} hoặc { color } (không trả lại value.pham) để tránh validator itemTile (1–8) chặn phẩm > 8 của mod mở rộng
+    mod.modify('itemTile', ({ item }) => {
+      try {
+        const meta = detectVariantMeta(item);
+        if (!meta) return {};
+        return { color: meta.tier.color };
+      } catch {
+        return {};
+      }
     });
 
     // 4. Nổi bật nhãn bậc & thêm dòng giải thích Linh Vận trên thẻ chi tiết vật phẩm
     mod.modify('itemCard', ({ item, value }) => {
-      const meta = detectVariantMeta(item);
-      if (!meta) return value;
-      const next = { ...value };
-      if (value?.pham) {
-        next.pham = {
-          ...value.pham,
-          label: `${value.pham.label} · ${meta.tier.label}`,
-          color: meta.tier.color,
-        };
+      try {
+        const meta = detectVariantMeta(item);
+        if (!meta) return value;
+        const next = { ...value };
+        if (value?.pham) {
+          next.pham = {
+            ...value.pham,
+            label: `${value.pham.label} · ${meta.tier.label}`,
+            color: meta.tier.color,
+          };
+        }
+        const line = meta.summary
+          ? `Linh Vận (${meta.affixName}): ${meta.summary}`
+          : `Linh Vận: ${meta.tier.label}`;
+        next.extra = [...(Array.isArray(value?.extra) ? value.extra : []), line];
+        return next;
+      } catch {
+        return value;
       }
-      const line = meta.summary
-        ? `Linh Vận (${meta.affixName}): ${meta.summary}`
-        : `Linh Vận: ${meta.tier.label}`;
-      next.extra = [...(Array.isArray(value?.extra) ? value.extra : []), line];
-      return next;
     });
   },
 
@@ -159,13 +168,6 @@ let liveCfg = readOptionsFromMod({});
       title: 'Khắc Ấn Linh Vận',
       mount(el) {
         return mountPanel(el, tt);
-      },
-    });
-    mod.ui.addSlot('characterTab', {
-      id: 'linh_van_tab',
-      title: 'Linh Vận',
-      mount(el, ttApi) {
-        return mountPanel(el, ttApi);
       },
     });
   },

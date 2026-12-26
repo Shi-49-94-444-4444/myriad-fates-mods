@@ -148,6 +148,36 @@
   font-weight: 600;
 }
 
+.vkcn-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.vkcn-kpi {
+  padding: 7px 9px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
+  border-radius: 4px;
+  background: var(--giay, #f7f1e1);
+}
+
+.vkcn-kpi-lbl {
+  font-size: 11.5px;
+  color: var(--ui-ink-soft, #6b6558);
+}
+
+.vkcn-kpi-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ui-accent, #7a1f1a);
+  line-height: 1.25;
+}
+
+.vkcn-kpi-sub {
+  font-size: 11px;
+  color: var(--ui-ink-soft, #5f584c);
+}
+
 .hud-man.ui-modal-backdrop:has(.mod-kit-modal) { z-index: 80 !important; }
 .hud-khung.mod-panel:has(.vkcn-root) {
   width: min(460px, calc(100vw - 24px));

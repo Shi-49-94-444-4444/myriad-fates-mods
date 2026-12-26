@@ -1,4 +1,4 @@
-// Kinh Mạch Sách Lược — Gắn vào thẻ Nhân vật (characterTab) + Bảng Mod (100% không tự động xếp, không khóa Tỉ thí)
+// Kinh Mạch Sách Lược — Nút Gợi ý trận & Bộ trận ngay trên thanh công cụ Kinh mạch (không khóa Tỉ thí)
 import {
   MOD_ID,
   GOALS,
@@ -12,16 +12,22 @@ import {
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
-    // Gắn ngay trong màn Nhân Vật -> Thẻ Mod -> Sách Lược
-    mod.ui.addSlot('characterTab', {
-      id: 'sach_luoc',
-      title: 'Kinh Mạch',
-      mount(el) {
-        return mountUi(el, tt);
-      },
-    });
+    let activeModal = null;
+    const openModal = (defaultTab = 'goi_y') => {
+      try { activeModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Kinh Mạch Sách Lược',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountUi(el, tt, { defaultTab });
+        },
+      });
+      activeModal = h;
+      h?.closed?.then?.(() => { if (activeModal === h) activeModal = null; });
+    };
 
-    // Đồng thời mở được từ nút Mod góc phải
+    // Mở nhanh từ nút Mod góc phải
     mod.ui.addPanel({
       id: 'sach_luoc_panel',
       title: 'Kinh Mạch Sách Lược',
@@ -29,16 +35,57 @@ import {
         return mountUi(el, tt);
       },
     });
+
+    // Gắn 2 nút gọn (Gợi ý trận · Bộ trận) ngay trên thanh công cụ Kinh mạch trong màn Nhân vật
+    if (typeof document !== 'undefined' && document.body) {
+      const inject = () => {
+        const anchor = document.querySelector('.km-hien-thi-nut, .km-dan-nut');
+        const bar = anchor?.parentElement;
+        if (!bar || bar.querySelector('.kmsl-km-btn')) return;
+        const helpBtn = bar.querySelector('.ui-help-nut');
+
+        const mkBtn = (text, tab, tip) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'km-dan-nut kmsl-km-btn';
+          b.textContent = text;
+          b.title = tip;
+          b.onclick = (ev) => {
+            ev.stopPropagation();
+            openModal(tab);
+          };
+          return b;
+        };
+
+        const b1 = mkBtn('Gợi ý trận', 'goi_y', 'So sánh các cách xếp kinh mạch và xem gợi ý (không tự sửa lưới)');
+        const b2 = mkBtn('Bộ trận', 'bo_tran', 'Lưu và đổi nhanh các bộ kinh mạch của kiếp này');
+        if (helpBtn) {
+          bar.insertBefore(b1, helpBtn);
+          bar.insertBefore(b2, helpBtn);
+        } else {
+          bar.append(b1, b2);
+        }
+      };
+
+      let queued = false;
+      const obs = new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; inject(); });
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      inject();
+    }
   },
 });
 
-function mountUi(el, tt) {
+function mountUi(el, tt, opts = {}) {
   const kit = tt.ui.kit;
   const root = document.createElement('div');
   root.className = 'kmsl-root';
   el.append(root);
 
-  let activeTab = 'goi_y';
+  let activeTab = opts.defaultTab || 'goi_y';
   let selectedGoal = 'can_bang';
   const lockedIndices = new Set();
   let lastResult = null;
@@ -119,7 +166,7 @@ function mountUi(el, tt) {
     // 2. Chọn hướng & bấm tự tính gợi ý
     const ctrlCard = document.createElement('div');
     ctrlCard.className = 'kmsl-card';
-    ctrlCard.append(kit.text({ text: 'Tính Phương Án So Sánh (Chỉ đề xuất, không tự ý sửa lưới)', variant: 'heading' }));
+    ctrlCard.append(kit.text({ text: 'Tính phương án so sánh', variant: 'heading' }));
 
     const goalInfo = GOALS.find((g) => g.value === selectedGoal);
     const ctrlRow = document.createElement('div');

@@ -88,6 +88,7 @@ export function getEraInfo(run) {
     cfg = loadLiveCfg(mod.options);
 
     const curEra = () => {
+      if (tt.phase !== 'ready') return ERAS.binh_hoa;
       try {
         return getEraInfo(tt.state?.()?.run).era;
       } catch {
@@ -97,38 +98,51 @@ export function getEraInfo(run) {
 
     // 1. Linh khí đại lục
     mod.modify('spiritQi', ({ value }) => {
-      let v = value * curEra().qiMult;
-      if (cfg.nhatKiep) v *= 1.25;
-      return v;
+      try {
+        let v = value * curEra().qiMult;
+        if (cfg.nhatKiep) v *= 1.25;
+        return Number.isFinite(v) && v >= 0 ? v : value;
+      } catch { return value; }
     });
 
     // 2. Tỉ lệ đột phá
     mod.modify('breakthroughChance', ({ value }) => {
-      let v = value + curEra().dpAdd;
-      if (cfg.nhatKiep) v += 0.12;
-      return Math.max(0.01, Math.min(1, v));
+      try {
+        let v = value + curEra().dpAdd;
+        if (cfg.nhatKiep) v += 0.12;
+        return Number.isFinite(v) ? Math.max(0.01, Math.min(1, v)) : value;
+      } catch { return value; }
     });
 
     // 3. Tỉ lệ rơi đồ hiếm
     mod.modify('dropChance', ({ value }) => {
-      let v = value * curEra().dropMult;
-      if (cfg.nhatKiep) v *= 1.5;
-      return Math.max(0, Math.min(1, v));
+      try {
+        let v = value * curEra().dropMult;
+        if (cfg.nhatKiep) v *= 1.5;
+        return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : value;
+      } catch { return value; }
     });
 
     // 4. Giá mua bán khi Mạt Pháp / Phục Tô
-    mod.modify('price', ({ value }) => Math.max(1, value * curEra().priceMult));
+    mod.modify('price', ({ value }) => {
+      try {
+        const v = Math.max(1, value * curEra().priceMult);
+        return Number.isFinite(v) ? v : value;
+      } catch { return value; }
+    });
 
     // 5. Sức mạnh kẻ địch theo Chu kỳ Linh khí
     mod.modify('enemySheet', ({ ally, value }) => {
-      if (ally) return value;
-      const m = curEra().enemyMult;
-      if (m === 1) return value;
-      return {
-        ...value,
-        maxHp: Math.max(1, Math.round((value.maxHp || 1) * m)),
-        spellPower: Math.max(0, Math.round((value.spellPower || 0) * m)),
-      };
+      try {
+        if (ally) return value;
+        const m = curEra().enemyMult;
+        if (m === 1) return value;
+        return {
+          ...value,
+          maxHp: Math.max(1, Math.round((value.maxHp || 1) * m)),
+          spellPower: Math.max(0, Math.round((value.spellPower || 0) * m)),
+        };
+      } catch { return value; }
     });
 
     // 6. Chế độ Nhất Kiếp Thành Tiên: cước lực ×2 & thêm +1 ô kinh mạch mỗi tiểu cảnh

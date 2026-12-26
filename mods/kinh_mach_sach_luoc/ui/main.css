@@ -101,6 +101,22 @@
   background: var(--ui-paper, #f7f1e1);
 }
 
+.hud-man.ui-modal-backdrop:has(.mod-kit-modal) {
+  z-index: 80 !important;
+}
+
+.ui-modal.mod-kit-modal:has(.kmsl-root) {
+  width: min(760px, 94vw);
+  background: var(--giay, #f7f1e1) !important;
+  box-sizing: border-box;
+}
+
+.kmsl-km-btn {
+  border-color: rgba(122, 31, 26, 0.42) !important;
+  color: var(--ui-accent, #7a1f1a) !important;
+  font-weight: 600;
+}
+
 .hud-khung.mod-panel:has(.kmsl-root) {
   width: min(460px, calc(100vw - 24px));
   align-self: flex-end;
