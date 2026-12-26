@@ -1,0 +1,128 @@
+.thdt-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ui-ink, #2b2b2b);
+  font-size: 13px;
+}
+
+.thdt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border, #c8ba9b);
+  border-radius: 6px;
+  background: var(--ui-paper-soft, rgba(247, 241, 225, 0.72));
+}
+
+.thdt-banner {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-border, #c8ba9b);
+  border-left: 4px solid #4e7fa8;
+  background: var(--ui-paper, #f7f1e1);
+}
+
+.thdt-banner.is-r7 { border-left-color: #7c5295; }
+.thdt-banner.is-r8 { border-left-color: #c28a1e; }
+
+.thdt-realm-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  border-left: 3px solid var(--ui-border, #c8ba9b);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.thdt-realm-box.is-r6 { border-left-color: #4e7fa8; }
+.thdt-realm-box.is-r7 { border-left-color: #7c5295; }
+.thdt-realm-box.is-r8 { border-left-color: #c28a1e; }
+.thdt-realm-box.is-current { background: rgba(194, 138, 30, 0.13); }
+
+.thdt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.thdt-meta {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.thdt-perk-list {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.48;
+}
+
+.thdt-zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px dashed var(--ui-border, #c8ba9b);
+}
+
+.thdt-zone-info {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.thdt-zone-row > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.thdt-combat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(78, 127, 168, 0.14);
+  border: 1px solid #4e7fa8;
+  color: #2b4c68;
+}
+
+.thdt-combat-pill.is-r7 {
+  background: rgba(124, 82, 149, 0.14);
+  border-color: #7c5295;
+  color: #4f2c66;
+}
+
+.thdt-combat-pill.is-r8 {
+  background: rgba(194, 138, 30, 0.16);
+  border-color: #c28a1e;
+  color: #78500a;
+}
+
+.thdt-zone-row:last-child { border-bottom: none; }
+
+.thdt-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.thdt-tag.t6 { background: #4e7fa8; }
+.thdt-tag.t7 { background: #7c5295; }
+.thdt-tag.t8 { background: #c28a1e; }
+
+.hud-khung.mod-panel:has(.thdt-root) {
+  width: min(460px, calc(100vw - 24px));
+  align-self: flex-end;
+  box-sizing: border-box;
+  background: var(--giay, #f7f1e1) !important;
+}

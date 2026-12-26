@@ -1,0 +1,34 @@
+id: thien_dao_bien_so
+name: Thiên Đạo Biến Số
+version: 1.0.1
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Thêm hai biến số lối chơi có thể bật/tắt độc lập trong cài đặt mod:
+  - Chu Kỳ Linh Khí Đại Lục: xoay vòng giữa Linh Khí Phục Tô, Thiên Đạo Bình Hòa và Mạt Pháp Thời Đại theo chu kỳ 50/100/150 năm, tác động tới linh khí, tỉ lệ đột phá, sức mạnh yêu thú, đồ rơi và giá cả.
+  - Chế Độ Nhất Kiếp Thành Tiên: rút gọn nhịp di chuyển, tăng nhẹ tốc độ đột phá, rơi đồ và mở thêm ô kinh mạch để đi trọn một kiếp nhanh gọn hơn.
+options:
+  - key: bat_chu_ky
+    label: Bật Chu Kỳ Linh Khí Đại Lục
+    hint: Linh khí đại lục luân phiên Phục Tô · Bình Hòa · Mạt Pháp theo thời gian.
+    type: bool
+    default: true
+  - key: chu_ky_nam
+    label: Độ dài mỗi chu kỳ Linh khí (năm)
+    hint: Sau số năm này thiên địa quay lại vòng mới.
+    type: choice
+    default: "100"
+    choices:
+      - { value: "50", label: "50 năm (biến đổi nhanh)" }
+      - { value: "100", label: "100 năm (cân bằng)" }
+      - { value: "150", label: "150 năm (trường kỳ)" }
+  - key: nhat_kiep_thanh_tien
+    label: Bật Chế Độ Nhất Kiếp Thành Tiên
+    hint: Đi đường nhanh ×2, đột phá +12%, rơi đồ hiếm ×1,5 và mở thêm +1 ô kinh mạch mỗi tiểu cảnh.
+    type: bool
+    default: false
+styles:
+  - ui/main.css
+script: main.js

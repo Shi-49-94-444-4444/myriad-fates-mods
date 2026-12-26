@@ -1,0 +1,16 @@
+id: tao_hoa_thien_sinh
+name: Tạo Hóa Thiên Sinh
+version: 1.0.5
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Tùy chỉnh toàn diện nhân vật trước khi bước vào kiếp mới và phá bỏ các giới hạn tại Bến Vong Xuyên:
+  - Chọn tự do 7 phẩm Linh căn cùng từng hệ ngũ hành / biến dị, 20 Thể chất và 16 Huyết mạch Yêu tộc (rê chuột xem chi tiết đầy đủ).
+  - Hỗ trợ chế độ Phá Giới Hạn — Đa Thể Chất / Đa Mệnh (cộng dồn đặc tính, nét chiến đấu) và chọn riêng Khuôn Kinh Mạch.
+  - Tùy chỉnh 24 Xuất thân, Gia phả & cảnh giới người thân khởi đầu, 6 Chỉ số Thiên sinh, Kinh mạch khởi đầu, 4 Nghề, Hành trang, và giữ thưởng Ngẫu nhiên.
+  - Mở nút "Định Thiên Sinh" ngay trên màn Bến Vong Xuyên / Khởi đầu hoặc trong nút Mod.
+styles:
+  - ui/main.css
+script: main.js

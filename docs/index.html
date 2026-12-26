@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bộ Mod Vạn Kiếp Tu Tiên — Cài & Cập Nhật Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --giay: #f7f1e1;
+      --giay-dam: #eee5cf;
+      --the: #fcf8ed;
+      --muc: #2b2620;
+      --muc-nhat: #685f52;
+      --son: #7a1f1a;
+      --son-dam: #5f1612;
+      --ngoc: #2a6544;
+      --vang: #9a6717;
+      --vien: rgba(65, 52, 36, 0.24);
+      --vien-dam: rgba(65, 52, 36, 0.42);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 28px 16px 56px;
+      background: radial-gradient(circle at top, #fbf6e8 0%, var(--giay) 58%, #eadfc6 100%);
+      color: var(--muc);
+      font-family: "Noto Serif", "Times New Roman", "Segoe UI", serif;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: var(--the);
+      border: 1px solid var(--vien-dam);
+      outline: 1px solid rgba(122, 31, 26, 0.16);
+      outline-offset: -5px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 3px 14px rgba(43, 38, 32, 0.08);
+    }
+
+    .head-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--vien);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      color: var(--son);
+      letter-spacing: 0.02em;
+    }
+
+    .meta-pill {
+      font-size: 13px;
+      color: var(--muc-nhat);
+    }
+
+    .guide {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .guide-step {
+      background: var(--giay);
+      border: 1px solid var(--vien);
+      border-left: 3px solid var(--son);
+      padding: 10px 12px;
+      font-size: 13.5px;
+    }
+
+    .guide-step strong {
+      display: block;
+      color: var(--son);
+      margin-bottom: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 13.5px;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      border: 1px solid var(--vien-dam);
+      background: var(--giay);
+      color: var(--muc);
+    }
+
+    .btn:hover {
+      border-color: var(--son);
+      color: var(--son);
+    }
+
+    .btn.is-on,
+    .btn-primary {
+      background: var(--son);
+      border-color: var(--son);
+      color: #fdf9ef;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--son-dam);
+      border-color: var(--son-dam);
+      color: #fff;
+    }
+
+    .section-head {
+      margin: 22px 0 10px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--vien);
+      color: var(--son);
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--the);
+      border: 1px solid var(--vien);
+      border-left: 4px solid var(--son);
+      padding: 14px 16px;
+      box-shadow: 0 2px 8px rgba(43, 38, 32, 0.05);
+    }
+
+    .card.is-support {
+      border-left-color: var(--ngoc);
+    }
+
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .order-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 24px;
+      padding: 0 6px;
+      background: var(--giay-dam);
+      border: 1px solid var(--vien);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muc);
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--muc);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      font-size: 12px;
+      border-radius: 2px;
+      border: 1px solid var(--vien);
+      background: var(--giay);
+      color: var(--muc-nhat);
+    }
+
+    .badge.is-ver {
+      border-color: rgba(122, 31, 26, 0.35);
+      color: var(--son);
+      font-weight: 600;
+    }
+
+    .badge.is-safe {
+      border-color: rgba(42, 101, 68, 0.35);
+      background: rgba(42, 101, 68, 0.08);
+      color: var(--ngoc);
+      font-weight: 600;
+    }
+
+    .badge.is-rules {
+      border-color: rgba(154, 103, 23, 0.4);
+      background: rgba(154, 103, 23, 0.1);
+      color: var(--vang);
+      font-weight: 600;
+    }
+
+    .summary {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: var(--muc);
+    }
+
+    .where {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--muc-nhat);
+    }
+
+    .link-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .url-input {
+      flex: 1 1 260px;
+      min-width: 0;
+      padding: 6px 9px;
+      font-family: Consolas, ui-monospace, monospace;
+      font-size: 12.5px;
+      background: var(--giay);
+      color: var(--muc);
+      border: 1px solid var(--vien);
+    }
+
+    .link-bar a.btn {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--muc);
+      color: #fdf9ef;
+      padding: 8px 16px;
+      border-radius: 3px;
+      font-size: 13.5px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 12px;
+      border-top: 1px solid var(--vien);
+      font-size: 13px;
+      color: var(--muc-nhat);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="head-top">
+        <h1>Bộ Mod Vạn Kiếp Tu Tiên</h1>
+        <div class="meta-pill" id="metaLine">Đang tải danh sách mod...</div>
+      </div>
+
+      <div class="guide">
+        <div class="guide-step">
+          <strong>1. Cài lần đầu từ link</strong>
+          Bấm "Chép link cài" ở từng mod bên dưới. Trong game mở Cấu hình → Mods → Cài mod → dán vào ô "Dán link tới .zip / .js" rồi bấm Cài.
+        </div>
+        <div class="guide-step">
+          <strong>2. Cập nhật không cần gỡ mod cũ</strong>
+          Khi có bản mới, mở Cấu hình → Mods, bấm vào tên mod rồi chọn "Kiểm bản mới" → "Lên bản mới". Game tự ghi đè và giữ nguyên tùy chọn cũ.
+        </div>
+        <div class="guide-step">
+          <strong>3. Thứ tự và Tỉ thí online</strong>
+          Xếp đúng thứ tự từ 1 đến 11. Nếu muốn vào Tỉ thí online với người khác, chỉ cần tắt nhóm 1–5 và giữ bật nhóm 6–11.
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters" id="filters">
+          <button type="button" class="btn is-on" data-filter="all">Tất cả (11)</button>
+          <button type="button" class="btn" data-filter="rules">Mở rộng & Tùy chỉnh (5)</button>
+          <button type="button" class="btn" data-filter="support">Hỗ trợ chỉ đọc · Không khóa Tỉ thí (6)</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="copyAllBtn">Chép cả 11 link theo thứ tự</button>
+      </div>
+    </header>
+
+    <main id="modContainer"></main>
+
+    <footer>
+      Địa chỉ link mỗi mod giữ cố định nên sau này chỉ cần bấm "Kiểm bản mới" ngay trong game. Nếu có dùng Vạn Kiếp Họa Đồ Giám hoặc Trợ Lý Mèo, đặt hai mod đó lên trước số 1.
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let manifestData = null;
+    let currentFilter = 'all';
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    async function copyText(text, okMsg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(okMsg);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(okMsg);
+      }
+    }
+
+    function absZipUrl(relPath) {
+      return new URL(relPath, window.location.href).href;
+    }
+
+    function fmtSize(bytes) {
+      if (!bytes) return '';
+      return bytes < 1024 * 1024
+        ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+        : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function makeCard(m) {
+      const fullUrl = absZipUrl(m.zip);
+      const card = document.createElement('article');
+      card.className = 'card' + (m.affectsRules ? '' : ' is-support');
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'card-title-wrap';
+      const ord = document.createElement('span');
+      ord.className = 'order-num';
+      ord.textContent = `#${m.order}`;
+      const title = document.createElement('span');
+      title.className = 'card-title';
+      title.textContent = m.name;
+      const ver = document.createElement('span');
+      ver.className = 'badge is-ver';
+      ver.textContent = `v${m.version}`;
+      const size = document.createElement('span');
+      size.className = 'badge';
+      size.textContent = fmtSize(m.size);
+      titleWrap.append(ord, title, ver, size);
+
+      const ruleBadge = document.createElement('span');
+      ruleBadge.className = 'badge ' + (m.affectsRules ? 'is-rules' : 'is-safe');
+      ruleBadge.textContent = m.affectsRules ? 'Đổi luật (tạm khóa Tỉ thí)' : 'Chỉ đọc · Không khóa Tỉ thí';
+      top.append(titleWrap, ruleBadge);
+
+      const sum = document.createElement('p');
+      sum.className = 'summary';
+      sum.textContent = m.summary;
+
+      const where = document.createElement('p');
+      where.className = 'where';
+      where.textContent = `Mở nhanh: ${m.where}`;
+
+      const bar = document.createElement('div');
+      bar.className = 'link-bar';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'url-input';
+      inp.readOnly = true;
+      inp.value = fullUrl;
+      inp.onclick = () => inp.select();
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-primary';
+      copyBtn.textContent = 'Chép link cài';
+      copyBtn.onclick = () => copyText(fullUrl, `Đã chép link ${m.name}`);
+
+      const dl = document.createElement('a');
+      dl.className = 'btn';
+      dl.href = m.zip;
+      dl.download = `${m.slug}-${m.version}.zip`;
+      dl.textContent = 'Tải .zip';
+
+      bar.append(inp, copyBtn, dl);
+      card.append(top, sum, where, bar);
+      return card;
+    }
+
+    function render() {
+      const container = document.getElementById('modContainer');
+      container.replaceChildren();
+      if (!manifestData) return;
+
+      const list = manifestData.mods || [];
+      const groups = [
+        { key: 'rules', title: 'Nhóm 1 (Thứ tự 1–5): Mở rộng cảnh giới, biến thể đồ & tùy chỉnh' },
+        { key: 'support', title: 'Nhóm 2 (Thứ tự 6–11): Hỗ trợ chỉ đọc — Không khóa Tỉ thí' },
+      ];
+
+      for (const g of groups) {
+        if (currentFilter !== 'all' && currentFilter !== g.key) continue;
+        const items = list.filter((m) => m.group === g.key);
+        if (!items.length) continue;
+
+        const h = document.createElement('h2');
+        h.className = 'section-head';
+        h.textContent = g.title;
+        container.append(h);
+
+        const listEl = document.createElement('div');
+        listEl.className = 'list';
+        for (const m of items) listEl.append(makeCard(m));
+        container.append(listEl);
+      }
+    }
+
+    document.getElementById('filters').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      for (const b of document.querySelectorAll('#filters button')) {
+        b.classList.toggle('is-on', b === btn);
+      }
+      render();
+    });
+
+    document.getElementById('copyAllBtn').addEventListener('click', () => {
+      if (!manifestData?.mods?.length) return;
+      const lines = manifestData.mods.map((m) => `${m.order}. ${m.name} (v${m.version}): ${absZipUrl(m.zip)}`);
+      copyText(lines.join('\n'), 'Đã chép toàn bộ 11 link cài theo đúng thứ tự');
+    });
+
+    fetch('manifest.json', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        manifestData = data;
+        document.getElementById('metaLine').textContent = `Bản game ${data.gameVersion} · Cập nhật ${data.updatedAt} · ${data.mods.length} mod`;
+        render();
+      })
+      .catch((err) => {
+        document.getElementById('metaLine').textContent = `Không đọc được manifest.json (${err.message})`;
+      });
+  </script>
+</body>
+</html>

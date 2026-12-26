@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="gBg" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#f0e4fa"/><stop offset="100%" stop-color="#f7f1e1" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gBody" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8f5fb0"/><stop offset="50%" stop-color="#5d3579"/><stop offset="100%" stop-color="#311942"/></linearGradient>
+    <linearGradient id="gGold" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#b88424"/><stop offset="50%" stop-color="#f6d884"/><stop offset="100%" stop-color="#9e6c17"/></linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="56" fill="url(#gBg)"/>
+  <path d="M35 96 L28 114 L40 114 L46 98 Z M93 96 L100 114 L88 114 L82 98 Z M58 100 L57 116 L71 116 L70 100 Z" fill="#46265c" stroke="#261133" stroke-width="2"/>
+  <path d="M24 52 C11 48 11 76 27 74 M104 52 C117 48 117 76 101 74" fill="none" stroke="url(#gGold)" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M27 52 L101 52 C104 82 90 103 64 103 C38 103 24 82 27 52 Z" fill="url(#gBody)" stroke="#241030" stroke-width="2.5"/>
+  <rect x="25" y="45" width="78" height="10" rx="4" fill="url(#gGold)" stroke="#3d2407" stroke-width="1.8"/>
+  <path d="M40 45 C46 28 82 28 88 45 Z" fill="#70448f" stroke="#241030" stroke-width="2"/>
+  <circle cx="64" cy="29" r="7" fill="url(#gGold)" stroke="#3d2407" stroke-width="1.8"/>
+  <polygon points="64,61 76,68 76,82 64,89 52,82 52,68" fill="none" stroke="#f2cf78" stroke-width="2"/>
+  <circle cx="64" cy="75" r="6" fill="#f5da8b" opacity="0.9"/>
+  <path d="M48 20 Q56 9 64 17 Q72 9 80 20" fill="none" stroke="#b07cd1" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,185 @@
+/* Thiên Cơ Lựa Chọn — Dòng gọn dưới từng nút lựa chọn, không làm vỡ giao diện sự kiện */
+.tclc-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 7px;
+  margin-top: 2px;
+  border-left: 3px solid var(--ui-line-strong, rgba(43, 43, 43, 0.35));
+  background: rgba(var(--ui-ink-rgb, 43, 43, 43), 0.035);
+  border-radius: 0 3px 3px 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ui-ink, #2b2b2b);
+}
+
+.tclc-line.is-safe {
+  border-left-color: var(--ui-jade, #2f6b3a);
+  background: rgba(47, 107, 58, 0.06);
+}
+
+.tclc-line.is-fight {
+  border-left-color: var(--ui-gold, #b07318);
+  background: rgba(176, 115, 24, 0.07);
+}
+
+.tclc-line.is-trap {
+  border-left-color: var(--ui-accent, #9b221c);
+  background: rgba(155, 34, 28, 0.08);
+}
+
+.tclc-line.is-skip {
+  border-left-color: var(--ui-muted, #888);
+  opacity: 0.85;
+}
+
+.tclc-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 11px;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.tclc-tag.is-safe { background: rgba(47, 107, 58, 0.16); color: var(--ui-jade, #2f6b3a); }
+.tclc-tag.is-fight { background: rgba(176, 115, 24, 0.18); color: #8c5508; }
+.tclc-tag.is-trap { background: rgba(155, 34, 28, 0.18); color: var(--ui-accent, #9b221c); }
+.tclc-tag.is-skip { background: rgba(120, 120, 120, 0.15); color: var(--ui-ink-soft, #6b6558); }
+
+.tclc-main {
+  flex: 1;
+  min-width: 140px;
+}
+
+.tclc-more {
+  width: auto !important;
+  flex: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  min-height: 0 !important;
+  background: var(--giay, #f7f1e1);
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.28));
+  border-radius: 2px;
+  padding: 2px 8px !important;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--ui-ink-soft, #5a5244);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tclc-more:hover {
+  border-color: var(--ui-accent, #7a1f1a);
+  color: var(--ui-accent, #7a1f1a);
+}
+
+.tclc-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ui-ink, #2b2b2b);
+}
+
+.tclc-pop-sec {
+  padding: 5px 7px;
+  border-left: 2px solid var(--ui-line-strong, rgba(43, 43, 43, 0.3));
+  background: rgba(var(--ui-ink-rgb, 43, 43, 43), 0.03);
+}
+
+.tclc-pop-title {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.tclc-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
+  border-radius: 3px;
+  background: var(--giay, #f7f1e1);
+  font-size: 11.5px;
+}
+
+.hud-man.ui-modal-backdrop:has(.tclc-pop) {
+  z-index: 85 !important;
+}
+
+.ui-modal.mod-kit-modal:has(.tclc-pop) {
+  background: var(--giay, #f7f1e1) !important;
+  box-sizing: border-box;
+}
+
+/* Mục có thể rê chuột xem giải thích (chỉ số, vật phẩm, yêu thú) */
+.tclc-tok {
+  display: inline;
+  border-bottom: 1px dotted rgba(122, 31, 26, 0.55);
+  cursor: help;
+  font-weight: 600;
+  border-radius: 2px;
+  padding: 0 1px;
+  transition: background 0.12s;
+}
+
+.tclc-tok:hover,
+.tclc-tok:focus-visible {
+  background: rgba(122, 31, 26, 0.1);
+  outline: none;
+}
+
+.tclc-sep {
+  opacity: 0.78;
+}
+
+/* Hộp chú giải nổi (fixed, không làm nhảy layout khi rê chuột) */
+.tclc-float-tip {
+  position: fixed;
+  z-index: 265;
+  pointer-events: none;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 10px;
+  background: var(--giay, #f7f1e1);
+  color: var(--ui-ink, #2b2b2b);
+  border: 1px solid var(--vien-muc, #6e5a42);
+  border-left: 3px solid var(--ui-accent, #7a1f1a);
+  border-radius: 3px;
+  box-shadow: 0 4px 16px rgba(32, 24, 16, 0.24);
+  font-family: var(--ui-font, "Noto Serif"), "Noto Serif", serif;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.tclc-tip-title {
+  font-weight: 700;
+  color: var(--ui-accent, #7a1f1a);
+  margin-bottom: 2px;
+}
+
+.tclc-tip-meta {
+  font-size: 11px;
+  color: var(--ui-ink-soft, #6b6558);
+  margin-bottom: 4px;
+}
+
+.tclc-tip-desc {
+  color: var(--ui-ink, #2b2b2b);
+}
+
+.tclc-tip-extra {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(43, 43, 43, 0.2);
+  font-size: 11.5px;
+  color: var(--ui-jade, #2f6b3a);
+  font-weight: 600;
+}

@@ -1,0 +1,129 @@
+# Mật cảnh Ngoại Vực: Thái Hư Cổ Chiến Trường (tích hợp trong Thái Hư Đăng Tiên Lục)
+# Mở lối vào ngay từ Động phủ (từ Hóa Thần trở lên), dùng họa sĩ canvas thai_hu_painter riêng.
+
+- id: ban_do_mau.thai_hu_dang_tien_style
+  land: "#98a4b8"
+  heightInk: [44, 54, 78, 0.55]
+  biomeWash: 0.35
+  outside: { kind: paper, color: "#ebe6da" }
+  void: ink
+  reliefFilter: "sepia(0.18) saturate(1.15) hue-rotate(190deg) brightness(0.94)"
+  paperGrain: 1
+  tint: { color: "#4e7fa8", mix: 0.42 }
+  fog: { light: [218, 228, 240], dark: [164, 180, 204], edge: [64, 86, 118] }
+  script: thai_hu_painter
+
+- id: ban_do.thai_hu_dang_tien_co_chien
+  ten: Thái Hư Cổ Chiến Trường
+  dat: { hinh: dao_troi, so_manh: [7, 10], keo_dai: [0.1, 0.45], gho_ghe: [0.35, 0.6] }
+  bang_tra: thien_co
+  song: 0
+  phong_cach: thai_hu_dang_tien_style
+
+- id: bc.khuon.thai_hu_dang_tien_co_chien
+  ten: Thái Hư Cổ Chiến Trường
+  loai: ev.thai_hu_dang_tien_mo_mat_canh
+  ban_do: ban_do.thai_hu_dang_tien_co_chien
+  so_khu: [10, 13]
+  han_ngay: 24
+  ty_le: 1
+  kieu_khu:
+    duoc: 3
+    thu: 3
+    dien: 2
+    cam: 2
+  thoat: cua_ra
+  loi: ev.thai_hu_dang_tien_bc_loi
+
+- id: ev.thai_hu_dang_tien_mo_mat_canh
+  kind: bi_canh
+  tien_ich: true
+  nhom: tham_hiem
+  dia_diem: true
+  ten: Thái Hư Cổ Chiến Trường
+  tags:
+    noi: [dong_phu]
+    canh_gioi: [5, 8]
+  text: >
+    Phía sau động phủ hiện ra một khe nứt không gian ánh lam sậm, từng luồng linh khí thái cổ và kiếm ý tàn dư tràn ra ngoài. Đó là lối vào Thái Hư Cổ Chiến Trường, nơi lưu lại linh dược cổ đại, cổ bảo cao phẩm và tàn hồn của Thái Hư Cổ Ma.
+  choices:
+    - text: Bước qua khe nứt vào Thái Hư Cổ Chiến Trường
+      effects:
+        - vao_bi_canh: { khuon: bc.khuon.thai_hu_dang_tien_co_chien }
+    - text: Chờ chuẩn bị kỹ hơn
+      effects: []
+
+- id: ev.thai_hu_dang_tien_bc_duoc
+  kind: su_kien
+  weight: 0
+  ten: Dược Viên Hư Không
+  tags:
+    noi: [bi_canh]
+    khu_bi_canh: [duoc]
+    bi_canh: [thai_hu_dang_tien_co_chien]
+  text: >
+    Bên cạnh một khe rạn không gian lơ lửng những tảng đá cổ phủ rêu lam. Giữa đám sương hư không mọc lên những gốc Hư Không Linh Chi và Hợp Đạo Tiên Liên hiếm gặp.
+  choices:
+    - text: Thu hái Hư Không Linh Chi (dùng luyện Phá Hư Đan)
+      effects:
+        - add_item: item.thai_hu_dang_tien_hu_khong_linh_chi
+        - log: Ngươi thu lấy một gốc Hư Không Linh Chi nguyên vẹn vào túi.
+    - text: Mạo hiểm tiến sâu hái Hợp Đạo Tiên Liên
+      effects:
+        - add_item: item.thai_hu_dang_tien_hop_dao_tien_lien
+        - log: Giữa luồng gió hư không xé áo, ngươi hái được một đóa Hợp Đạo Tiên Liên bảy cánh.
+    - text: Bỏ qua, đi tiếp
+      effects:
+        - ngay_bi_canh: { ngay: 0, xong: false }
+
+- id: ev.thai_hu_dang_tien_bc_dien
+  kind: su_kien
+  weight: 0
+  ten: Cổ Trận Kiếm Trủng
+  tags:
+    noi: [bi_canh]
+    khu_bi_canh: [dien]
+    bi_canh: [thai_hu_dang_tien_co_chien]
+  text: >
+    Một tòa cổ điện sụp nửa mái, cắm đầy tàn kiếm và bia đá ghi công pháp thượng cổ. Giữa đại điện vẫn còn một tấm bia nguyên vẹn ẩn dấu đan phương và bảo vật Luyện Hư – Hợp Thể.
+  choices:
+    - text: Thí luyện cùng Thiên Kiếp Lôi Tướng canh điện
+      effects:
+        - combat: enemy.thai_hu_dang_tien_thien_kiep_loi_tuong
+          muc: boss
+        - add_item: item.thai_hu_dang_tien_tu_linh_dan
+          if: won
+        - add_item: item.thai_hu_dang_tien_dp_hop_dao
+          if: won
+        - linh_thach: { bac: 4 }
+          if: won
+        - log: Lôi quang tan biến, ngươi thu được Thái Hư Tụ Linh Đan cùng lượng lớn linh thạch cổ.
+          if: won
+    - text: Lặng lẽ rời khỏi cổ điện
+      effects:
+        - ngay_bi_canh: { ngay: 0, xong: false }
+
+- id: ev.thai_hu_dang_tien_bc_loi
+  kind: su_kien
+  weight: 0
+  ten: Lõi Thái Hư Đạo Đài
+  tags:
+    noi: [bi_canh]
+  text: >
+    Trung tâm cổ chiến trường là một tòa Đạo Đài vỡ làm đôi trôi lơ lửng giữa biển sao tối. Tàn hồn Thái Hư Cổ Ma chậm rãi ngẩng đầu, sát ý và lôi quang phủ kín cả phương trời.
+  choices:
+    - text: Giao chiến với Thái Hư Cổ Ma
+      effects:
+        - combat: enemy.thai_hu_dang_tien_thai_hu_co_ma
+          muc: boss
+        - add_item: item.thai_hu_dang_tien_dai_thua_tien_dan
+          if: won
+        - add_item: item.thai_hu_dang_tien_cuu_chuyen_dan
+          if: won
+        - dao_tam: 3
+          if: won
+        - log: Thái Hư Cổ Ma tan thành bụi sao, để lại Đại Thừa Tiên Đan và Cửu Chuyển Hoàn Hồn Đan trên Đạo Đài.
+          if: won
+    - text: Lui ra bảo toàn lực lượng
+      effects:
+        - ngay_bi_canh: { ngay: 0, xong: false }

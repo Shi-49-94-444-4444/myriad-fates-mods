@@ -1,0 +1,40 @@
+id: khac_an_linh_van
+name: Khắc Ấn Linh Vận
+version: 1.0.3
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Mỗi khi nhận công pháp hoặc pháp khí mới (từ đánh quái, kỳ ngộ, luyện chế hoặc tùy chọn thêm tiệm / đấu giá), món đồ có tỉ lệ ngẫu nhiên mang thêm một dòng Linh Vận thuộc 3 bậc: Linh Ấn, Đạo Vận hoặc Thái Cổ Ấn.
+  Đồ đã khắc ấn giữ nguyên hình dáng ô kinh mạch và chiêu gốc, chỉ bổ sung thêm chỉ số bị động, tăng giá trị linh thạch, đổi màu viền thẻ và hiện rõ dòng Linh Vận trên bảng chi tiết. Có thể chỉnh tỉ lệ khắc ấn (10%–100%) và nguồn áp dụng ngay trong cài đặt mod hoặc bảng điều khiển trong game.
+options:
+  - key: ti_le_khac_an
+    label: Tỉ lệ khắc ấn Linh Vận (%)
+    hint: Xác suất công pháp / pháp khí mới nhận được mang theo Linh Vận.
+    type: choice
+    default: "25"
+    choices:
+      - { value: "10", label: "10% (hiếm gặp)" }
+      - { value: "25", label: "25% (cân bằng)" }
+      - { value: "40", label: "40% (thường gặp)" }
+      - { value: "60", label: "60% (dồi dào)" }
+      - { value: "100", label: "100% (mọi món mới đều khắc ấn)" }
+  - key: ap_dung_roi
+    label: Áp dụng cho chiến lợi phẩm & kỳ ngộ
+    hint: Đồ rơi từ giao chiến, bí cảnh, rương và phần thưởng kỳ ngộ.
+    type: bool
+    default: true
+  - key: ap_dung_luyen
+    label: Áp dụng cho đồ tự luyện chế
+    hint: Pháp khí luyện ra từ lò có cơ hội mang theo Linh Vận.
+    type: bool
+    default: true
+  - key: ap_dung_mua
+    label: Áp dụng cho cửa hàng & đấu giá
+    hint: Công pháp / pháp khí mua từ tiệm, tàng kinh các hoặc đấu giá.
+    type: bool
+    default: false
+styles:
+  - ui/main.css
+script: main.js

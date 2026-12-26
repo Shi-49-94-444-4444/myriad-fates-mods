@@ -1,0 +1,17 @@
+id: thien_dao_chinh_sua
+name: Thiên Đạo Chỉnh Sửa
+version: 1.0.5
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Bảng tùy chỉnh nóng trong kiếp gồm 5 thẻ gọn gàng, gộp trọn 3 nhóm tiện ích:
+  - Tiện Ích (x1–x10): Cước lực di chuyển; 5 loại Túi & Kho chứa kèm khóa an toàn chống giảm dưới số ô đang chứa đồ; Sản lượng & Phẩm chất rơi đồ tách 2 trục theo đúng bảng rơi gốc.
+  - Nhân Vật & Tu Luyện: Tu vi, Đột phá chọn phẩm, Bình cảnh, Đạo chướng, Tâm ma, Kháng dược, 6 Chỉ số, Thọ nguyên, Linh căn, Thể chất, Kinh mạch, Linh thạch, Cống hiến, Điểm Luân hồi.
+  - Bảo Khố & Nghề: Lấy mọi vật phẩm (hỗ trợ chọn hạng Hạ / Trung / Thượng của 0.3.5), nâng Tứ đại nghề & học hết bí phương.
+  - Dị Hỏa, Pháp Bảo, Ngự Linh & Công tắc Đạo Luật: Bật/tắt tức thì Đột phá 100%, Chế tạo Thượng phẩm, Bất tử / Nhân sát thương, Mở sương mù, Dịch chuyển 0 năm, Ý cảnh, Văn Bản mệnh, Linh thú Hóa hình.
+  - Tông Môn, Nhân Mạch & Thế Giới: Chỉnh Tông môn, Hảo cảm / Thọ nguyên / Hồi sinh NPC, Dịch chuyển mọi địa danh, Làm mới hồi chiêu Bí cảnh.
+styles:
+  - ui/main.css
+script: main.js

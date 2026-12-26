@@ -1,0 +1,16 @@
+id: van_kiep_cam_nang
+name: Vạn Kiếp Cẩm Nang
+version: 1.0.4
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Sổ tay tra cứu nhanh ngoại tuyến trích tinh hoa từ Vạn Kiếp Cẩm Nang và hệ thống nhắc hớ theo ngữ cảnh:
+  - Không đổi luật, không khóa Tỉ thí.
+  - Tự đọc Linh căn, Thể chất, Cảnh giới và Hệ của kiếp hiện tại để gợi ý lộ trình và hướng đi phù hợp.
+  - Hiện dòng nhắc hớ gọn gàng tại các màn Đột phá, Nhân vật, Dị hỏa, Ngự linh (có công tắc tắt/bật từng loại).
+  - Tích hợp 24 bài hướng dẫn cốt lõi dạng gập/mở kèm tìm kiếm không dấu ngoại tuyến.
+styles:
+  - ui/main.css
+script: main.js

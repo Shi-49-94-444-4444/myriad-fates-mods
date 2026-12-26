@@ -1,0 +1,111 @@
+id: thai_hu_dang_tien
+name: Thái Hư Đăng Tiên Lục
+version: 2.0.3
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Đại mở rộng lộ trình sau Hóa Thần lấy cảm hứng từ hệ thống Phản Hư – Hợp Thể – Đại Thừa – Độ Kiếp trong các bộ tiên hiệp kinh điển:
+  - 3 đại cảnh giới (Luyện Hư, Hợp Thể, Đại Thừa) với đặc quyền cơ chế riêng biệt chứ không chỉ tăng chỉ số thuần: Phản Hư cộng hưởng Ý cảnh, Hợp Thể hiển hóa Pháp Tướng Thiên Địa, Đại Thừa mở Tiên Khiếu và Uy Áp Nhất Giới.
+  - 3 phẩm đồ mới (Hư phẩm, Hợp phẩm, Thừa phẩm), 22 vật phẩm (yêu đan, đan đột phá, tiên đan, linh dược thái cổ, giới chỉ 80 ô, Thái Hư Chu phi hành vượt biển, 12 công pháp/pháp khí ghép thành 3 Bộ trang bị kích hoạt bộ 2 & 3 món), 3 đan phương luyện chế và 8 yêu thú / thủ lĩnh tầng 6–8.
+  - Tích hợp Mật cảnh Ngoại Vực tự tạo «Thái Hư Cổ Chiến Trường» có họa sĩ canvas vẽ rạn nứt hư không riêng, thiên tượng mới trên bản đồ thế giới, 3 thành tựu, bộ ảnh công bút đạm thái và hiệu ứng chiêu thức riêng.
+realms:
+  - id: luyen_hu
+    ten: Luyện Hư
+    thoNguyen: 4500
+    tuViMoiTieu: 12000
+    tiLeDotPha: 0.06
+    namXungKich: 20
+    mocBeQuan: [50, 200, 500, 1000, 2000]
+    tocDoDiLai: 45
+    tamDiLai: 580
+    cachDi: Phá Không Độn
+    yeuDan: item.thai_hu_dang_tien_yeu_dan_6
+  - id: hop_the
+    ten: Hợp Thể
+    thoNguyen: 9500
+    tuViMoiTieu: 32000
+    tiLeDotPha: 0.04
+    namXungKich: 35
+    mocBeQuan: [100, 500, 1000, 2500, 5000]
+    tocDoDiLai: 80
+    tamDiLai: 780
+    cachDi: Pháp Tướng Đạp Hư
+    yeuDan: item.thai_hu_dang_tien_yeu_dan_7
+  - id: dai_thua
+    ten: Đại Thừa
+    thoNguyen: 22000
+    tuViMoiTieu: 85000
+    tiLeDotPha: 0.025
+    namXungKich: 50
+    mocBeQuan: [200, 1000, 2500, 5000, 10000]
+    tocDoDiLai: 140
+    tamDiLai: 1000
+    cachDi: Tung Hoành Thiên Địa
+    yeuDan: item.thai_hu_dang_tien_yeu_dan_8
+grades:
+  - id: hu_pham
+    ten: Hư phẩm
+    mau: "#4e7fa8"
+    canhGioi: 6
+    heSo: 10
+    hoiPhanTram: 0.75
+    gia: [14000, 150000]
+    namLinhNgo: 30
+    batchYears: 3
+    rarity: 2
+  - id: hop_pham
+    ten: Hợp phẩm
+    mau: "#7c5295"
+    canhGioi: 7
+    heSo: 13
+    hoiPhanTram: 0.8
+    gia: [32000, 260000]
+    namLinhNgo: 45
+    batchYears: 4
+    rarity: 2
+  - id: thua_pham
+    ten: Thừa phẩm
+    mau: "#c28a1e"
+    canhGioi: 8
+    heSo: 17
+    hoiPhanTram: 0.85
+    gia: [75000, 550000]
+    namLinhNgo: 60
+    batchYears: 5
+    rarity: 2
+skill_effects:
+  - skill: item.thai_hu_dang_tien_pha_khong_kiem_quyet
+    fly: { image: img/fx/fx_luyen_hu.svg, size: 0.65, duration: 420 }
+    hit: { image: img/fx/fx_luyen_hu.svg, size: 0.9, duration: 520 }
+  - skill: item.thai_hu_dang_tien_hu_khong_kiem
+    center: { image: img/fx/fx_luyen_hu.svg, size: 0.95, duration: 750 }
+  - skill: item.thai_hu_dang_tien_thien_loi_chan_phap
+    center: { image: img/fx/fx_hop_the.svg, size: 1.0, duration: 850 }
+  - skill: item.thai_hu_dang_tien_hop_thien_dao
+    center: { image: img/fx/fx_hop_the.svg, size: 1.05, duration: 900 }
+  - skill: item.thai_hu_dang_tien_thai_so_diet_than_quyet
+    center: { image: img/fx/fx_dai_thua.svg, size: 1.15, duration: 1000 }
+  - skill: item.thai_hu_dang_tien_thua_thien_chien_kich
+    fly: { image: img/fx/fx_dai_thua.svg, size: 0.8, duration: 420 }
+    hit: { image: img/fx/fx_dai_thua.svg, size: 1.1, duration: 680 }
+options:
+  - key: yeu_cau_y_canh
+    label: Yêu cầu Ý cảnh Viên mãn để đột phá Luyện Hư
+    hint: Khi bật, tu sĩ ở Hóa Thần cần đạt Ý cảnh bậc Viên mãn (tầng 4) mới được xung kích lên Luyện Hư.
+    type: bool
+    default: true
+  - key: nang_cap_vung_hiem
+    label: Nâng cấp 9 hiểm địa hoang dã lên tầng 6–8
+    hint: Đẩy 9 vùng hoang dã và yêu sào tầng 5 vốn có trên bản đồ lên tầng 6, 7 và 8 để săn yêu thú và đồ cao phẩm.
+    type: bool
+    default: true
+  - key: bat_dac_quyen_canh_gioi
+    label: Bật đặc quyền cơ chế riêng cho Luyện Hư / Hợp Thể / Đại Thừa
+    hint: Bật Phản Hư Nguyên Khí (6), Pháp Tướng Thiên Địa (7) và Uy Áp Nhất Giới (8).
+    type: bool
+    default: true
+styles:
+  - ui/main.css
+script: main.js

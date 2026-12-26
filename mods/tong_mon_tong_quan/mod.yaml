@@ -1,0 +1,14 @@
+id: tong_mon_tong_quan
+name: Tông Môn Tổng Quản & Lôi Đài
+version: 1.0.3
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Gộp hai công cụ quản trị tông môn và thử nghiệm chiến lực vào một bảng gọn nhẹ (100% chỉ đọc, không khóa Tỉ thí):
+  - Quản lý Môn hạ & Nhật ký Tông môn: theo dõi ngân khố, nghị sự đang chờ, độ oán khí (grievance) của đệ tử, người đang trọng thương hoặc đi thám hiểm bí cảnh, cảnh báo vây sơn và biên niên sự kiện tông môn.
+  - Lôi Đài Giao Hữu & Thử Bộ Trận: mô phỏng 1 / 5 / 10 trận đấu thật với bất kỳ yêu thú hay thủ lĩnh nào bằng chính lõi chiến đấu của game mà không mất khí huyết, không tốn đan dược hay thời gian, có đối chiếu Trước ↔ Sau ngay sau khi xếp lại Kinh mạch.
+styles:
+  - ui/main.css
+script: main.js

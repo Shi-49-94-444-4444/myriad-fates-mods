@@ -1,0 +1,37 @@
+# 3 Đan phương luyện Đan Đột Phá tầng 6–8 (Đan đạo)
+
+- id: dp.thai_hu_dang_tien_pha_hu_dan
+  nghe: luyen_dan
+  ten: Phá Hư Đan phương
+  ra: item.thai_hu_dang_tien_pha_hu_dan
+  chu:
+    - { id: item.thai_hu_dang_tien_hu_khong_linh_chi, so: 1 }
+    - { id: item.thai_hu_dang_tien_yeu_dan_6, so: 1 }
+  hoa: vu
+  linh_thach: 2000
+  nguon: [pho_bien]
+  mo_ta: Cổ phương luyện Phá Hư Đan từ Hư Không Linh Chi và Lục Giai Yêu Đan bằng vũ hỏa mạnh.
+
+- id: dp.thai_hu_dang_tien_hop_dao_dan
+  nghe: luyen_dan
+  ten: Hợp Đạo Đan phương
+  ra: item.thai_hu_dang_tien_hop_dao_dan
+  chu:
+    - { id: item.thai_hu_dang_tien_hop_dao_tien_lien, so: 1 }
+    - { id: item.thai_hu_dang_tien_yeu_dan_7, so: 1 }
+  hoa: vu
+  linh_thach: 6000
+  nguon: [pho_bien]
+  mo_ta: Đan phương Hợp Thể dùng Hợp Đạo Tiên Liên điều hòa yêu lực Thất Giai Yêu Đan.
+
+- id: dp.thai_hu_dang_tien_dai_thua_tien_dan
+  nghe: luyen_dan
+  ten: Đại Thừa Tiên Đan phương
+  ra: item.thai_hu_dang_tien_dai_thua_tien_dan
+  chu:
+    - { id: item.thai_hu_dang_tien_hop_dao_tien_lien, so: 1 }
+    - { id: item.thai_hu_dang_tien_yeu_dan_8, so: 1 }
+  hoa: vu
+  linh_thach: 18000
+  nguon: [pho_bien]
+  mo_ta: Tiên đan phương cổ đại phối hợp Bát Giai Yêu Đan cùng Hợp Đạo Tiên Liên.

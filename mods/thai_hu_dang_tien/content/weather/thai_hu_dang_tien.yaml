@@ -1,0 +1,38 @@
+# Thiên tượng & khí hậu mở rộng trên bản đồ thế giới (tăng màu sắc vùng yêu vực / hiểm địa)
+
+- id: map_air.thai_hu_dang_tien_linh_trieu
+  particles: mote
+  motes:
+    amount: 1.1
+    color: "#4e7fa8"
+    size: 2.2
+    speed: 0.8
+    wind: 0.4
+  fog: "rgba(182, 206, 226, 0.16)"
+  wash: "rgba(78, 127, 168, 0.08)"
+  sound: wind
+  volume: 0.25
+
+- id: map_air.thai_hu_dang_tien_loi_van
+  particles: ash
+  motes:
+    amount: 1.3
+    color: "#4d3666"
+    size: 2.4
+    speed: 1.1
+    wind: 0.9
+  wash: "rgba(92, 64, 124, 0.12)"
+  bolts: true
+  sound: storm
+  volume: 0.35
+
+- id: weather.thai_hu_dang_tien_yeu_vuc
+  priority: 12
+  match:
+    dia_hinh: [yeu_vuc]
+  seasons:
+    spring: map_air.thai_hu_dang_tien_linh_trieu
+    summer: map_air.thai_hu_dang_tien_loi_van
+    autumn: map_air.thai_hu_dang_tien_linh_trieu
+    winter: map_air.thai_hu_dang_tien_loi_van
+  clear: 0.35

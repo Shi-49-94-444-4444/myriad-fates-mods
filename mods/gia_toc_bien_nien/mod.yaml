@@ -1,0 +1,15 @@
+id: gia_toc_bien_nien
+name: Gia Tộc Hộ Đạo & Biên Niên Sử
+version: 1.0.3
+api_version: 1
+game_version: "0.3.5i"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Theo dõi sinh tử người thân, cảnh báo sớm khi cha mẹ / đạo lữ / con cái sắp hết thọ hoặc gặp họa, và tự chép Biên Niên Sử một đời tu tiên:
+  - Không đổi luật, không khóa Tỉ thí.
+  - Gắn dòng thọ nguyên & nguy cơ ngay trên thẻ NPC người thân, kèm ô theo dõi ở nút Mod báo số người đang cần để tâm.
+  - Xuất Biên Niên Sử hoàn chỉnh của kiếp đang chơi ra file .md hoặc .html trình bày kiểu cổ thư để lưu giữ và chia sẻ.
+styles:
+  - ui/main.css
+script: main.js
