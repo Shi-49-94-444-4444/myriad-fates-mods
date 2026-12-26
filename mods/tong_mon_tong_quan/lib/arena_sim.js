@@ -1,4 +1,4 @@
-// Mô-đun sâu Lôi Đài Giao Hữu & Thử Bộ Trận — mô phỏng trực tiếp bằng core/combat/autoCombat.tocChien (0 tốn máu/đan/năm)
+// Mô-đun sâu Lôi Đài Giao Hữu & Thử Bộ Trận — mô phỏng trực tiếp bằng core/combat/autoCombat.tocChien (không tốn khí huyết/đan/năm)
 
 function getRealmName(tt, idx) {
   const list = tt?.core?.['kernel/realms']?.CANH_GIOI;

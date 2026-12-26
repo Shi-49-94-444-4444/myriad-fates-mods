@@ -29,4 +29,4 @@ Nhóm hỗ trợ (6–11, không khóa Tỉ thí):
 8. Kinh Mạch Sách Lược: so sánh cách xếp kinh mạch theo 4 hướng và lưu bộ trận theo từng kiếp. Mở ngay trên thanh Kinh mạch.
 9. Gia Tộc Hộ Đạo & Biên Niên Sử: theo dõi tuổi thọ, thương thế người thân và xuất Biên Niên Sử ra file HTML hoặc Markdown. Mở ở màn Nhân mạch.
 10. Sổ Thương Hội: xem chênh giá giữa các thành, tuyến buôn đặc sản và nơi thu mua đồ trong túi giá cao nhất. Mở cạnh nút Dọn túi hoặc khi vào thành.
-11. Tông Môn Tổng Quản & Lôi Đài: theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài không tốn máu hay thời gian. Mở ở thanh Kinh mạch hoặc khi vào Tông môn.
+11. Tông Môn Tổng Quản & Lôi Đài: theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài không tốn khí huyết hay thời gian. Mở ở thanh Kinh mạch hoặc khi vào Tông môn.

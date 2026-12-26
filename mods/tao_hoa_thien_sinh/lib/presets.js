@@ -12,7 +12,7 @@ export const HE_BIEN_DI = [
   { id: 'loi', ten: 'Lôi', goc: 'moc', goiY: 'Hệ gốc Mộc · Bạo phát cực mạnh, khắc tà vật & tâm ma.' },
   { id: 'bang', ten: 'Băng', goc: 'thuy', goiY: 'Hệ gốc Thủy · Chồng tầng Hàn khí đóng băng địch, Hàn bạo sát thương lớn.' },
   { id: 'phong', ten: 'Phong', goc: 'moc', goiY: 'Hệ gốc Mộc · Thân pháp & tốc độ ra chiêu vượt trội.' },
-  { id: 'am', ten: 'Ám', goc: 'thuy', goiY: 'Hệ gốc Thủy · Hủ thực, rút máu, hợp Tà tu / Quỷ đạo / Ám khí.' },
+  { id: 'am', ten: 'Ám', goc: 'thuy', goiY: 'Hệ gốc Thủy · Hủ thực, rút khí huyết, hợp Tà tu / Quỷ đạo / Ám khí.' },
 ];
 
 export const TEN_HE = {
@@ -42,10 +42,10 @@ export function getRealmNames(tt) {
 }
 
 export const NGHE_LIST = [
-  { id: 'luyen_dan', moKhoa: 'mo_khoa.dan_tam', ten: 'Đan đạo', goiY: 'Luyện đan phục hồi, tăng tu vi & đan đột phá hạng Thượng.' },
-  { id: 'che_phu', moKhoa: 'mo_khoa.phu_tam', ten: 'Phù đạo', goiY: 'Vẽ phù công kích, hộ thuẫn, độn thổ & khống chế boss.' },
-  { id: 'luyen_bao', moKhoa: 'mo_khoa.khi_tam', ten: 'Khí đạo', goiY: 'Rèn pháp khí, nâng cấp túi trữ vật & luyện hóa Bản mệnh pháp bảo.' },
-  { id: 'tran_phap', moKhoa: 'mo_khoa.tran_tam', ten: 'Trận đạo', goiY: 'Khắc trận bàn bày trận trong chiến đấu & trấn thủ động phủ.' },
+  { id: 'luyen_dan', moKhoa: 'mo_khoa.dan_tam', ten: 'Luyện đan', goiY: 'Luyện đan phục hồi, tăng tu vi & đan đột phá hạng Thượng.' },
+  { id: 'che_phu', moKhoa: 'mo_khoa.phu_tam', ten: 'Chế phù', goiY: 'Vẽ phù công kích, hộ thuẫn, độn thổ & khống chế boss.' },
+  { id: 'luyen_bao', moKhoa: 'mo_khoa.khi_tam', ten: 'Luyện bảo', goiY: 'Rèn pháp khí, nâng cấp túi trữ vật & luyện hóa Bản mệnh pháp bảo.' },
+  { id: 'tran_phap', moKhoa: 'mo_khoa.tran_tam', ten: 'Trận pháp', goiY: 'Khắc trận bàn bày trận trong chiến đấu & trấn thủ động phủ.' },
 ];
 
 export const DUONG_TU_LIST = [
@@ -90,7 +90,7 @@ export const CAM_NANG_THE_CHAT = {
   'the_chat.cuu_am': 'Cực mạnh đường Băng (+18% uy lực, +20% tốc độ tu) nhưng thọ phàm nhân gốc chỉ 30 — cần sớm bước vào Luyện Khí!',
   'the_chat.liet_duong': 'Thiên hướng Hỏa & Dị hỏa: tăng uy lực hệ Hỏa, kháng Hỏa tốt, dễ hòa hợp Dị hỏa.',
   'the_chat.van_doc': 'Trùm Độc đạo: tăng tầng độc, uy lực độc và hồi phục từ độc, nhưng giảm hiệu quả đan thường.',
-  'the_chat.cuu_u': 'Thiên hướng Ám & Tà đạo: +25% uy lực Ám, đoạt sinh hồi máu cực mạnh.',
+  'the_chat.cuu_u': 'Thiên hướng Ám & Tà đạo: +25% uy lực Ám, đoạt sinh hồi khí huyết cực mạnh.',
   'the_chat.huyen_vu': 'Phòng thủ đỉnh cao: tăng mạnh hộ thể, trần hộ thể và kháng hiệu ứng, đổi lại tốc độ tu chậm hơn 15%.',
   'the_chat.thu_tam': 'Chuyên Ngự linh: giảm 20% tiêu hao ngự lực cho Thú và Trùng, dễ nuôi đàn linh thú mạnh.',
   'the_chat.tu_loi': 'Chuyên hệ Lôi: +25% uy lực Lôi, hợp với Biến dị Lôi linh căn và Dị hỏa hệ Lôi.',
@@ -251,7 +251,7 @@ export const BUILTIN_PRESETS = [
   {
     id: 'dan_su_truong_sinh',
     ten: 'Đan Sư Trường Sinh',
-    moTa: 'Song linh căn Mộc–Hỏa · Bách Thảo thể + Trường Sinh thể · sẵn Đan đạo · người thân trường thọ.',
+    moTa: 'Song linh căn Mộc–Hỏa · Bách Thảo thể + Trường Sinh thể · sẵn Luyện đan · người thân trường thọ.',
     patch: {
       enabled: true,
       linhCanPham: 'song',

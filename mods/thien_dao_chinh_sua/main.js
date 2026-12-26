@@ -463,7 +463,7 @@ function renderTabTienIch(box, tt) {
       }),
       makeMultRow({
         label: 'Tỉ lệ đồ hiếm & trứng thú',
-        desc: 'Nhân tỉ lệ rơi đồ phẩm cao, đồ hạng Thượng và trứng linh thú (tối đa 100%).',
+        desc: 'Nhân tỉ lệ rơi đồ phẩm cao, đồ hạng Thượng và trứng thú (tối đa 100%).',
         field: 'lootQualMult',
       }),
     );
@@ -773,10 +773,10 @@ function renderTabBaoKho(box, tt) {
   const kinds = [...new Set(allItems.map((x) => x.loai).filter(Boolean))].sort();
   const KIND_LABEL = {
     cong_phap: 'Công pháp', phap_khi: 'Pháp khí', dan_duoc: 'Đan dược', phu_luc: 'Phù lục',
-    nguyen_lieu: 'Nguyên liệu', linh_duoc: 'Linh dược', yeu_tai: 'Yêu tài', don_phuong: 'Đan phương / Đồ phổ',
-    tru_vat: 'Trữ vật', phuong_tien: 'Phương tiện', dung_cu: 'Dụng cụ nghề', di_hoa: 'Dị hỏa',
-    trung_thu: 'Trứng linh thú', tran_ban: 'Trận bàn', tran_van: 'Trận văn', puppet_part: 'Linh kiện khôi lỗi',
-    lenh_bai: 'Lệnh bài', dac_san: 'Đặc sản', khac: 'Khác',
+    nguyen_lieu: 'Nguyên liệu', linh_duoc: 'Linh dược', yeu_tai: 'Yêu tài', don_phuong: 'Bí phương',
+    tru_vat: 'Trữ vật', phuong_tien: 'Phương tiện', dung_cu: 'Dụng cụ', di_hoa: 'Dị hỏa',
+    trung_thu: 'Trứng thú', tran_ban: 'Trận bàn', tran_van: 'Trận văn', puppet_part: 'Bộ phận khôi lỗi',
+    lenh_bai: 'Lệnh bài', dac_san: 'Hàng buôn', khac: 'Khác',
   };
 
   let filterKind = '';
@@ -878,7 +878,7 @@ function renderTabBaoKho(box, tt) {
     const headBtns = document.createElement('div');
     headBtns.className = 'tdcs-row';
     headBtns.append(
-      kit.button({ text: 'Học hết mọi Bí phương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_recipes' }, 'Đã học toàn bộ Đan phương / Đồ phổ / Trận đồ'); drawCraft(); } }),
+      kit.button({ text: 'Học hết mọi Bí phương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_recipes' }, 'Đã học toàn bộ Bí phương'); drawCraft(); } }),
       kit.button({ text: 'Học hết Bản vẽ Khôi lỗi', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_blueprints' }, 'Đã học toàn bộ bản vẽ Khôi lỗi'); drawCraft(); } }),
     );
     head.append(headBtns);

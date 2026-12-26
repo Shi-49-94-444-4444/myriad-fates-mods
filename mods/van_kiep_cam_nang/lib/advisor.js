@@ -66,7 +66,7 @@ const STAGE_ROADMAP = [
     mucTieu: 'Tích lũy bộ đồ Trúc Cơ, nuôi Ý cảnh, mở Động phủ và chuẩn bị vật nâng phẩm lên Kim Đan.',
     viecNenLam: [
       'Lên Kết Đan phẩm Thượng trở lên sẽ có tên Kim Đan riêng nếu mang thể chất đặc biệt.',
-      'Chỉ đi bí cảnh khi đã kiểm 4 thứ: đủ đan hồi máu/giải thương, có phù độn thổ dự phòng, còn đủ tuổi thọ và sức đánh ngang tầng.',
+      'Chỉ đi bí cảnh khi đã kiểm 4 thứ: đủ đan hồi khí huyết/giải thương, có phù độn thổ dự phòng, còn đủ tuổi thọ và sức đánh ngang tầng.',
       'Tích điểm Ý cảnh đều đặn qua các trận thắng; tránh đánh tản mạn quá nhiều hệ sẽ loãng điểm.',
     ],
   },

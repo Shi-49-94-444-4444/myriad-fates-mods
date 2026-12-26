@@ -113,7 +113,7 @@ const RANK_LABELS = {
         btn.type = 'button';
         btn.className = 'km-dan-nut tmtq-km-btn';
         btn.textContent = 'Lôi Đài';
-        btn.title = 'Thử bộ trận kinh mạch với yêu thú / thủ lĩnh mà không mất máu hay thời gian';
+        btn.title = 'Thử bộ trận kinh mạch với yêu thú / thủ lĩnh mà không mất khí huyết hay thời gian';
         btn.onclick = (ev) => {
           ev.stopPropagation();
           openArenaModal('arena');
@@ -445,7 +445,7 @@ function renderArenaTab(box, tt, state) {
 
   const ctrlCard = document.createElement('div');
   ctrlCard.className = 'tmtq-card';
-  ctrlCard.append(kit.text({ text: 'Lôi Đài Giao Hữu & Thử Bộ Trận (0 tốn máu · 0 tốn năm)', variant: 'heading' }));
+  ctrlCard.append(kit.text({ text: 'Lôi Đài Giao Hữu & Thử Bộ Trận (không tốn khí huyết · không tốn năm)', variant: 'heading' }));
 
   const cb = kit.combobox({
     placeholder: 'Gõ tên yêu thú / thủ lĩnh muốn thử sức…',

@@ -36,7 +36,7 @@ export const REALM_PROFILES = {
     perks: [
       'Khí huyết tối đa ×1,45, hộ thể +6% (tối đa theo trần 60% của game), hồi thêm +8 linh lực mỗi lượt.',
       'Pháp lực ×1,18 kèm +15% sức thân thể, sát thương gây ra +18%, giảm 8% sát thương nhận vào.',
-      'Hộ thuẫn ×1,25, hồi máu ×1,20, hút linh khí địa mạch ×1,25, tầm phá sương ×1,50.',
+      'Hộ thuẫn ×1,25, hồi khí huyết ×1,20, hút linh khí địa mạch ×1,25, tầm phá sương ×1,50.',
     ],
   },
   8: {

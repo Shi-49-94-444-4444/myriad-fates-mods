@@ -4,8 +4,8 @@
 export const CRAFT_PROFS = [
   { id: 'luyen_dan', name: 'Luyện đan', fires: ['Văn hỏa', 'Trung hỏa', 'Vũ hỏa'] },
   { id: 'che_phu', name: 'Chế phù', fires: ['Chậm bút', 'Thường bút', 'Một hơi'] },
-  { id: 'luyen_bao', name: 'Luyện bảo', fires: ['Lửa nhỏ', 'Lửa vừa', 'Lửa lớn'] },
-  { id: 'tran_phap', name: 'Trận pháp', fires: ['Chậm nét', 'Thường nét', 'Một hơi'] },
+  { id: 'luyen_bao', name: 'Luyện bảo', fires: ['Nung lâu', 'Tôi rèn', 'Huyết luyện'] },
+  { id: 'tran_phap', name: 'Trận pháp', fires: ['Khắc chậm', 'Khắc đều', 'Khắc gấp'] },
 ];
 
 const PROF_RANK_NAMES = {

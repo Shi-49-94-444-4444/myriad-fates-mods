@@ -6,7 +6,7 @@ const RICH_ITEM_RE = /\uE000([\uE010-\uE01F])([^\uE001]+)\uE001/g;
 // Bảng màu theo bậc phẩm của game (đồng bộ với hệ màu phẩm cấp và Thái Hư Đăng Tiên)
 const GRADE_COLORS = {
   1: '#5c5549', // Phàm phẩm
-  2: '#3c6e47', // Linh phẩm
+  2: '#3c6e47', // Hoàng phẩm
   3: '#2e5d88', // Huyền phẩm
   4: '#6e3f8c', // Địa phẩm
   5: '#b85c14', // Thiên phẩm
@@ -26,17 +26,17 @@ const ITEM_KIND_LABEL = {
   nguyen_lieu: 'Nguyên liệu',
   linh_duoc: 'Linh dược',
   yeu_tai: 'Yêu tài',
-  don_phuong: 'Đan phương / Đồ phổ',
+  don_phuong: 'Bí phương',
   tru_vat: 'Trữ vật',
   phuong_tien: 'Phương tiện',
-  dung_cu: 'Dụng cụ nghề',
+  dung_cu: 'Dụng cụ',
   di_hoa: 'Dị hỏa',
-  trung_thu: 'Trứng linh thú',
+  trung_thu: 'Trứng thú',
   tran_ban: 'Trận bàn',
   tran_van: 'Trận văn',
-  puppet_part: 'Linh kiện khôi lỗi',
+  puppet_part: 'Bộ phận khôi lỗi',
   lenh_bai: 'Lệnh bài',
-  dac_san: 'Đặc sản',
+  dac_san: 'Hàng buôn',
   khac: 'Vật phẩm',
 };
 
@@ -114,10 +114,10 @@ const STAT_GLOSSARY = [
   },
   {
     key: 'hao_cam',
-    names: ['Hảo cảm', 'Thiện cảm'],
+    names: ['Hảo cảm', 'Thiện cảm', 'Thân thiết'],
     title: 'Hảo cảm',
     kind: 'Nhân mạch',
-    desc: 'Độ thân thiết của đối phương với bạn. Hảo cảm cao dễ xin chỉ điểm, mượn bảo vật, rủ trợ chiến, kết nghĩa hoặc kết đạo lữ.',
+    desc: 'Chỉ số quan hệ với nhân vật (game gọi là Hảo cảm, các mức là Có thiện cảm / Thân thiết; Trợ Lý Mèo ghi là Thiện cảm — đều là một; trên Linh thú thì chỉ số gắn bó gọi là Thân thiết). Cao sẽ dễ xin chỉ điểm, mượn bảo vật, rủ trợ chiến hoặc kết đạo lữ.',
   },
   {
     key: 'linh_thach',
@@ -170,22 +170,22 @@ const STAT_GLOSSARY = [
     key: 'thuong_nhe',
     names: ['Thương nhẹ'],
     title: 'Thương nhẹ',
-    kind: 'Thương thế (nấc 1)',
-    desc: 'Giảm một phần khí huyết tối đa và sức đánh. Dễ hồi lại bằng nghỉ ngơi, bế quan ngắn hoặc uống đan trị thương thông thường.',
-  },
-  {
-    key: 'thuong_vua',
-    names: ['Thương vừa', 'Trung thương'],
-    title: 'Thương vừa',
-    kind: 'Thương thế (nấc 2)',
-    desc: 'Giảm rõ khí huyết tối đa và uy lực chiêu thức. Nên uống đan trị thương hoặc dưỡng thương trước khi tiếp tục đánh trận hay luyện chế.',
+    kind: 'Thương thế (nấc 1 / 3)',
+    desc: 'Giảm một phần khí huyết tối đa và sức đánh. Dễ hồi lại bằng nghỉ ngơi, bế quan ngắn hoặc uống đan trị thương.',
   },
   {
     key: 'thuong_nang',
-    names: ['Thương nặng', 'Trọng thương', 'Bị thương', 'Chữa thương', 'Thương thế'],
-    title: 'Thương thế',
-    kind: 'Trạng thái thân thể',
-    desc: 'Khi bị thương, khí huyết tối đa và sức chiến đấu tụt mạnh; thương nặng còn chặn cả luyện chế và xung kích đột phá cho tới khi chữa lành.',
+    names: ['Thương nặng'],
+    title: 'Thương nặng',
+    kind: 'Thương thế (nấc 2 / 3)',
+    desc: 'Giảm rõ khí huyết tối đa và uy lực chiêu thức. Nên uống đan trị thương hoặc dưỡng thương trước khi đánh trận khó.',
+  },
+  {
+    key: 'trong_thuong',
+    names: ['Trọng thương', 'Bị thương', 'Chữa thương', 'Thương thế'],
+    title: 'Thương thế / Trọng thương',
+    kind: 'Thương thế (nấc 3 / 3)',
+    desc: 'Thương thế trong game gồm 3 mức: Thương nhẹ, Thương nặng và Trọng thương. Ở mức Trọng thương sẽ bị chặn luyện chế và xung kích đột phá cho tới khi chữa lành.',
   },
   {
     key: 'tau_hoa',
@@ -331,7 +331,7 @@ function getGradeLabel(tt, item) {
   } catch {}
   const fallback = {
     1: 'Phàm phẩm',
-    2: 'Linh phẩm',
+    2: 'Hoàng phẩm',
     3: 'Huyền phẩm',
     4: 'Địa phẩm',
     5: 'Thiên phẩm',

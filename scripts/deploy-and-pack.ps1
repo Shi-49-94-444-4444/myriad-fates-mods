@@ -26,7 +26,7 @@ $mods = @(
   @{ Folder = 'kinh_mach_sach_luoc'; Slug = 'kinh-mach-sach-luoc'; Group = 'support'; Rules = $false; Where = 'Nút Gợi ý trận & Bộ trận trên thanh Kinh mạch'; Summary = 'Khóa mảnh cố định, so sánh cách xếp kinh mạch theo 4 hướng và lưu bộ trận riêng cho từng kiếp.' },
   @{ Folder = 'gia_toc_bien_nien'; Slug = 'gia-toc-bien-nien'; Group = 'support'; Rules = $false; Where = 'Nút Gia tộc & Sử ký trên màn Nhân mạch · Thẻ NPC · Dock'; Summary = 'Theo dõi tuổi thọ, thương thế người thân và xuất Biên Niên Sử ra file HTML hoặc Markdown.' },
   @{ Folder = 'so_thuong_hoi'; Slug = 'so-thuong-hoi'; Group = 'support'; Rules = $false; Where = 'Nút Giá bán cạnh Dọn túi · Khung Vào Thành · Thẻ vật phẩm'; Summary = 'Xem tuyến buôn đặc sản lời nhất, nơi thu mua đồ trong túi giá cao nhất và vùng đang bão hòa.' },
-  @{ Folder = 'tong_mon_tong_quan'; Slug = 'tong-mon-tong-quan'; Group = 'support'; Rules = $false; Where = 'Nút Lôi Đài trên thanh Kinh mạch · Khung Tông Môn · Thẻ NPC'; Summary = 'Theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất máu hay thời gian.' }
+  @{ Folder = 'tong_mon_tong_quan'; Slug = 'tong-mon-tong-quan'; Group = 'support'; Rules = $false; Where = 'Nút Lôi Đài trên thanh Kinh mạch · Khung Tông Môn · Thẻ NPC'; Summary = 'Theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất khí huyết hay thời gian.' }
 )
 
 function Read-YamlField($lines, $key) {
