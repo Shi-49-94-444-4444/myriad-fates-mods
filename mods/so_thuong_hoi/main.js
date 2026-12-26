@@ -61,15 +61,23 @@ import {
       },
     });
 
+    mod.ui.addSlot('characterTab', {
+      id: 'so_thuong_hoi_tab',
+      title: 'Thương hội',
+      mount(el, ttApi) {
+        return mountMain(el, ttApi);
+      },
+    });
+
     if (typeof document !== 'undefined' && document.body) {
       const inject = () => {
         const bagBar = document.querySelector('.bnv-tieu-de-tui-nut');
         if (!bagBar || bagBar.querySelector('.sth-bag-btn')) return;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'bnv-don-nut sth-bag-btn';
+        btn.className = 'btn-act btn-flat btn-xs bnv-don-nut sth-bag-btn';
         btn.textContent = 'Giá bán';
-        btn.title = 'Xem thành nào thu mua đồ trong túi được giá cao nhất và các tuyến buôn lời nhất';
+        btn.title = 'Xem thành nào mua đồ trong túi được giá cao nhất';
         btn.onclick = (ev) => {
           ev.stopPropagation();
           openMarketModal('bag');
@@ -132,7 +140,7 @@ import {
         btnRow.style.marginTop = '4px';
         btnRow.append(
           kit.button({
-            text: 'Mở Sổ Thương Hội',
+            text: 'Xem sổ thương hội',
             kind: 'flat',
             size: 'xs',
             onClick: () => mod.ui.openPanel('so_thuong_hoi_panel'),
@@ -183,9 +191,9 @@ function mountMain(el, tt, opts = {}) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'routes', title: `Tuyến (${data.routes.length})`, mount: (b) => renderRoutes(b, tt, data) },
-          { id: 'bag', title: `Túi Đồ (${data.bagOpportunities.length})`, mount: (b) => renderBag(b, tt, data) },
-          { id: 'news', title: `Biến Động (${data.activeNews.length + data.glutAlerts.length})`, mount: (b) => renderNews(b, tt, data) },
+          { id: 'routes', title: `Tuyến buôn (${data.routes.length})`, mount: (b) => renderRoutes(b, tt, data) },
+          { id: 'bag', title: `Túi đồ (${data.bagOpportunities.length})`, mount: (b) => renderBag(b, tt, data) },
+          { id: 'news', title: `Biến động (${data.activeNews.length + data.glutAlerts.length})`, mount: (b) => renderNews(b, tt, data) },
         ],
       }),
     );
@@ -215,7 +223,7 @@ function renderRoutes(box, tt, data) {
   const card = document.createElement('div');
   card.className = 'sth-card';
   card.append(
-    kit.text({ text: 'Tuyến Buôn Đặc Sản Lời Nhất (Tính theo giá mua/bán thực tế hiện tại)', variant: 'heading' }),
+    kit.text({ text: 'Tuyến buôn lời nhất', variant: 'heading' }),
   );
   if (!data.routes.length) {
     card.append(kit.text({ text: 'Chưa có tuyến chênh lệch giá dương nào lúc này.', variant: 'muted', size: 'sm' }));
@@ -259,7 +267,7 @@ function renderBag(box, tt, data) {
   const card = document.createElement('div');
   card.className = 'sth-card';
   card.append(
-    kit.text({ text: 'Gợi Ý Nơi Bán Được Giá Nhất Cho Đồ Trong Túi', variant: 'heading' }),
+    kit.text({ text: 'Nơi bán đồ trong túi', variant: 'heading' }),
   );
   if (!data.bagOpportunities.length) {
     card.append(kit.text({ text: 'Trong túi chưa có đặc sản hoặc vật phẩm có chênh lệch giá bán đáng kể.', variant: 'muted', size: 'sm' }));
@@ -296,7 +304,7 @@ function renderNews(box, tt, data) {
 
   const c1 = document.createElement('div');
   c1.className = 'sth-card';
-  c1.append(kit.text({ text: 'Biến Động Giá Theo Thế Cục Thiên Hạ', variant: 'heading' }));
+  c1.append(kit.text({ text: 'Biến động theo thế cục', variant: 'heading' }));
   if (!data.activeNews.length) {
     c1.append(kit.text({ text: 'Chưa ghi nhận biến động giá đặc biệt nào từ thế cục.', variant: 'muted', size: 'sm' }));
   } else {
@@ -325,7 +333,7 @@ function renderNews(box, tt, data) {
 
   const c2 = document.createElement('div');
   c2.className = 'sth-card';
-  c2.append(kit.text({ text: 'Điểm Đang Bão Hòa Hàng (Ép Giá Thu Mua)', variant: 'heading' }));
+  c2.append(kit.text({ text: 'Vùng đang ép giá', variant: 'heading' }));
   if (!data.glutAlerts.length) {
     c2.append(kit.text({ text: 'Thị trường khắp nơi hiện chưa có vùng nào bị ép giá nặng do xả hàng.', variant: 'muted', size: 'sm' }));
   } else {

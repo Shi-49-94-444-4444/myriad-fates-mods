@@ -15,7 +15,7 @@
   padding: 9px 10px;
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
   background: var(--ui-surface, rgba(255, 252, 244, 0.72));
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .tdbs-era {
@@ -37,7 +37,7 @@
 
 .tdbs-era-title {
   font-weight: 700;
-  font-size: 14px;
+  font-size: calc(14px * var(--co-chu, 1));
   margin-bottom: 2px;
 }
 

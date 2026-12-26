@@ -135,9 +135,9 @@ import {
         if (!tabBar || tabBar.querySelector('.gtbn-rel-btn')) return;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'gtbn-rel-btn';
-        btn.textContent = 'Gia tộc & Sử ký';
-        btn.title = 'Theo dõi thọ nguyên người thân và xuất Biên Niên Sử của kiếp này';
+        btn.className = 'btn-act btn-flat btn-xs gtbn-rel-btn';
+        btn.textContent = 'Biên niên sử';
+        btn.title = 'Theo dõi thọ nguyên người thân và xuất Biên Niên Sử';
         btn.onclick = (ev) => {
           ev.stopPropagation();
           openRelModal();
@@ -175,8 +175,8 @@ function mountMain(el, tt) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'gia_toc', title: 'Gia Tộc', mount: (b) => renderGiaToc(b, tt) },
-          { id: 'bien_nien', title: 'Biên Niên Sử', mount: (b) => renderBienNien(b, tt) },
+          { id: 'gia_toc', title: 'Gia tộc', mount: (b) => renderGiaToc(b, tt) },
+          { id: 'bien_nien', title: 'Biên niên sử', mount: (b) => renderBienNien(b, tt) },
         ],
       }),
     );
@@ -203,7 +203,7 @@ function renderGiaToc(box, tt) {
   card.className = 'gtbn-card';
   card.append(
     kit.text({
-      text: `Tổng cộng ${kin.length} người (${aliveCount} còn sống${dangerCount ? ` · ${dangerCount} người đang cần để tâm gấp` : ''})`,
+      text: `Người thân (${aliveCount}/${kin.length} còn sống${dangerCount ? ` · ${dangerCount} nguy cấp` : ''})`,
       variant: 'heading',
     }),
   );
@@ -226,7 +226,7 @@ function renderGiaToc(box, tt) {
     left.append(title, meta);
     if (k.alive && k.alerts.length) {
       const warn = document.createElement('div');
-      warn.style.cssText = 'font-size:11.5px;color:var(--ui-accent,#9b221c);font-weight:600';
+      warn.className = 'gtbn-warn-line';
       warn.textContent = k.alerts.join(' · ');
       left.append(warn);
     }
@@ -236,7 +236,7 @@ function renderGiaToc(box, tt) {
     if (k.alive && k.slot) {
       right.append(
         kit.button({
-          text: 'Tới nơi này',
+          text: 'Đi tới',
           kind: 'flat',
           size: 'xs',
           onClick: () => {
@@ -269,7 +269,7 @@ function renderBienNien(box, tt) {
   expRow.className = 'gtbn-export-row';
   expRow.append(
     kit.button({
-      text: 'Xuất Cổ Thư (.html)',
+      text: 'Xuất HTML',
       kind: 'primary',
       size: 'sm',
       onClick: () => {
@@ -277,8 +277,8 @@ function renderBienNien(box, tt) {
       },
     }),
     kit.button({
-      text: 'Xuất văn bản (.md)',
-      kind: 'secondary',
+      text: 'Xuất Markdown',
+      kind: 'flat',
       size: 'sm',
       onClick: () => {
         if (exportChronicleFile(tt, 'md')) tt.ui.toast('Đã tải xuống Biên Niên Sử (.md)');
@@ -286,7 +286,7 @@ function renderBienNien(box, tt) {
     }),
   );
   card.append(
-    kit.text({ text: `Biên Niên Sử Kiếp Này (${timeline.length} dấu mốc)`, variant: 'heading' }),
+    kit.text({ text: `Biên niên sử (${timeline.length} mốc)`, variant: 'heading' }),
     expRow,
   );
 

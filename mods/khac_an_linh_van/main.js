@@ -170,6 +170,14 @@ let liveCfg = readOptionsFromMod({});
         return mountPanel(el, tt);
       },
     });
+
+    mod.ui.addSlot('characterTab', {
+      id: 'linh_van_tab',
+      title: 'Linh vận',
+      mount(el, ttApi) {
+        return mountPanel(el, ttApi);
+      },
+    });
   },
 });
 
@@ -224,16 +232,16 @@ function mountPanel(el, tt) {
     const cfgCard = document.createElement('div');
     cfgCard.className = 'kalv-card';
     cfgCard.append(
-      kit.text({ text: 'Tùy chỉnh khắc ấn (có hiệu lực ngay với đồ mới nhận)', variant: 'heading' }),
+      kit.text({ text: 'Tùy chỉnh khắc ấn', variant: 'heading' }),
       kit.select({
-        prefix: 'Tỉ lệ khắc ấn',
+        prefix: 'Tỉ lệ',
         value: String(liveCfg.rate),
         options: [
-          { value: '10', label: '10% (hiếm gặp)' },
-          { value: '25', label: '25% (cân bằng)' },
-          { value: '40', label: '40% (thường gặp)' },
-          { value: '60', label: '60% (dồi dào)' },
-          { value: '100', label: '100% (mọi món mới đều khắc ấn)' },
+          { value: '10', label: '10% (hiếm)' },
+          { value: '25', label: '25% (vừa)' },
+          { value: '40', label: '40% (thường)' },
+          { value: '60', label: '60% (cao)' },
+          { value: '100', label: '100% (luôn khắc)' },
         ],
         onChange: (v) => {
           liveCfg = { ...liveCfg, rate: Number(v) || 25 };
@@ -242,7 +250,7 @@ function mountPanel(el, tt) {
         },
       }),
       kit.toggle({
-        label: 'Áp dụng cho đồ rơi chiến lợi phẩm & kỳ ngộ',
+        label: 'Đồ rơi và kỳ ngộ',
         checked: liveCfg.applyLoot,
         onChange: (on) => {
           liveCfg = { ...liveCfg, applyLoot: on };
@@ -251,7 +259,7 @@ function mountPanel(el, tt) {
         },
       }),
       kit.toggle({
-        label: 'Áp dụng cho pháp khí tự luyện chế',
+        label: 'Pháp khí tự luyện',
         checked: liveCfg.applyCraft,
         onChange: (on) => {
           liveCfg = { ...liveCfg, applyCraft: on };
@@ -260,7 +268,7 @@ function mountPanel(el, tt) {
         },
       }),
       kit.toggle({
-        label: 'Áp dụng cho đồ mua cửa hàng & đấu giá',
+        label: 'Đồ mua ở tiệm và đấu giá',
         checked: liveCfg.applyShop,
         onChange: (on) => {
           liveCfg = { ...liveCfg, applyShop: on };
@@ -271,11 +279,11 @@ function mountPanel(el, tt) {
     );
     root.append(cfgCard);
 
-    // Đồ giám 12 Linh Vận
+    // 12 dòng Linh Vận
     const codex = document.createElement('div');
     codex.className = 'kalv-card';
     codex.append(
-      kit.text({ text: 'Đồ Giám 12 Linh Vận (65% Linh Ấn · 27% Đạo Vận · 8% Thái Cổ Ấn)', variant: 'heading' }),
+      kit.text({ text: '12 dòng Linh Vận', variant: 'heading' }),
     );
     const list = document.createElement('div');
     list.className = 'kalv-affix-list';

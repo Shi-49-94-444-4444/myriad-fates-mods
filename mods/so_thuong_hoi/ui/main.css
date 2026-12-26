@@ -1,19 +1,20 @@
 .sth-root {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   color: var(--ui-ink, #2b2b2b);
-  font-size: 13px;
+  font-size: calc(13px * var(--co-chu, 1));
+  line-height: 1.48;
 }
 
 .sth-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-border, #c8ba9b);
-  border-radius: 6px;
-  background: var(--ui-paper-soft, rgba(247, 241, 225, 0.72));
+  padding: 9px 11px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
+  border-radius: 3px;
+  background: var(--ui-surface, rgba(255, 252, 244, 0.72));
 }
 
 .sth-row {
@@ -30,8 +31,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 7px 9px;
-  border-left: 3px solid var(--ui-border, #c8ba9b);
-  border-radius: 4px;
+  border-left: 3px solid var(--ui-line, rgba(43, 43, 43, 0.28));
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.42);
 }
 
@@ -59,12 +60,12 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 12px;
+  font-size: calc(12px * var(--co-chu, 1));
   line-height: 1.45;
 }
 
 .sth-tip-line {
-  font-size: 11.5px;
+  font-size: calc(12px * var(--co-chu, 1));
   color: var(--ui-jade, #2e6e58);
   font-weight: 600;
 }
@@ -74,8 +75,8 @@
 .sth-entry.is-hot { border-left-color: var(--ui-accent, #9b221c); }
 
 .sth-meta {
-  font-size: 12px;
-  opacity: 0.84;
+  font-size: calc(12px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #6b6558);
 }
 
 .sth-profit {
@@ -101,21 +102,9 @@
   box-sizing: border-box;
 }
 
+/* Kế thừa hoàn toàn kiểu nút chuẩn .btn-act.btn-flat.btn-xs.bnv-don-nut cạnh Dọn túi */
 .sth-bag-btn {
-  padding: 2px 8px;
-  border: 1px solid rgba(46, 110, 88, 0.45);
-  border-radius: 3px;
-  background: var(--giay, #f7f1e1);
-  color: var(--ui-jade, #2e6e58);
-  font-family: inherit;
-  font-size: calc(12px * var(--co-chu, 1));
-  font-weight: 600;
-  cursor: pointer;
   white-space: nowrap;
-}
-
-.sth-bag-btn:hover {
-  background: rgba(46, 110, 88, 0.1);
 }
 
 .hud-khung.mod-panel:has(.sth-root) {

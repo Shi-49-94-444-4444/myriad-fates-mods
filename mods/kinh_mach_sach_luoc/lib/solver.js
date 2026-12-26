@@ -4,10 +4,10 @@ export const MOD_ID = 'kinh_mach_sach_luoc';
 const KEY_LOADOUTS = `mod:${MOD_ID}:loadouts`;
 
 export const GOALS = [
-  { value: 'cong', label: 'Chuyên Công Kích', hint: 'Ưu tiên sát thương chiêu cao nhất, pháp lực thực sau nén Đan điền, hạn chế điểm nghịch.' },
-  { value: 'tu_luyen', label: 'Chuyên Tu Luyện', hint: 'Ưu tiên tốc độ tu luyện/năm và linh lực mỗi hiệp, giữ tối thiểu 1 chiêu công tự vệ.' },
-  { value: 'thu', label: 'Phòng Thủ & Bền Bỉ', hint: 'Ưu tiên khí huyết tối đa, hộ thể, chiêu hộ thuẫn / hồi phục và không điểm nghịch.' },
-  { value: 'can_bang', label: 'Cân Bằng Thực Chiến', hint: 'Hài hòa giữa công kích, khí huyết, hộ thể, tốc độ tu và độ thông suốt của lưới.' },
+  { value: 'cong', label: 'Giao chiến', hint: 'Ưu tiên sát thương chiêu cao nhất, pháp lực sau nén và hạn chế điểm nghịch.' },
+  { value: 'tu_luyen', label: 'Tu luyện', hint: 'Ưu tiên tốc độ tu luyện và linh lực mỗi hiệp, giữ ít nhất 1 chiêu tự vệ.' },
+  { value: 'thu', label: 'Phòng thủ', hint: 'Ưu tiên khí huyết tối đa, hộ thể, chiêu hộ thuẫn hoặc hồi phục và không điểm nghịch.' },
+  { value: 'can_bang', label: 'Cân bằng', hint: 'Chia đều giữa công kích, khí huyết, hộ thể, tốc độ tu và độ thông mạch.' },
 ];
 
 function cloneNvWithManh(nv, manh) {

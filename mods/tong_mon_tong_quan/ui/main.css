@@ -1,19 +1,20 @@
 .tmtq-root {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   color: var(--ui-ink, #2b2b2b);
-  font-size: 13px;
+  font-size: calc(13px * var(--co-chu, 1));
+  line-height: 1.48;
 }
 
 .tmtq-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-border, #c8ba9b);
-  border-radius: 6px;
-  background: var(--ui-paper-soft, rgba(247, 241, 225, 0.72));
+  padding: 9px 11px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
+  border-radius: 3px;
+  background: var(--ui-surface, rgba(255, 252, 244, 0.72));
 }
 
 .tmtq-row {
@@ -34,10 +35,15 @@
   box-sizing: border-box;
 }
 
+/* Cho phép thanh nút Kinh mạch tự xuống hàng trong cột trái, không tràn sang cột Túi */
+.km-tieu-de-nut {
+  flex: 1 1 auto !important;
+  flex-wrap: wrap !important;
+}
+
+/* Kế thừa hoàn toàn kiểu nút chuẩn .btn-act.btn-flat.btn-xs.km-dan-nut của thanh Kinh mạch */
 .tmtq-km-btn {
-  border-color: rgba(46, 110, 88, 0.45) !important;
-  color: var(--ui-jade, #2e6e58) !important;
-  font-weight: 600;
+  white-space: nowrap;
 }
 
 .hud-khung.mod-panel:has(.tmtq-root) {
@@ -61,20 +67,21 @@
 
 .tmtq-stat {
   padding: 7px 8px;
-  border: 1px solid var(--ui-border, #c8ba9b);
-  border-radius: 5px;
-  background: var(--ui-paper, #f7f1e1);
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
+  border-radius: 3px;
+  background: var(--giay, #f7f1e1);
   text-align: center;
 }
 
 .tmtq-stat-num {
-  font-size: 16px;
+  font-size: calc(18px * var(--co-chu, 1));
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .tmtq-stat-lbl {
-  font-size: 11px;
-  opacity: 0.8;
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #6b6558);
 }
 
 .tmtq-entry {
@@ -83,8 +90,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 9px;
-  border-left: 3px solid var(--ui-border, #c8ba9b);
-  border-radius: 4px;
+  border-left: 3px solid var(--ui-line, rgba(43, 43, 43, 0.28));
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.36);
 }
 
@@ -102,12 +109,12 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12px;
+  font-size: calc(12px * var(--co-chu, 1));
   line-height: 1.45;
 }
 
 .tmtq-npc-line {
-  font-size: 12px;
+  font-size: calc(12px * var(--co-chu, 1));
   padding: 4px 7px;
   border-left: 3px solid var(--ui-jade, #2e6e58);
   background: rgba(46, 110, 88, 0.06);
@@ -136,8 +143,8 @@
 }
 
 .tmtq-meta {
-  font-size: 12px;
-  opacity: 0.84;
+  font-size: calc(12px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #6b6558);
 }
 
 .tmtq-list {

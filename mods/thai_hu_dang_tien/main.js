@@ -496,6 +496,14 @@ let cfg = readOpts({});
       },
     });
 
+    mod.ui.addSlot('characterTab', {
+      id: 'thai_hu_tab',
+      title: 'Đăng tiên',
+      mount(el, ttApi) {
+        return mountPanel(el, ttApi);
+      },
+    });
+
     // Nhắc hiểm địa tầng 6–8 hoặc lối mở Mật cảnh ngay trong khung Vào Nơi Chốn (placeInfo)
     mod.ui.addSlot('placeInfo', {
       id: 'thai_hu_place',
@@ -616,7 +624,7 @@ function mountPanel(el, tt) {
     // 3. Đặc quyền 3 cảnh giới & 3 bậc trang bị mới
     const roadCard = document.createElement('div');
     roadCard.className = 'thdt-card';
-    roadCard.append(kit.text({ text: '3 Cảnh Giới Sau Hóa Thần & Phẩm Cấp Mới', variant: 'heading' }));
+    roadCard.append(kit.text({ text: '3 cảnh giới mới', variant: 'heading' }));
     for (const idx of [6, 7, 8]) {
       const p = REALM_PROFILES[idx];
       const box = document.createElement('div');
@@ -651,7 +659,7 @@ function mountPanel(el, tt) {
       const zoneCard = document.createElement('div');
       zoneCard.className = 'thdt-card';
       zoneCard.append(
-        kit.text({ text: '9 Hiểm Địa Tầng 6–8 & Mật Cảnh Thái Hư', variant: 'heading' }),
+        kit.text({ text: '9 hiểm địa tầng 6–8', variant: 'heading' }),
         kit.text({
           text: 'Mật cảnh Thái Hư Cổ Chiến Trường mở từ Động phủ (từ Hóa Thần, hồi 10 năm), có linh dược thái cổ và boss Thái Hư Cổ Ma.',
           variant: 'muted',

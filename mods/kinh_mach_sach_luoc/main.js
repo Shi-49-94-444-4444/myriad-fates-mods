@@ -47,7 +47,7 @@ import {
         const mkBtn = (text, tab, tip) => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'km-dan-nut kmsl-km-btn';
+          b.className = 'btn-act btn-flat btn-xs km-dan-nut kmsl-km-btn';
           b.textContent = text;
           b.title = tip;
           b.onclick = (ev) => {
@@ -57,8 +57,8 @@ import {
           return b;
         };
 
-        const b1 = mkBtn('Gợi ý trận', 'goi_y', 'So sánh các cách xếp kinh mạch và xem gợi ý (không tự sửa lưới)');
-        const b2 = mkBtn('Bộ trận', 'bo_tran', 'Lưu và đổi nhanh các bộ kinh mạch của kiếp này');
+        const b1 = mkBtn('Gợi ý', 'goi_y', 'So sánh các cách xếp kinh mạch');
+        const b2 = mkBtn('Bộ trận', 'bo_tran', 'Lưu và đổi nhanh bộ kinh mạch');
         if (helpBtn) {
           bar.insertBefore(b1, helpBtn);
           bar.insertBefore(b2, helpBtn);
@@ -104,8 +104,8 @@ function mountUi(el, tt, opts = {}) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'goi_y', title: 'Gợi Ý Bày Trận', mount: (b) => renderCompareTab(b) },
-          { id: 'bo_tran', title: 'Sổ Bộ Trận', mount: (b) => renderLoadoutTab(b) },
+          { id: 'goi_y', title: 'Gợi ý', mount: (b) => renderCompareTab(b) },
+          { id: 'bo_tran', title: 'Bộ trận', mount: (b) => renderLoadoutTab(b) },
         ],
       }),
     );
@@ -130,18 +130,17 @@ function mountUi(el, tt, opts = {}) {
     const curCard = document.createElement('div');
     curCard.className = 'kmsl-card';
     curCard.append(
-      kit.text({ text: 'Hiện Trạng Lưới Kinh Mạch Của Bạn', variant: 'heading' }),
+      kit.text({ text: 'Lưới hiện tại', variant: 'heading' }),
       kit.text({
         text: curMet
-          ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} mảnh · Điểm nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần nén Đan điền: ${curMet.spellCap}, đồ đang cộng ${curMet.spellRaw})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
+          ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} mảnh · Điểm nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần Đan điền ${curMet.spellCap}, đồ cộng ${curMet.spellRaw})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
           : 'Chưa đọc được số liệu kinh mạch.',
         size: 'sm',
       }),
     );
 
-    // Khóa giữ nguyên những mảnh người chơi không muốn đụng tới
     if (curManh.length) {
-      curCard.append(kit.text({ text: 'Bấm để khóa giữ nguyên vị trí những món bạn không muốn thay đổi:', variant: 'muted', size: 'sm' }));
+      curCard.append(kit.text({ text: 'Bấm để giữ cố định vị trí các món trên lưới:', variant: 'muted', size: 'sm' }));
       const lockRow = document.createElement('div');
       lockRow.className = 'kmsl-row';
       curManh.forEach((m, idx) => {
@@ -150,7 +149,7 @@ function mountUi(el, tt, opts = {}) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'kmsl-chip' + (locked ? ' is-locked' : '');
-        b.textContent = (locked ? '🔒 ' : '') + name;
+        b.textContent = (locked ? '[Khóa] ' : '') + name;
         b.onclick = () => {
           if (locked) lockedIndices.delete(idx);
           else lockedIndices.add(idx);
@@ -166,14 +165,14 @@ function mountUi(el, tt, opts = {}) {
     // 2. Chọn hướng & bấm tự tính gợi ý
     const ctrlCard = document.createElement('div');
     ctrlCard.className = 'kmsl-card';
-    ctrlCard.append(kit.text({ text: 'Tính phương án so sánh', variant: 'heading' }));
+    ctrlCard.append(kit.text({ text: 'Hướng ưu tiên', variant: 'heading' }));
 
     const goalInfo = GOALS.find((g) => g.value === selectedGoal);
     const ctrlRow = document.createElement('div');
     ctrlRow.className = 'kmsl-row';
     ctrlRow.append(
       kit.select({
-        prefix: 'Hướng ưu tiên',
+        prefix: 'Ưu tiên',
         value: selectedGoal,
         options: GOALS,
         onChange: (v) => {
@@ -183,13 +182,13 @@ function mountUi(el, tt, opts = {}) {
         },
       }),
       kit.button({
-        text: 'Tính & So sánh hơn–thua',
+        text: 'So sánh',
         kind: 'primary',
         size: 'sm',
         onClick: () => {
           lastResult = computeSuggestion(tt, nv, selectedGoal, lockedIndices);
           if (!lastResult) {
-            tt.ui.toast('Không thể tính gợi ý lúc này.');
+            tt.ui.toast('Chưa tính được gợi ý lúc này.');
           }
           render();
         },
@@ -201,16 +200,15 @@ function mountUi(el, tt, opts = {}) {
     }
     wrap.append(ctrlCard);
 
-    // 3. Bảng so sánh Hơn–Thua trực diện
     if (lastResult) {
       const cmpCard = document.createElement('div');
       cmpCard.className = 'kmsl-card';
-      cmpCard.append(kit.text({ text: 'Bảng Đối Chiếu Hơn – Thua (Tính Bằng Công Thức Gốc Của Game)', variant: 'heading' }));
+      cmpCard.append(kit.text({ text: 'So sánh chỉ số', variant: 'heading' }));
 
       const { before: b, after: a } = lastResult;
       const fmtDiff = (oldV, newV, suffix = '', lowerIsBetter = false) => {
         const d = Math.round((newV - oldV) * 10) / 10;
-        if (d === 0) return { cls: 'kmsl-eq', txt: 'Không đổi' };
+        if (d === 0) return { cls: 'kmsl-eq', txt: '—' };
         const good = lowerIsBetter ? d < 0 : d > 0;
         return {
           cls: good ? 'kmsl-up' : 'kmsl-down',
@@ -219,15 +217,15 @@ function mountUi(el, tt, opts = {}) {
       };
 
       const rows = [
-        ['Chiêu công mạnh nhất', b.maxAtk, a.maxAtk, '', false],
-        ['Tổng uy 3 chiêu mạnh nhất', b.sumTopAtk, a.sumTopAtk, '', false],
-        ['Pháp lực thực (sau nén)', b.spellPower, a.spellPower, '', false],
+        ['Chiêu mạnh nhất', b.maxAtk, a.maxAtk, '', false],
+        ['Tổng 3 chiêu đầu', b.sumTopAtk, a.sumTopAtk, '', false],
+        ['Pháp lực', b.spellPower, a.spellPower, '', false],
         ['Khí huyết tối đa', b.maxHp, a.maxHp, '', false],
-        ['Hộ thể (%)', b.hoThe, a.hoThe, '%', false],
+        ['Hộ thể', b.hoThe, a.hoThe, '%', false],
         ['Linh lực / hiệp', b.linhLuc, a.linhLuc, '', false],
-        ['Tốc độ tu luyện (%)', b.tocDoTu, a.tocDoTu, '%', false],
-        ['Cộng tỉ lệ đột phá (%)', b.dotPha, a.dotPha, '%', false],
-        ['Số điểm nghịch (thấp hơn là tốt)', b.diemNghich, a.diemNghich, '', true],
+        ['Tốc độ tu', b.tocDoTu, a.tocDoTu, '%', false],
+        ['Đột phá', b.dotPha, a.dotPha, '%', false],
+        ['Điểm nghịch', b.diemNghich, a.diemNghich, '', true],
         ['Mảnh thông mạch', b.connectedCount, a.connectedCount, '', false],
       ];
 
@@ -264,7 +262,7 @@ function mountUi(el, tt, opts = {}) {
       const actBar = kit.actionBar({
         buttons: [
           {
-            text: 'Áp dụng cách xếp gợi ý này',
+            text: 'Áp dụng',
             kind: 'primary',
             onClick: () => {
               const r = applyLayoutSafe(tt, lastResult.manh);
@@ -275,7 +273,7 @@ function mountUi(el, tt, opts = {}) {
             },
           },
           {
-            text: 'Giữ nguyên lưới của tôi',
+            text: 'Không đổi',
             kind: 'flat',
             onClick: () => {
               lastResult = null;
@@ -303,26 +301,26 @@ function mountUi(el, tt, opts = {}) {
 
     const saveCard = document.createElement('div');
     saveCard.className = 'kmsl-card';
-    saveCard.append(kit.text({ text: 'Lưu Bộ Trận Bạn Đang Xếp', variant: 'heading' }));
+    saveCard.append(kit.text({ text: 'Lưu bộ hiện tại', variant: 'heading' }));
 
     let newTitle = '';
     const saveRow = document.createElement('div');
     saveRow.className = 'kmsl-row';
     const inp = kit.input({
-      placeholder: 'Đặt tên bộ trận (vd: Bộ Đánh Boss, Bộ Bế Quan Tu Luyện)…',
+      placeholder: 'Tên bộ trận (vd: Đánh boss, Bế quan)…',
       onChange: (v) => { newTitle = v; },
     });
     inp.style.flex = '1';
     saveRow.append(
       inp,
       kit.button({
-        text: 'Lưu lưới hiện tại',
+        text: 'Lưu bộ',
         kind: 'primary',
         size: 'sm',
         onClick: () => {
           const cur = (nv.kinhMach?.manh || []).map((m) => ({ item: m.item, x: m.x, y: m.y, xoay: m.xoay }));
           if (!cur.length) {
-            tt.ui.toast('Lưới kinh mạch đang trống, chưa có mảnh nào để lưu.');
+            tt.ui.toast('Lưới kinh mạch đang trống.');
             return;
           }
           const list = getSeedLoadouts(run.seed);
@@ -334,7 +332,7 @@ function mountUi(el, tt, opts = {}) {
             summary: met ? `${cur.length} mảnh · Chiêu ${met.maxAtk} · Tu +${met.tocDoTu}% · Nghịch ${met.diemNghich}` : `${cur.length} mảnh`,
           });
           saveSeedLoadouts(run.seed, list.slice(0, 30));
-          tt.ui.toast(`Đã lưu bộ trận «${name}»`);
+          tt.ui.toast(`Đã lưu bộ "${name}"`);
           render();
         },
       }),
@@ -342,14 +340,13 @@ function mountUi(el, tt, opts = {}) {
     saveCard.append(saveRow);
     wrap.append(saveCard);
 
-    // Danh sách bộ đã lưu của kiếp này
     const listCard = document.createElement('div');
     listCard.className = 'kmsl-card';
     const saved = getSeedLoadouts(run.seed);
-    listCard.append(kit.text({ text: `Bộ Trận Đã Lưu Của Kiếp Này (${saved.length})`, variant: 'heading' }));
+    listCard.append(kit.text({ text: `Bộ đã lưu (${saved.length})`, variant: 'heading' }));
 
     if (!saved.length) {
-      listCard.append(kit.text({ text: 'Chưa lưu bộ trận nào. Hãy tự xếp 1 bộ ưng ý trên lưới rồi bấm "Lưu lưới hiện tại".', variant: 'muted', size: 'sm' }));
+      listCard.append(kit.text({ text: 'Chưa lưu bộ nào. Xếp xong trên lưới rồi bấm Lưu bộ.', variant: 'muted', size: 'sm' }));
     } else {
       saved.forEach((ld, idx) => {
         const item = document.createElement('div');
@@ -360,7 +357,7 @@ function mountUi(el, tt, opts = {}) {
         t.style.fontWeight = '700';
         t.textContent = ld.name;
         const sub = document.createElement('div');
-        sub.style.cssText = 'font-size:11.5px;color:var(--ui-ink-soft,#6b6558)';
+        sub.className = 'kmsl-sub';
         sub.textContent = ld.summary || `${ld.pieces?.length || 0} mảnh`;
         left.append(t, sub);
 
@@ -368,7 +365,7 @@ function mountUi(el, tt, opts = {}) {
         acts.className = 'kmsl-row';
         acts.append(
           kit.button({
-            text: 'Đổi sang bộ này',
+            text: 'Dùng',
             kind: 'flat',
             size: 'xs',
             onClick: () => {

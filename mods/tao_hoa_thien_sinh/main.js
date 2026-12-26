@@ -98,9 +98,9 @@ function attachScreenButtonObserver(openWideModal) {
     wrap.className = BTN_CLASS;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'thts-inject-btn' + (liveCfg.enabled ? ' is-active' : '');
-    btn.textContent = '✦ Định Thiên Sinh';
-    btn.title = 'Mở bảng Tạo Hóa Thiên Sinh để tùy chỉnh Linh căn, Thể chất, Huyết mạch, Gia phả trước khi vào kiếp mới';
+    btn.className = 'btn-act btn-flat btn-sm thts-inject-btn' + (liveCfg.enabled ? ' is-active' : '');
+    btn.textContent = 'Định thiên sinh';
+    btn.title = 'Tùy chỉnh linh căn, thể chất, huyết mạch và gia phả trước khi vào kiếp mới';
     btn.onclick = (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -250,11 +250,11 @@ function mountMainPanel(el, tt, opts = {}) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'can_co', title: 'Căn Cơ', mount: (box) => renderCanCoTab(box, tt, renderSummary) },
-          { id: 'the_chat', title: 'Thể Chất', mount: (box) => renderTheChatTab(box, tt, renderSummary) },
-          { id: 'than_the', title: 'Gia Phả', mount: (box) => renderThanTheTab(box, tt, renderSummary) },
+          { id: 'can_co', title: 'Căn cơ', mount: (box) => renderCanCoTab(box, tt, renderSummary) },
+          { id: 'the_chat', title: 'Thể chất', mount: (box) => renderTheChatTab(box, tt, renderSummary) },
+          { id: 'than_the', title: 'Gia phả', mount: (box) => renderThanTheTab(box, tt, renderSummary) },
           { id: 'hanh_trang', title: 'Vong Xuyên', mount: (box) => renderHanhTrangTab(box, tt, renderSummary) },
-          { id: 'bo_mau', title: 'Mẫu Lưu', mount: (box) => renderPresetTab(box, tt, renderAll) },
+          { id: 'bo_mau', title: 'Mẫu lưu', mount: (box) => renderPresetTab(box, tt, renderAll) },
         ],
       }),
     );
@@ -312,7 +312,7 @@ function renderCanCoTab(box, tt, renderSummary) {
   // 1. Phẩm Linh căn
   const lcCard = document.createElement('div');
   lcCard.className = 'thts-card';
-  lcCard.append(kit.text({ text: 'Phẩm Linh Căn', variant: 'heading' }));
+  lcCard.append(kit.text({ text: 'Linh căn', variant: 'heading' }));
   const lcGrid = document.createElement('div');
   lcGrid.className = 'thts-grid';
 
@@ -413,7 +413,7 @@ function renderCanCoTab(box, tt, renderSummary) {
   statCard.className = 'thts-card';
   const statHead = document.createElement('div');
   statHead.className = 'thts-row-between';
-  statHead.append(kit.text({ text: 'Lục Đại Chỉ Số Thiên Sinh', variant: 'heading' }));
+  statHead.append(kit.text({ text: 'Chỉ số khởi đầu', variant: 'heading' }));
   statHead.append(
     kit.segmented({
       size: 'xs',
@@ -492,7 +492,7 @@ function renderCanCoTab(box, tt, renderSummary) {
   // 3. Kinh mạch & Căn cơ bổ sung
   const kmCard = document.createElement('div');
   kmCard.className = 'thts-card';
-  kmCard.append(kit.text({ text: 'Kinh Mạch & Căn Cơ Khởi Đầu', variant: 'heading' }));
+  kmCard.append(kit.text({ text: 'Kinh mạch & Khởi đầu', variant: 'heading' }));
   kmCard.append(
     kit.select({
       prefix: 'Kinh mạch',
@@ -591,7 +591,7 @@ function renderTheChatTab(box, tt, renderSummary) {
   // 1. Thể chất chính
   const mainCard = document.createElement('div');
   mainCard.className = 'thts-card';
-  mainCard.append(kit.text({ text: 'Thể Chất Chính (quyết định danh xưng & tên Kim đan)', variant: 'heading' }));
+  mainCard.append(kit.text({ text: 'Thể chất chính', variant: 'heading' }));
 
   const mainGrid1 = document.createElement('div');
   mainGrid1.className = 'thts-grid';
@@ -642,7 +642,7 @@ function renderTheChatTab(box, tt, renderSummary) {
     head.className = 'thts-row-between';
     head.append(
       kit.toggle({
-        label: 'Phá Giới Hạn — Đa Thể Chất / Đa Mệnh',
+        label: 'Mang thêm thể chất phụ và huyết mạch',
         checked: !!liveCfg.daTheChat,
         onChange: (on) => {
           liveCfg.daTheChat = on;
@@ -671,7 +671,7 @@ function renderTheChatTab(box, tt, renderSummary) {
     multiCard.append(head);
 
     if (!liveCfg.daTheChat) {
-      multiCard.append(kit.text({ text: 'Bật lên để kiêm mang thêm nhiều Thể chất phụ & Huyết mạch Yêu tộc (cộng dồn toàn bộ đặc tính và nét chiến đấu thật trong trận) và chọn riêng Khuôn Kinh Mạch.', variant: 'muted', size: 'sm' }));
+      multiCard.append(kit.text({ text: 'Bật để mang thêm thể chất phụ hoặc huyết mạch yêu tộc và chọn riêng khuôn kinh mạch.', variant: 'muted', size: 'sm' }));
       return;
     }
 
@@ -738,7 +738,7 @@ function renderThanTheTab(box, tt, renderSummary) {
   // 1. Xuất thân
   const xtCard = document.createElement('div');
   xtCard.className = 'thts-card';
-  xtCard.append(kit.text({ text: 'Xuất Thân (24 loại)', variant: 'heading' }));
+  xtCard.append(kit.text({ text: 'Xuất thân', variant: 'heading' }));
   const xtGrid = document.createElement('div');
   xtGrid.className = 'thts-grid';
 
@@ -776,7 +776,7 @@ function renderThanTheTab(box, tt, renderSummary) {
   // 2. Danh tính, Đường tu & Nơi sinh
   const idCard = document.createElement('div');
   idCard.className = 'thts-card';
-  idCard.append(kit.text({ text: 'Danh Tính, Đường Tu & Quê Quán', variant: 'heading' }));
+  idCard.append(kit.text({ text: 'Danh tính & Quê quán', variant: 'heading' }));
 
   const row1 = document.createElement('div');
   row1.className = 'thts-row';
@@ -883,7 +883,7 @@ function renderThanTheTab(box, tt, renderSummary) {
   // 3. Gia Phả & Người Thân Khởi Đầu
   const gpCard = document.createElement('div');
   gpCard.className = 'thts-card';
-  gpCard.append(kit.text({ text: 'Gia Phả & Người Thân Khởi Đầu (Cha, Mẹ, Huynh đệ, Sư phụ)', variant: 'heading' }));
+  gpCard.append(kit.text({ text: 'Gia phả & Người thân', variant: 'heading' }));
   gpCard.append(
     kit.select({
       prefix: 'Gia thế',
@@ -957,23 +957,23 @@ function renderHanhTrangTab(box, tt, renderSummary) {
   // 1. Phá giới hạn Bến Vong Xuyên
   const bvxCard = document.createElement('div');
   bvxCard.className = 'thts-card';
-  bvxCard.append(kit.text({ text: 'Phá Giới Hạn Bến Vong Xuyên', variant: 'heading' }));
+  bvxCard.append(kit.text({ text: 'Bến Vong Xuyên', variant: 'heading' }));
   bvxCard.append(
     kit.checkbox({
-      label: 'Miễn phí điểm Luân Hồi khi chọn Thiên Mệnh',
-      hint: 'Hoàn lại toàn bộ điểm Thiên Mệnh (linh căn, thể chất) ngay khi vào kiếp.',
+      label: 'Miễn phí điểm Luân hồi khi chọn Thiên mệnh',
+      hint: 'Hoàn lại điểm Thiên mệnh khi bước vào kiếp.',
       checked: !!liveCfg.freeThienMenh,
       onChange: (on) => { liveCfg.freeThienMenh = on; notifyCfg(); },
     }),
     kit.checkbox({
-      label: 'Giữ nguyên thưởng Ngẫu nhiên dù đã tự chọn Thiên Sinh',
+      label: 'Giữ thưởng Ngẫu nhiên khi tự chọn',
       hint: 'Kiếp mới vẫn nhận đủ phần thưởng hệ số Ngẫu nhiên của game.',
       checked: !!liveCfg.keepRandomBonus,
       onChange: (on) => { liveCfg.keepRandomBonus = on; notifyCfg(); },
     }),
     kit.checkbox({
-      label: 'Phá trần Bảo vật theo hồn (mang thoải mái vượt mức 4 món gốc)',
-      hint: 'Mở giới hạn ô Bảo vật bất diệt ở Bến Vong Xuyên lên 99 món.',
+      label: 'Bỏ giới hạn 4 Bảo vật theo hồn',
+      hint: 'Tăng số ô Bảo vật bất diệt ở Bến Vong Xuyên lên 99 món.',
       checked: !!liveCfg.unlimitedRelicCarry,
       onChange: (on) => { liveCfg.unlimitedRelicCarry = on; notifyCfg(); },
     }),
@@ -983,7 +983,7 @@ function renderHanhTrangTab(box, tt, renderSummary) {
   // 2. 4 Nghề khởi đầu
   const ngheCard = document.createElement('div');
   ngheCard.className = 'thts-card';
-  ngheCard.append(kit.text({ text: 'Mở Sẵn Tứ Đại Nghề Khởi Đầu (kèm công cụ & công thức nhập môn)', variant: 'heading' }));
+  ngheCard.append(kit.text({ text: 'Nghề khởi đầu', variant: 'heading' }));
   const nGrid = document.createElement('div');
   nGrid.className = 'thts-grid';
   const renderNghe = () => {
@@ -1013,7 +1013,7 @@ function renderHanhTrangTab(box, tt, renderSummary) {
   // 3. Linh thạch & Hành trang khởi đầu
   const bagCard = document.createElement('div');
   bagCard.className = 'thts-card';
-  bagCard.append(kit.text({ text: 'Lộ Phí & Hành Trang Mang Theo Từ Năm 1', variant: 'heading' }));
+  bagCard.append(kit.text({ text: 'Linh thạch & Hành trang', variant: 'heading' }));
 
   const stoneRow = document.createElement('div');
   stoneRow.className = 'thts-row';
@@ -1135,7 +1135,7 @@ function renderPresetTab(box, tt, renderAll) {
   wrap.className = 'thts-root';
   box.append(wrap);
 
-  wrap.append(kit.text({ text: 'Mẫu Kinh Điển (1 bấm nạp ngay)', variant: 'heading' }));
+  wrap.append(kit.text({ text: 'Mẫu có sẵn', variant: 'heading' }));
   const grid = document.createElement('div');
   grid.className = 'thts-preset-grid';
   for (const p of BUILTIN_PRESETS) {
@@ -1145,13 +1145,13 @@ function renderPresetTab(box, tt, renderAll) {
       kit.text({ text: p.ten, bold: true }),
       kit.text({ text: p.moTa, variant: 'muted', size: 'sm' }),
       kit.button({
-        text: 'Nạp mẫu này',
+        text: 'Dùng mẫu',
         kind: 'flat',
         size: 'xs',
         onClick: () => {
           liveCfg = { ...createDefaultConfig(), ...p.patch, chiSo: { ...createDefaultConfig().chiSo, ...(p.patch.chiSo || {}) } };
           notifyCfg();
-          tt.ui.toast(`Đã nạp mẫu «${p.ten}»`);
+          tt.ui.toast(`Đã nạp mẫu "${p.ten}"`);
           renderAll();
         },
       }),
@@ -1163,13 +1163,13 @@ function renderPresetTab(box, tt, renderAll) {
   // Lưu / Tải mẫu cá nhân
   const saveCard = document.createElement('div');
   saveCard.className = 'thts-card';
-  saveCard.append(kit.text({ text: 'Mẫu Tự Lưu Của Bạn', variant: 'heading' }));
+  saveCard.append(kit.text({ text: 'Mẫu tự lưu', variant: 'heading' }));
 
   let newName = '';
   const saveRow = document.createElement('div');
   saveRow.className = 'thts-row';
   const nameInp = kit.input({
-    placeholder: 'Đặt tên mẫu hiện tại (vd: Băng Kiếm Yêu Huyết)…',
+    placeholder: 'Tên mẫu (vd: Băng Kiếm Yêu Huyết)…',
     onChange: (v) => { newName = v; },
   });
   nameInp.style.flex = '1';
@@ -1192,13 +1192,13 @@ function renderPresetTab(box, tt, renderAll) {
       acts.className = 'thts-row';
       acts.append(
         kit.button({
-          text: 'Nạp',
+          text: 'Dùng',
           kind: 'flat',
           size: 'xs',
           onClick: () => {
             liveCfg = { ...createDefaultConfig(), ...p.cfg };
             notifyCfg();
-            tt.ui.toast(`Đã nạp mẫu «${p.ten}»`);
+            tt.ui.toast(`Đã nạp mẫu "${p.ten}"`);
             renderAll();
           },
         }),
@@ -1222,7 +1222,7 @@ function renderPresetTab(box, tt, renderAll) {
   saveRow.append(
     nameInp,
     kit.button({
-      text: 'Lưu cấu hình hiện tại',
+      text: 'Lưu mẫu',
       kind: 'primary',
       size: 'sm',
       onClick: () => {
@@ -1230,7 +1230,7 @@ function renderPresetTab(box, tt, renderAll) {
         const list = loadUserPresets();
         list.unshift({ ten, cfg: structuredClone(liveCfg) });
         saveUserPresets(list.slice(0, 20));
-        tt.ui.toast(`Đã lưu mẫu «${ten}»`);
+        tt.ui.toast(`Đã lưu mẫu "${ten}"`);
         renderUserList();
       },
     }),

@@ -120,38 +120,50 @@ function appendSep(parent, sepText) {
       window.addEventListener('mousedown', hideFloatTip, true);
     }
 
-    // Bảng cài đặt gọn trong nút Mod
+    const mountSettings = (el, ttApi) => {
+      const kit = ttApi.ui.kit;
+      const box = document.createElement('div');
+      box.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:calc(13px * var(--co-chu, 1))';
+      box.append(
+        kit.text({
+          text: 'Gắn thẻ màu theo mức rủi ro dưới mỗi lựa chọn. Rê chuột lên chữ có gạch chấm để xem nhanh giải thích chỉ số, vật phẩm hoặc thương thế.',
+          variant: 'muted',
+          size: 'sm',
+          block: true,
+        }),
+        kit.toggle({
+          label: 'Hiện dòng xem nhanh dưới lựa chọn',
+          checked: cfg.enabled,
+          onChange: (on) => { cfg.enabled = on; saveCfg(cfg); },
+        }),
+        kit.toggle({
+          label: 'Hiện dấu hiệu chuỗi sự kiện',
+          checked: cfg.showChainHint,
+          onChange: (on) => { cfg.showChainHint = on; saveCfg(cfg); },
+        }),
+        kit.toggle({
+          label: 'Tự nhường khi Trợ Lý Mèo đang bật hé lộ',
+          checked: cfg.autoHideWhenMeoReveal,
+          onChange: (on) => { cfg.autoHideWhenMeoReveal = on; saveCfg(cfg); },
+        }),
+      );
+      el.append(box);
+    };
+
+    // Bảng cài đặt gọn trong nút Mod và Nhân vật -> Mod
     mod.ui.addPanel({
       id: 'cai_dat',
       title: 'Thiên Cơ Lựa Chọn',
       mount(el) {
-        const kit = tt.ui.kit;
-        const box = document.createElement('div');
-        box.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:calc(13px * var(--co-chu, 1))';
-        box.append(
-          kit.text({
-            text: 'Gắn thẻ màu theo mức rủi ro dưới mỗi lựa chọn. Rê chuột lên chữ có gạch chấm để xem nhanh giải thích chỉ số, vật phẩm hoặc thương thế.',
-            variant: 'muted',
-            size: 'sm',
-            block: true,
-          }),
-          kit.toggle({
-            label: 'Hiện dòng hé lộ dưới mỗi lựa chọn sự kiện',
-            checked: cfg.enabled,
-            onChange: (on) => { cfg.enabled = on; saveCfg(cfg); },
-          }),
-          kit.toggle({
-            label: 'Hiện dấu hiệu nối chuỗi duyên / nhân quả',
-            checked: cfg.showChainHint,
-            onChange: (on) => { cfg.showChainHint = on; saveCfg(cfg); },
-          }),
-          kit.toggle({
-            label: 'Tự nhường nếu Trợ Lý Mèo đang bật Hé lộ (tránh chồng chữ)',
-            checked: cfg.autoHideWhenMeoReveal,
-            onChange: (on) => { cfg.autoHideWhenMeoReveal = on; saveCfg(cfg); },
-          }),
-        );
-        el.append(box);
+        mountSettings(el, tt);
+      },
+    });
+
+    mod.ui.addSlot('characterTab', {
+      id: 'thien_co_tab',
+      title: 'Thiên cơ',
+      mount(el, ttApi) {
+        mountSettings(el, ttApi);
       },
     });
 

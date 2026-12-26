@@ -102,6 +102,14 @@ const RANK_LABELS = {
       },
     });
 
+    mod.ui.addSlot('characterTab', {
+      id: 'tong_mon_tab',
+      title: 'Tông môn',
+      mount(el, ttApi) {
+        return mountMain(el, ttApi);
+      },
+    });
+
     // Gắn nút Lôi Đài ngay cạnh thanh công cụ Kinh mạch để xếp xong là thử trận ngay
     if (typeof document !== 'undefined' && document.body) {
       const inject = () => {
@@ -111,9 +119,9 @@ const RANK_LABELS = {
         const helpBtn = bar.querySelector('.ui-help-nut');
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'km-dan-nut tmtq-km-btn';
-        btn.textContent = 'Lôi Đài';
-        btn.title = 'Thử bộ trận kinh mạch với yêu thú / thủ lĩnh mà không mất khí huyết hay thời gian';
+        btn.className = 'btn-act btn-flat btn-xs km-dan-nut tmtq-km-btn';
+        btn.textContent = 'Lôi đài';
+        btn.title = 'Thử bộ trận kinh mạch với yêu thú hoặc thủ lĩnh (không mất khí huyết hay thời gian)';
         btn.onclick = (ev) => {
           ev.stopPropagation();
           openArenaModal('arena');
@@ -164,7 +172,7 @@ const RANK_LABELS = {
         btns.className = 'tmtq-row';
         btns.style.justifyContent = 'flex-start';
         btns.append(
-          kit.button({ text: 'Mở Quản Lý Môn Hạ & Lôi Đài', kind: 'flat', size: 'xs', onClick: () => mod.ui.openPanel('tong_mon_panel') }),
+          kit.button({ text: 'Mở bảng tông môn', kind: 'flat', size: 'xs', onClick: () => mod.ui.openPanel('tong_mon_panel') }),
         );
         box.append(btns);
         el.append(box);
@@ -226,9 +234,9 @@ function mountMain(el, tt, opts = {}) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'sect', title: `Môn Hạ (${sectData.members.length})`, mount: (b) => renderSectTab(b, tt, sectData) },
-          { id: 'arena', title: 'Lôi Đài', mount: (b) => renderArenaTab(b, tt, arenaState) },
-          { id: 'log', title: `Nhật Ký (${sectData.sectEvents.length})`, mount: (b) => renderLogTab(b, tt, sectData) },
+          { id: 'sect', title: `Môn hạ (${sectData.members.length})`, mount: (b) => renderSectTab(b, tt, sectData) },
+          { id: 'arena', title: 'Lôi đài', mount: (b) => renderArenaTab(b, tt, arenaState) },
+          { id: 'log', title: `Nhật ký (${sectData.sectEvents.length})`, mount: (b) => renderLogTab(b, tt, sectData) },
         ],
       }),
     );
@@ -275,7 +283,7 @@ function renderSectTab(box, tt, st) {
   if (st.activeSieges.length || st.openMattersCount > 0) {
     const warnCard = document.createElement('div');
     warnCard.className = 'tmtq-card';
-    warnCard.append(kit.text({ text: `Cảnh Báo Khẩn — ${st.sectName} (${st.roleLabel})`, variant: 'heading' }));
+    warnCard.append(kit.text({ text: `Cần xử lý — ${st.sectName}`, variant: 'heading' }));
     for (const s of st.activeSieges) {
       const r = document.createElement('div');
       r.className = 'tmtq-entry is-danger';
@@ -294,7 +302,7 @@ function renderSectTab(box, tt, st) {
   // Danh sách môn hạ
   const memCard = document.createElement('div');
   memCard.className = 'tmtq-card';
-  memCard.append(kit.text({ text: `Danh Sách Môn Hạ — ${st.sectName} (${st.roleLabel})`, variant: 'heading' }));
+  memCard.append(kit.text({ text: `Môn hạ — ${st.sectName} (${st.roleLabel})`, variant: 'heading' }));
   if (!st.members.length) {
     memCard.append(kit.text({ text: 'Chưa gặp hoặc ghi nhận môn hạ nào trong sổ Nhân mạch.', variant: 'muted', size: 'sm' }));
   } else {
@@ -322,7 +330,7 @@ function renderSectTab(box, tt, st) {
       if (m.slot) {
         row.append(
           kit.button({
-            text: 'Tới thăm',
+            text: 'Đi tới',
             kind: 'flat',
             size: 'xs',
             onClick: () => {
@@ -366,7 +374,7 @@ function renderArenaTab(box, tt, state) {
     if (!res) {
       resultBox.append(
         kit.text({
-          text: 'Chọn đối thủ rồi bấm «Chạy Giao Hữu» để kiểm chứng bộ trận Kinh mạch & Khôi lỗi hiện tại mà không mất khí huyết hay thời gian.',
+          text: 'Chọn đối thủ rồi bấm Đấu thử để kiểm tra bộ kinh mạch hiện tại (không mất khí huyết hay thời gian).',
           variant: 'muted',
           size: 'sm',
         }),
@@ -391,12 +399,12 @@ function renderArenaTab(box, tt, state) {
     head.append(
       info,
       kit.button({
-        text: 'Ghim mốc Trước',
+        text: 'Ghim mốc',
         kind: 'flat',
         size: 'xs',
         onClick: () => {
           state.pinnedResult = { ...res };
-          tt.ui.toast('Đã ghim kết quả này để so sánh sau khi chỉnh Kinh mạch');
+          tt.ui.toast('Đã ghim kết quả để so sánh sau khi chỉnh Kinh mạch');
           drawResult();
         },
       }),
@@ -445,10 +453,10 @@ function renderArenaTab(box, tt, state) {
 
   const ctrlCard = document.createElement('div');
   ctrlCard.className = 'tmtq-card';
-  ctrlCard.append(kit.text({ text: 'Lôi Đài Giao Hữu & Thử Bộ Trận (không tốn khí huyết · không tốn năm)', variant: 'heading' }));
+  ctrlCard.append(kit.text({ text: 'Thử sức lôi đài', variant: 'heading' }));
 
   const cb = kit.combobox({
-    placeholder: 'Gõ tên yêu thú / thủ lĩnh muốn thử sức…',
+    placeholder: 'Gõ tên yêu thú hoặc thủ lĩnh…',
     value: state.enemyId,
     options: opponents.map((o) => ({
       value: o.id,
@@ -469,7 +477,7 @@ function renderArenaTab(box, tt, state) {
       options: [
         { value: 'thuong', label: 'Thường' },
         { value: 'tinh_anh', label: 'Tinh anh' },
-        { value: 'boss', label: 'Thủ lĩnh (Boss)' },
+        { value: 'boss', label: 'Thủ lĩnh' },
       ],
       onChange: (v) => { state.rank = v; },
     }),
@@ -478,14 +486,14 @@ function renderArenaTab(box, tt, state) {
       prefix: 'Số trận',
       value: String(state.trials),
       options: [
-        { value: '1', label: '1 trận nhanh' },
-        { value: '5', label: '5 trận (cân bằng)' },
-        { value: '10', label: '10 trận (độ tin cậy cao)' },
+        { value: '1', label: '1 trận' },
+        { value: '5', label: '5 trận' },
+        { value: '10', label: '10 trận' },
       ],
       onChange: (v) => { state.trials = Number(v) || 5; },
     }),
     kit.button({
-      text: 'Chạy Giao Hữu',
+      text: 'Đấu thử',
       kind: 'primary',
       size: 'xs',
       onClick: () => {
@@ -497,7 +505,7 @@ function renderArenaTab(box, tt, state) {
           });
           drawResult();
         } catch (e) {
-          tt.ui.toast(`Không chạy được giao hữu: ${e?.message || e}`);
+          tt.ui.toast(`Không chạy được trận thử: ${e?.message || e}`);
         }
       },
     }),
@@ -512,7 +520,7 @@ function renderLogTab(box, tt, st) {
   const kit = tt.ui.kit;
   const card = document.createElement('div');
   card.className = 'tmtq-card';
-  card.append(kit.text({ text: `Nhật Ký Tông Môn (${st.sectEvents.length} sự kiện)`, variant: 'heading' }));
+  card.append(kit.text({ text: `Nhật ký tông môn (${st.sectEvents.length})`, variant: 'heading' }));
   if (!st.sectEvents.length) {
     card.append(kit.text({ text: 'Chưa có sự kiện tông môn nào được ghi nhận trong kiếp này.', variant: 'muted', size: 'sm' }));
   } else {

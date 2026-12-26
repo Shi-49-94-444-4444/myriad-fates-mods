@@ -15,7 +15,7 @@
   padding: 9px 10px;
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
   background: var(--ui-surface, rgba(255, 252, 244, 0.7));
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .vkcn-alert {
@@ -27,7 +27,7 @@
   border-left: 3px solid var(--ui-accent, #7a1f1a);
   background: rgba(122, 31, 26, 0.05);
   border-radius: 3px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--co-chu, 1));
 }
 
 .vkcn-alert.is-gold {
@@ -58,24 +58,17 @@
   gap: 6px;
   margin: 4px 0;
   padding: 5px 8px;
-  border: 1px solid rgba(154, 107, 32, 0.4);
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
   border-left: 3px solid var(--ui-accent, #7a1f1a);
-  background: var(--ui-paper, #f7f1e1);
+  background: var(--giay, #f7f1e1);
   border-radius: 3px;
-  font-size: 12px;
+  font-size: calc(12px * var(--co-chu, 1));
   color: var(--ui-ink, #2b2b2b);
 }
 
-.vkcn-inline-link {
-  background: none;
-  border: none;
-  padding: 0 4px;
-  color: var(--ui-accent, #7a1f1a);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
+.vkcn-inline-btn {
+  flex: none;
+  white-space: nowrap;
 }
 
 .vkcn-row {
@@ -97,7 +90,7 @@
   border-radius: 3px;
   background: var(--ui-paper, #f7f1e1);
   font-family: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--co-chu, 1));
   cursor: pointer;
 }
 
@@ -119,20 +112,20 @@
 
 .vkcn-p {
   margin: 2px 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--co-chu, 1));
 }
 
 .vkcn-sub-h {
   font-weight: 700;
   color: var(--ui-accent, #7a1f1a);
   margin: 7px 0 3px;
-  font-size: 13px;
+  font-size: calc(13px * var(--co-chu, 1));
 }
 
 .vkcn-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: calc(12px * var(--co-chu, 1));
 }
 
 .vkcn-table th,
@@ -157,24 +150,25 @@
 .vkcn-kpi {
   padding: 7px 9px;
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--giay, #f7f1e1);
 }
 
 .vkcn-kpi-lbl {
-  font-size: 11.5px;
+  font-size: calc(12px * var(--co-chu, 1));
   color: var(--ui-ink-soft, #6b6558);
 }
 
 .vkcn-kpi-val {
-  font-size: 18px;
+  font-size: calc(18px * var(--co-chu, 1));
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--ui-accent, #7a1f1a);
   line-height: 1.25;
 }
 
 .vkcn-kpi-sub {
-  font-size: 11px;
+  font-size: calc(11.5px * var(--co-chu, 1));
   color: var(--ui-ink-soft, #5f584c);
 }
 

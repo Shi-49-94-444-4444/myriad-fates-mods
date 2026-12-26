@@ -142,7 +142,16 @@ let lastSeed = null;
       },
     });
 
-    // Gắn nút «Chỉnh nhanh» gọn ngay thanh đầu màn Nhân vật (cạnh nút Gọn | ? | ×)
+    // Chỉ đưa tab Tiện ích (tốc độ đi đường, sức chứa túi, đồ rơi) vào Nhân vật -> Mod, không đưa phần cheat thêm đồ
+    mod.ui.addSlot('characterTab', {
+      id: 'thien_dao_tien_ich',
+      title: 'Tiện ích',
+      mount(el, ttApi) {
+        return renderTabTienIch(el, ttApi);
+      },
+    });
+
+    // Gắn nút Chỉnh nhanh đúng kiểu nút chuẩn .btn-act.btn-flat.btn-sm ngang hàng nút Gọn
     if (typeof document !== 'undefined' && document.body) {
       const inject = () => {
         const bagBar = document.querySelector('.bnv-tieu-de-tui-nut');
@@ -155,7 +164,7 @@ let lastSeed = null;
         if (!gonBtn?.parentElement) return;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'tdcs-char-btn';
+        btn.className = 'btn-act btn-flat btn-sm tdcs-char-btn';
         btn.textContent = 'Chỉnh nhanh';
         btn.title = 'Mở Thiên Đạo Chỉnh Sửa';
         btn.onclick = (ev) => {
@@ -261,11 +270,11 @@ function mountPanel(el, tt, opts = {}) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'tien_ich', title: 'Tiện Ích', mount: (b) => renderTabTienIch(b, tt) },
-          { id: 'nhan_vat', title: 'Nhân Vật', mount: (b) => renderTabNhanVat(b, tt) },
-          { id: 'bao_kho', title: 'Bảo Khố', mount: (b) => renderTabBaoKho(b, tt) },
-          { id: 'dao_van', title: 'Đạo Vận', mount: (b) => renderTabDaoVan(b, tt) },
-          { id: 'the_gioi', title: 'Thế Giới', mount: (b) => renderTabTheGioi(b, tt) },
+          { id: 'tien_ich', title: 'Tiện ích', mount: (b) => renderTabTienIch(b, tt) },
+          { id: 'nhan_vat', title: 'Nhân vật', mount: (b) => renderTabNhanVat(b, tt) },
+          { id: 'bao_kho', title: 'Bảo khố', mount: (b) => renderTabBaoKho(b, tt) },
+          { id: 'dao_van', title: 'Đạo vận', mount: (b) => renderTabDaoVan(b, tt) },
+          { id: 'the_gioi', title: 'Thế giới', mount: (b) => renderTabTheGioi(b, tt) },
         ],
       }),
     );
@@ -516,7 +525,7 @@ function renderTabNhanVat(box, tt) {
     c1.className = 'tdcs-card';
     c1.append(
       kit.text({
-        text: `Tu Luyện & Đột Phá — Đang ở ${CANH_GIOI[nv.canhGioi] || nv.canhGioi} ${nv.canhGioi > 0 ? TIEU_CG[nv.tieuCanhGioi] || '' : ''}`,
+        text: `Tu luyện & Đột phá (${CANH_GIOI[nv.canhGioi] || nv.canhGioi}${nv.canhGioi > 0 ? ` ${TIEU_CG[nv.tieuCanhGioi] || ''}` : ''})`,
         variant: 'heading',
       }),
     );
@@ -524,13 +533,13 @@ function renderTabNhanVat(box, tt) {
     const quickRow = document.createElement('div');
     quickRow.className = 'tdcs-row';
     quickRow.append(
-      kit.button({ text: 'Đầy Tu vi', kind: 'primary', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'fill_tuvi' }, 'Đã nạp đầy Tu vi'); draw(); } }),
-      kit.button({ text: 'Phá Bình cảnh & Chướng', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'clear_bottleneck' }, 'Đã phá thông Bình cảnh & Đạo chướng'); draw(); } }),
-      kit.button({ text: 'Mở ô Ngộ đạo', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'grant_enlightenment' }, 'Đã sinh 1 ô Ngộ đạo chờ'); draw(); } }),
-      kit.button({ text: 'Đầy Lịch luyện', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'full_lich_luyen' }, 'Đã đầy Lịch luyện'); draw(); } }),
-      kit.button({ text: 'Hồi lành thương thế', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'heal' }, 'Đã hồi lành thương thế'); draw(); } }),
-      kit.button({ text: 'Xóa Tâm ma', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'clear_demon' }, 'Đã thanh tẩy Tâm ma'); draw(); } }),
-      kit.button({ text: 'Xóa Kháng dược & Hỏa độc', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'clear_drugs' }, 'Đã xóa sạch Kháng dược & Hỏa độc'); draw(); } }),
+      kit.button({ text: 'Đầy tu vi', kind: 'primary', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'fill_tuvi' }, 'Đã nạp đầy Tu vi'); draw(); } }),
+      kit.button({ text: 'Phá bình cảnh', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'clear_bottleneck' }, 'Đã phá Bình cảnh & Đạo chướng'); draw(); } }),
+      kit.button({ text: 'Mở ô ngộ đạo', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'grant_enlightenment' }, 'Đã mở 1 ô Ngộ đạo'); draw(); } }),
+      kit.button({ text: 'Đầy lịch luyện', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'full_lich_luyen' }, 'Đã đầy Lịch luyện'); draw(); } }),
+      kit.button({ text: 'Hồi thương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'heal' }, 'Đã hồi lành thương thế'); draw(); } }),
+      kit.button({ text: 'Xóa tâm ma', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'clear_demon' }, 'Đã xóa Tâm ma'); draw(); } }),
+      kit.button({ text: 'Xóa kháng dược', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'nv_tu_vi', { op: 'clear_drugs' }, 'Đã xóa Kháng dược & Hỏa độc'); draw(); } }),
     );
     c1.append(quickRow);
 
@@ -559,7 +568,7 @@ function renderTabNhanVat(box, tt) {
         onChange: (v) => { selPham = v; },
       }),
       kit.button({
-        text: 'Đặt Cảnh giới & Phẩm',
+        text: 'Đặt cảnh giới',
         kind: 'secondary',
         size: 'xs',
         onClick: () => {
@@ -574,7 +583,7 @@ function renderTabNhanVat(box, tt) {
     // 2. Tài nguyên & Thọ nguyên
     const c2 = document.createElement('div');
     c2.className = 'tdcs-card';
-    c2.append(kit.text({ text: `Tài Nguyên & Thọ Nguyên — Linh thạch: ${nv.linhThach} · Cống hiến: ${nv.congHien} · Điểm Luân hồi: ${st.meta?.diemLuanHoi ?? 0}`, variant: 'heading' }));
+    c2.append(kit.text({ text: `Tài nguyên (${nv.linhThach} linh thạch · ${nv.congHien} cống hiến · ${st.meta?.diemLuanHoi ?? 0} luân hồi)`, variant: 'heading' }));
 
     const curRow = document.createElement('div');
     curRow.className = 'tdcs-row';
@@ -601,7 +610,7 @@ function renderTabNhanVat(box, tt) {
     c3.className = 'tdcs-card';
     const c3Head = document.createElement('div');
     c3Head.className = 'tdcs-row-between';
-    c3Head.append(kit.text({ text: 'Lục Đại Chỉ Số', variant: 'heading' }));
+    c3Head.append(kit.text({ text: 'Chỉ số nhân vật', variant: 'heading' }));
     const c3Btns = document.createElement('div');
     c3Btns.className = 'tdcs-row';
     for (const d of [5, 10, 50]) {
@@ -656,15 +665,15 @@ function renderTabNhanVat(box, tt) {
     // 4. Linh căn, Thể chất & Kinh mạch
     const c4 = document.createElement('div');
     c4.className = 'tdcs-card';
-    c4.append(kit.text({ text: 'Linh Căn, Thể Chất & Kinh Mạch', variant: 'heading' }));
+    c4.append(kit.text({ text: 'Linh căn, thể chất & kinh mạch', variant: 'heading' }));
 
     const kmBtns = document.createElement('div');
     kmBtns.className = 'tdcs-row';
     kmBtns.append(
-      kit.button({ text: 'Mở toàn bộ ô Kinh mạch', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_open_all' }, 'Đã mở toàn bộ vùng kinh mạch') }),
-      kit.button({ text: 'Tẩy sạch ô xám', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_clear_grey' }, 'Đã tẩy sạch ô xám theo hệ linh căn') }),
-      kit.button({ text: 'Thông sạch ô tắc / tổn', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_unblock' }, 'Đã thông sạch toàn bộ ô tắc') }),
-      kit.button({ text: '+1 Huyệt linh khí', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_add_acupoint', count: 1 }, 'Đã khắc thêm 1 huyệt linh khí') }),
+      kit.button({ text: 'Mở hết kinh mạch', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_open_all' }, 'Đã mở toàn bộ vùng kinh mạch') }),
+      kit.button({ text: 'Tẩy ô xám', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_clear_grey' }, 'Đã tẩy sạch ô xám theo hệ linh căn') }),
+      kit.button({ text: 'Thông ô tắc', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_unblock' }, 'Đã thông sạch toàn bộ ô tắc') }),
+      kit.button({ text: '+1 huyệt linh khí', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'nv_root_body', { op: 'km_add_acupoint', count: 1 }, 'Đã khắc thêm 1 huyệt linh khí') }),
     );
     c4.append(kmBtns);
 
@@ -874,12 +883,12 @@ function renderTabBaoKho(box, tt) {
     if (!nv) return;
     const head = document.createElement('div');
     head.className = 'tdcs-row-between';
-    head.append(kit.text({ text: 'Tứ Đại Nghề & Bí Phương', variant: 'heading' }));
+    head.append(kit.text({ text: 'Nghề & Bí phương', variant: 'heading' }));
     const headBtns = document.createElement('div');
     headBtns.className = 'tdcs-row';
     headBtns.append(
-      kit.button({ text: 'Học hết mọi Bí phương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_recipes' }, 'Đã học toàn bộ Bí phương'); drawCraft(); } }),
-      kit.button({ text: 'Học hết Bản vẽ Khôi lỗi', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_blueprints' }, 'Đã học toàn bộ bản vẽ Khôi lỗi'); drawCraft(); } }),
+      kit.button({ text: 'Học hết bí phương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_recipes' }, 'Đã học toàn bộ Bí phương'); drawCraft(); } }),
+      kit.button({ text: 'Học hết bản vẽ', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'craft_op', { op: 'learn_all_blueprints' }, 'Đã học toàn bộ bản vẽ Khôi lỗi'); drawCraft(); } }),
     );
     head.append(headBtns);
     c2.append(head);
@@ -940,7 +949,7 @@ function renderTabDaoVan(box, tt) {
     // 1. Công tắc Đạo Luật
     const c1 = document.createElement('div');
     c1.className = 'tdcs-card';
-    c1.append(kit.text({ text: 'Công tắc bật / tắt nhanh', variant: 'heading' }));
+    c1.append(kit.text({ text: 'Tùy chọn nhanh', variant: 'heading' }));
     const tGrid = document.createElement('div');
     tGrid.className = 'tdcs-grid-2';
 
@@ -994,7 +1003,7 @@ function renderTabDaoVan(box, tt) {
     // 2. Ý cảnh & Bản mệnh pháp bảo
     const c2 = document.createElement('div');
     c2.className = 'tdcs-card';
-    c2.append(kit.text({ text: 'Ý Cảnh & Bản Mệnh Pháp Bảo', variant: 'heading' }));
+    c2.append(kit.text({ text: 'Ý cảnh & Bản mệnh', variant: 'heading' }));
 
     let pickIntent = 'kiem';
     let intentPts = 300;
@@ -1018,22 +1027,22 @@ function renderTabDaoVan(box, tt) {
         onChange: (v) => { pickIntent = v; },
       }),
       intentInp,
-      kit.button({ text: 'Đặt điểm Ý cảnh', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'intent_op', { op: 'set_pts', key: pickIntent, val: intentPts }, 'Đã đặt điểm Ý cảnh'); draw(); } }),
-      kit.button({ text: 'Đầy toàn bộ Ý cảnh', kind: 'secondary', size: 'xs', onClick: () => { callAct(tt, 'intent_op', { op: 'max_all' }, 'Đã nạp 1000 điểm cho mọi Ý cảnh'); draw(); } }),
+      kit.button({ text: 'Đặt điểm', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'intent_op', { op: 'set_pts', key: pickIntent, val: intentPts }, 'Đã đặt điểm Ý cảnh'); draw(); } }),
+      kit.button({ text: 'Đầy mọi ý cảnh', kind: 'secondary', size: 'xs', onClick: () => { callAct(tt, 'intent_op', { op: 'max_all' }, 'Đã nạp 1000 điểm cho mọi Ý cảnh'); draw(); } }),
     );
     c2.append(iRow);
 
     const nRow = document.createElement('div');
     nRow.className = 'tdcs-row';
     nRow.append(
-      kit.button({ text: 'Cấp đủ Văn cấp 3', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'natal_op', { op: 'all_runes_max', level: 2 }, 'Đã mở toàn bộ Văn cấp 3 vào kho') }),
-      kit.button({ text: 'Cấp đủ Văn cấp 5 (Tối đa)', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'natal_op', { op: 'all_runes_max', level: 4 }, 'Đã mở toàn bộ Văn cấp 5 tối đa vào kho') }),
+      kit.button({ text: 'Mở văn cấp 3', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'natal_op', { op: 'all_runes_max', level: 2 }, 'Đã mở toàn bộ Văn cấp 3 vào kho') }),
+      kit.button({ text: 'Mở văn cấp 5', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'natal_op', { op: 'all_runes_max', level: 4 }, 'Đã mở toàn bộ Văn cấp 5 tối đa vào kho') }),
     );
     if (nv.natal) {
       nRow.append(
-        kit.button({ text: '+5000 Tâm huyết Bản mệnh', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'natal_op', { op: 'set_exp', exp: (nv.natal.exp || 0) + 5000 }, '+5000 tâm huyết Bản mệnh'); draw(); } }),
-        kit.button({ text: 'Nâng phẩm Bản mệnh +1', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'natal_op', { op: 'set_grade', grade: (nv.natal.grade || 1) + 1 }, 'Đã nâng phẩm Bản mệnh'); draw(); } }),
-        kit.button({ text: 'Tu phục tổn thương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'natal_op', { op: 'mend' }, 'Đã tu phục Bản mệnh'); draw(); } }),
+        kit.button({ text: '+5000 tâm huyết', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'natal_op', { op: 'set_exp', exp: (nv.natal.exp || 0) + 5000 }, '+5000 tâm huyết Bản mệnh'); draw(); } }),
+        kit.button({ text: 'Nâng phẩm +1', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'natal_op', { op: 'set_grade', grade: (nv.natal.grade || 1) + 1 }, 'Đã nâng phẩm Bản mệnh'); draw(); } }),
+        kit.button({ text: 'Sửa bản mệnh', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'natal_op', { op: 'mend' }, 'Đã tu phục Bản mệnh'); draw(); } }),
       );
     } else {
       nRow.append(kit.text({ text: '(Chưa tế luyện Bản mệnh pháp bảo)', variant: 'muted', size: 'sm' }));
@@ -1044,7 +1053,7 @@ function renderTabDaoVan(box, tt) {
     // 3. Dị Hỏa
     const c3 = document.createElement('div');
     c3.className = 'tdcs-card';
-    c3.append(kit.text({ text: `Dị Hỏa${nv.fire ? ` — Đang luyện: ${tt.content.items?.get?.(nv.fire.id)?.ten || nv.fire.id} (Tầng ${nv.fire.tier})` : ''}`, variant: 'heading' }));
+    c3.append(kit.text({ text: `Dị hỏa${nv.fire ? ` (${tt.content.items?.get?.(nv.fire.id)?.ten || nv.fire.id} · tầng ${nv.fire.tier})` : ''}`, variant: 'heading' }));
     const fires = [...(tt.content.items?.values?.() || [])].filter((x) => x.loai === 'di_hoa');
     let pickFire = nv.fire?.id || fires[0]?.id || '';
     const fRow = document.createElement('div');
@@ -1056,9 +1065,9 @@ function renderTabDaoVan(box, tt) {
         options: fires.map((f) => ({ value: f.id, label: `${f.ten} (Phẩm ${f.pham_cap || '?'})` })),
         onChange: (v) => { pickFire = v; },
       }),
-      kit.button({ text: 'Nhận & Luyện hóa ngay', kind: 'flat', size: 'xs', onClick: () => { if (pickFire) { callAct(tt, 'fire_op', { op: 'grant_fire', id: pickFire, tier: 5 }, 'Đã nhận và luyện hóa Dị hỏa'); draw(); } } }),
-      kit.button({ text: 'Tăng tầng lửa +1', kind: 'flat', size: 'xs', disabled: !nv.fire, onClick: () => { callAct(tt, 'fire_op', { op: 'upgrade_fire', delta: 1 }, 'Đã tăng tầng Dị hỏa'); draw(); } }),
-      kit.button({ text: 'Xóa Hỏa độc', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'fire_op', { op: 'clear_toxin' }, 'Đã xóa sạch Hỏa độc') }),
+      kit.button({ text: 'Nhận & luyện hóa', kind: 'flat', size: 'xs', onClick: () => { if (pickFire) { callAct(tt, 'fire_op', { op: 'grant_fire', id: pickFire, tier: 5 }, 'Đã nhận và luyện hóa Dị hỏa'); draw(); } } }),
+      kit.button({ text: 'Tăng tầng +1', kind: 'flat', size: 'xs', disabled: !nv.fire, onClick: () => { callAct(tt, 'fire_op', { op: 'upgrade_fire', delta: 1 }, 'Đã tăng tầng Dị hỏa'); draw(); } }),
+      kit.button({ text: 'Xóa hỏa độc', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'fire_op', { op: 'clear_toxin' }, 'Đã xóa sạch Hỏa độc') }),
     );
     c3.append(fRow);
     wrap.append(c3);
@@ -1067,10 +1076,10 @@ function renderTabDaoVan(box, tt) {
     const c4 = document.createElement('div');
     c4.className = 'tdcs-card';
     const fams = nv.familiars || [];
-    c4.append(kit.text({ text: `Ngự Linh & Linh Thú (${fams.length} con · ${nv.rituals?.length || 0} nghi thức đang chạy)`, variant: 'heading' }));
+    c4.append(kit.text({ text: `Ngự linh (${fams.length} con · ${nv.rituals?.length || 0} đang ấp)`, variant: 'heading' }));
     if (nv.rituals?.length) {
       c4.append(
-        kit.button({ text: 'Hoàn tất mọi nghi thức ấp trứng / luyện chế ngay', kind: 'primary', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'finish_rituals' }, 'Các nghi thức đã sẵn sàng thu hoạch'); draw(); } }),
+        kit.button({ text: 'Xong hết nghi thức', kind: 'primary', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'finish_rituals' }, 'Các nghi thức đã sẵn sàng thu hoạch'); draw(); } }),
       );
     }
     if (fams.length) {
@@ -1088,11 +1097,11 @@ function renderTabDaoVan(box, tt) {
       const famActs = document.createElement('div');
       famActs.className = 'tdcs-row';
       famActs.append(
-        kit.button({ text: 'Đầy Tu vi', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'full_exp', id: pickFam }, 'Đã nạp đầy tu vi linh thú'); draw(); } }),
-        kit.button({ text: 'Tư chất Thánh Huyết (6)', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'set_aptitude', id: pickFam, aptitude: 6 }, 'Đã nâng lên Thánh Huyết'); draw(); } }),
+        kit.button({ text: 'Đầy tu vi', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'full_exp', id: pickFam }, 'Đã nạp đầy tu vi linh thú'); draw(); } }),
+        kit.button({ text: 'Tư chất 6', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'set_aptitude', id: pickFam, aptitude: 6 }, 'Đã nâng lên Thánh Huyết'); draw(); } }),
         kit.button({ text: 'Thân thiết 100', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'max_bond', id: pickFam }, 'Đã đạt thân thiết 100'); draw(); } }),
-        kit.button({ text: 'Bật/Tắt Hóa Hình', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'toggle_transform', id: pickFam }, 'Đã đổi trạng thái Hóa Hình'); draw(); } }),
-        kit.button({ text: 'Hồi thương / Đầy đàn', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'heal', id: pickFam }, 'Đã hồi phục linh thú'); draw(); } }),
+        kit.button({ text: 'Đổi hóa hình', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'toggle_transform', id: pickFam }, 'Đã đổi trạng thái Hóa Hình'); draw(); } }),
+        kit.button({ text: 'Hồi phục', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'familiar_op', { op: 'heal', id: pickFam }, 'Đã hồi phục linh thú'); draw(); } }),
       );
       c4.append(famSel, famActs);
     } else {
@@ -1130,7 +1139,7 @@ function renderTabTheGioi(box, tt) {
     const c1 = document.createElement('div');
     c1.className = 'tdcs-card';
     const tmName = run.tongMon?.slot ? world?.info?.(run.tongMon.slot)?.ten || run.tongMon.slot : 'Tán tu';
-    c1.append(kit.text({ text: `Tông Môn & Danh Vọng — Hiện tại: ${tmName}`, variant: 'heading' }));
+    c1.append(kit.text({ text: `Tông môn (${tmName})`, variant: 'heading' }));
 
     const sectSlots = slotList.filter((x) => ['mon_phai', 'tong_mon', 'dai_tong_mon'].includes(x.info.loai));
     let pickSect = run.tongMon?.slot || sectSlots[0]?.sid || '';
@@ -1150,14 +1159,14 @@ function renderTabTheGioi(box, tt) {
         options: TONG_CAP,
         onChange: (v) => { pickRank = v; },
       }),
-      kit.button({ text: 'Bái nhập / Đặt cấp', kind: 'flat', size: 'xs', onClick: () => { if (pickSect) { callAct(tt, 'sect_op', { op: 'join_sect', slot: pickSect, rank: Number(pickRank) }, 'Đã cập nhật Tông môn'); draw(); } } }),
-      kit.button({ text: 'Rời tông êm thấm', kind: 'ghost', size: 'xs', disabled: !run.tongMon, onClick: () => { callAct(tt, 'sect_op', { op: 'leave_sect' }, 'Đã rời khỏi Tông môn'); draw(); } }),
+      kit.button({ text: 'Đặt tông môn', kind: 'flat', size: 'xs', onClick: () => { if (pickSect) { callAct(tt, 'sect_op', { op: 'join_sect', slot: pickSect, rank: Number(pickRank) }, 'Đã cập nhật Tông môn'); draw(); } } }),
+      kit.button({ text: 'Rời tông', kind: 'ghost', size: 'xs', disabled: !run.tongMon, onClick: () => { callAct(tt, 'sect_op', { op: 'leave_sect' }, 'Đã rời khỏi Tông môn'); draw(); } }),
     );
     const fRow = document.createElement('div');
     fRow.className = 'tdcs-row';
     fRow.append(
-      kit.button({ text: 'Danh vọng +60 (nơi đang đứng & thế lực đã gặp)', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'sect_op', { op: 'boost_fame', val: 60 }, 'Đã tăng +60 danh vọng') }),
-      kit.button({ text: 'Xóa Truy nã & Lệnh cấm Gia tộc', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'sect_op', { op: 'clear_wanted' }, 'Đã xóa toàn bộ lệnh truy nã & cấm cửa') }),
+      kit.button({ text: '+60 danh vọng', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'sect_op', { op: 'boost_fame', val: 60 }, 'Đã tăng +60 danh vọng') }),
+      kit.button({ text: 'Xóa truy nã', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'sect_op', { op: 'clear_wanted' }, 'Đã xóa toàn bộ lệnh truy nã & cấm cửa') }),
     );
     c1.append(sRow, fRow);
     wrap.append(c1);
@@ -1166,7 +1175,7 @@ function renderTabTheGioi(box, tt) {
     const c2 = document.createElement('div');
     c2.className = 'tdcs-card';
     const npcs = Object.entries(run.npc || {});
-    c2.append(kit.text({ text: `Nhân Mạch & Người Thân (${npcs.length} người trong sổ)`, variant: 'heading' }));
+    c2.append(kit.text({ text: `Nhân mạch (${npcs.length} người)`, variant: 'heading' }));
 
     if (npcs.length) {
       const npcRealms = getRealmNames(tt);
@@ -1188,17 +1197,17 @@ function renderTabTheGioi(box, tt) {
       nRow1.className = 'tdcs-row';
       nRow1.append(
         kit.button({ text: 'Hảo cảm 100', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'set_affinity', id: pickNpc, val: 100 }, 'Hảo cảm → 100'); draw(); } }),
-        kit.button({ text: '+200 năm Thọ', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'add_lifespan', id: pickNpc, years: 200 }, '+200 năm thọ nguyên cho NPC'); draw(); } }),
-        kit.button({ text: 'Hồi sinh / Chữa thương', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'heal_revive', id: pickNpc }, 'Đã chữa thương / hồi sinh NPC'); draw(); } }),
-        kit.button({ text: 'Hóa giải thù hận', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'clear_grudge', id: pickNpc }, 'Đã xóa thù hận với NPC này'); draw(); } }),
+        kit.button({ text: '+200 năm thọ', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'add_lifespan', id: pickNpc, years: 200 }, '+200 năm thọ nguyên cho NPC'); draw(); } }),
+        kit.button({ text: 'Chữa / Hồi sinh', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'heal_revive', id: pickNpc }, 'Đã chữa thương / hồi sinh NPC'); draw(); } }),
+        kit.button({ text: 'Xóa thù', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'clear_grudge', id: pickNpc }, 'Đã xóa thù hận với NPC này'); draw(); } }),
       );
       const nRow2 = document.createElement('div');
       nRow2.className = 'tdcs-row';
       nRow2.append(
         kit.select({ size: 'xs', value: npcRole, options: DANH_PHAN_NPC, onChange: (v) => { npcRole = v; } }),
-        kit.button({ text: 'Đặt Danh phận', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'set_role', id: pickNpc, role: npcRole }, 'Đã đổi danh phận NPC'); draw(); } }),
+        kit.button({ text: 'Đặt danh phận', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'set_role', id: pickNpc, role: npcRole }, 'Đã đổi danh phận NPC'); draw(); } }),
         kit.select({ size: 'xs', value: String(npcRealm), options: npcRealms.map((t, i) => ({ value: String(i), label: t })), onChange: (v) => { npcRealm = Number(v) || 0; } }),
-        kit.button({ text: 'Đặt Cảnh giới', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'set_realm', id: pickNpc, realm: npcRealm, stage: 1 }, 'Đã đặt cảnh giới NPC'); draw(); } }),
+        kit.button({ text: 'Đặt cảnh giới', kind: 'flat', size: 'xs', onClick: () => { callAct(tt, 'npc_op', { op: 'set_realm', id: pickNpc, realm: npcRealm, stage: 1 }, 'Đã đặt cảnh giới NPC'); draw(); } }),
       );
       c2.append(npcCb, nRow1, nRow2);
     } else {
@@ -1209,7 +1218,7 @@ function renderTabTheGioi(box, tt) {
     // 3. Thế giới & Bí cảnh
     const c3 = document.createElement('div');
     c3.className = 'tdcs-card';
-    c3.append(kit.text({ text: 'Thế Giới, Dịch Chuyển & Bí Cảnh', variant: 'heading' }));
+    c3.append(kit.text({ text: 'Bản đồ & Dịch chuyển', variant: 'heading' }));
 
     let pickDest = '';
     const tpRow = document.createElement('div');
@@ -1223,7 +1232,7 @@ function renderTabTheGioi(box, tt) {
     tpRow.append(
       destCb,
       kit.button({
-        text: 'Dịch chuyển ngay',
+        text: 'Dịch chuyển',
         kind: 'primary',
         size: 'sm',
         onClick: () => {
@@ -1236,9 +1245,9 @@ function renderTabTheGioi(box, tt) {
     const wBtns = document.createElement('div');
     wBtns.className = 'tdcs-row';
     wBtns.append(
-      kit.button({ text: 'Mở sáng toàn bộ bản đồ', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'world_op', { op: 'reveal_map' }, 'Đã mở sáng toàn bộ địa danh & sương mù') }),
-      kit.button({ text: 'Làm mới hồi chiêu Bí cảnh', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'world_op', { op: 'reset_realms_cd' }, 'Đã xóa hồi chiêu Bí cảnh') }),
-      kit.button({ text: 'Đầy điểm xui Trứng Thánh Thú', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'world_op', { op: 'set_pity', group: 'saint_egg', val: 100 }, 'Đã nạp điểm xui Trứng Thánh Thú lên 100') }),
+      kit.button({ text: 'Mở sáng bản đồ', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'world_op', { op: 'reveal_map' }, 'Đã mở sáng toàn bộ địa danh & sương mù') }),
+      kit.button({ text: 'Xóa hồi chiêu bí cảnh', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'world_op', { op: 'reset_realms_cd' }, 'Đã xóa hồi chiêu Bí cảnh') }),
+      kit.button({ text: 'Đầy tích lũy trứng thú', kind: 'flat', size: 'xs', onClick: () => callAct(tt, 'world_op', { op: 'set_pity', group: 'saint_egg', val: 100 }, 'Đã nạp tích lũy Trứng Thánh Thú lên 100') }),
     );
     c3.append(tpRow, wBtns);
     wrap.append(c3);

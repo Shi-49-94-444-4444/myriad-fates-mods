@@ -59,6 +59,14 @@ function stripVi(s) {
       },
     });
 
+    mod.ui.addSlot('characterTab', {
+      id: 'cam_nang_tab',
+      title: 'Cẩm nang',
+      mount(el, ttApi) {
+        return mountHandbookPanel(el, ttApi);
+      },
+    });
+
     // Dòng nhắc hớ gọn ở cuối khối Chỉ số nhân vật
     mod.ui.addSlot('characterStats', {
       id: 'nhac_ho_nv',
@@ -74,7 +82,7 @@ function stripVi(s) {
           txt.textContent = `${top.title}${list.length > 1 ? ` (+${list.length - 1})` : ''}`;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'vkcn-inline-link';
+          btn.className = 'btn-act btn-flat btn-xs vkcn-inline-btn';
           btn.textContent = 'Cẩm nang';
           btn.onclick = () => openHandbook('tra_nhanh', top.article || null);
           bar.append(txt, btn);
@@ -101,7 +109,7 @@ function attachContextualObserver(tt, openHandbook) {
     txt.textContent = label;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'vkcn-inline-link';
+    btn.className = 'btn-act btn-flat btn-xs vkcn-inline-btn';
     btn.textContent = btnText;
     btn.onclick = (ev) => {
       ev.stopPropagation();
@@ -117,7 +125,7 @@ function attachContextualObserver(tt, openHandbook) {
     // 1. Màn Luyện chế (.lc-than)
     const craftPane = document.querySelector('.lc-than');
     if (craftPane && craftPane.parentElement && !craftPane.parentElement.querySelector(`.${MARK}`)) {
-      const bar = makeBanner('So sánh tỉ lệ thành công, hỏng nặng và hạng Thượng qua 3 mức lửa:', 'Tính % Luyện chế', 'tinh_pct');
+      const bar = makeBanner('Xem tỉ lệ thành công, hỏng nặng và hạng Thượng theo 3 mức lửa', 'Tính %', 'tinh_pct');
       craftPane.parentElement.insertBefore(bar, craftPane);
     }
 
@@ -126,22 +134,22 @@ function attachContextualObserver(tt, openHandbook) {
     const inCraftModal = dpAnchor?.closest('.ui-modal, .hud-popup, [role="dialog"]')?.querySelector('.lc-than');
     if (dpAnchor && !inCraftModal && dpAnchor.parentElement && !dpAnchor.parentElement.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'dot_pha');
-      const label = a ? `${a.title} — ${a.text}` : 'Kiểm tra tỉ lệ đột phá, đan hạng Thượng và bậc phẩm trước khi xung kích:';
-      dpAnchor.parentElement.insertBefore(makeBanner(label, 'Tính % & Mẹo', 'tinh_pct', a?.article || null), dpAnchor);
+      const label = a ? `${a.title} — ${a.text}` : 'Xem tỉ lệ đột phá và xác suất ra phẩm trước khi xung kích';
+      dpAnchor.parentElement.insertBefore(makeBanner(label, 'Tính %', 'tinh_pct', a?.article || null), dpAnchor);
     }
 
     // 3. Màn Ngự linh (.ui-familiar)
     const famPane = document.querySelector('.ui-familiar .fam-views, .ui-familiar');
     if (famPane && !famPane.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'ngu_linh');
-      if (a) famPane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Mở Cẩm Nang', 'tra_nhanh', a.article || null));
+      if (a) famPane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Xem mẹo', 'tra_nhanh', a.article || null));
     }
 
     // 4. Màn Dị hỏa (.bm-ds)
     const firePane = document.querySelector('.bm-ds');
     if (firePane && !firePane.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'di_hoa');
-      if (a) firePane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Mở Cẩm Nang', 'tra_nhanh', a.article || null));
+      if (a) firePane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Xem mẹo', 'tra_nhanh', a.article || null));
     }
   };
 
@@ -174,10 +182,10 @@ function mountHandbookPanel(el, tt) {
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
         tabs: [
-          { id: 'kiep_nay', title: 'Kiếp Này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; render(); }) },
+          { id: 'kiep_nay', title: 'Kiếp này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; render(); }) },
           { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
-          { id: 'tra_nhanh', title: 'Tra Nhanh', mount: (b) => renderTraNhanh(b, tt) },
-          { id: 'bang_meo', title: 'Bảng Mẹo', mount: (b) => renderBangMeo(b, tt) },
+          { id: 'tra_nhanh', title: 'Tra nhanh', mount: (b) => renderTraNhanh(b, tt) },
+          { id: 'bang_meo', title: 'Bảng mẹo', mount: (b) => renderBangMeo(b, tt) },
         ],
       }),
     );
@@ -220,7 +228,7 @@ function renderKiepNay(box, tt, openArticle) {
     const alerts = collectAlerts(tt, alertCfg);
     const alertCard = document.createElement('div');
     alertCard.className = 'vkcn-card';
-    alertCard.append(kit.text({ text: `Điểm cần chú ý ngay (${alerts.length})`, variant: 'heading' }));
+    alertCard.append(kit.text({ text: `Lưu ý hiện tại (${alerts.length})`, variant: 'heading' }));
     if (!alerts.length) {
       const ok = document.createElement('div');
       ok.className = 'vkcn-alert is-good';
@@ -238,7 +246,7 @@ function renderKiepNay(box, tt, openArticle) {
         if (a.article) {
           const lnk = document.createElement('button');
           lnk.type = 'button';
-          lnk.className = 'vkcn-inline-link';
+          lnk.className = 'btn-act btn-flat btn-xs vkcn-inline-btn';
           lnk.textContent = 'Xem bài';
           lnk.onclick = () => openArticle(a.article);
           hd.append(lnk);
@@ -254,7 +262,7 @@ function renderKiepNay(box, tt, openArticle) {
 
   const cfgCard = document.createElement('div');
   cfgCard.className = 'vkcn-card';
-  cfgCard.append(kit.text({ text: 'Bật / tắt nhắc theo từng mảng', variant: 'heading' }));
+  cfgCard.append(kit.text({ text: 'Bật tắt nhắc nhở', variant: 'heading' }));
   const items = [
     ['dot_pha', 'Đột phá (Ý cảnh Dị Anh, Đan Thượng phẩm, Tâm ma, Đạo chướng)'],
     ['kinh_mach', 'Kinh mạch (Điểm nghịch, Đứt mạch, Vượt trần Đan điền)'],
@@ -349,7 +357,7 @@ function renderTinhPct(box, tt) {
     const cr = calcCraftingView(tt, craftFilter);
     const crCard = document.createElement('div');
     crCard.className = 'vkcn-card';
-    crCard.append(kit.text({ text: 'Luyện chế 4 nghề — So sánh 3 mức lửa', variant: 'heading' }));
+    crCard.append(kit.text({ text: 'Luyện chế 4 nghề', variant: 'heading' }));
 
     if (cr.available) {
       // Dòng trạng thái 4 nghề & cảnh báo hụt Tâm đắc nghề

@@ -185,78 +185,92 @@ export function getEraInfo(run) {
       lastEraId = info.era.id;
     });
 
-    // Bảng điều khiển trong nút Mod
+    const mountControls = (el, ttApi) => {
+      const kit = ttApi.ui.kit;
+      const root = document.createElement('div');
+      root.className = 'tdbs-root';
+      el.append(root);
+
+      const draw = () => {
+        root.replaceChildren();
+        const run = ttApi.state?.()?.run;
+        const info = getEraInfo(run);
+
+        const eraBox = document.createElement('div');
+        eraBox.className = `tdbs-era ${info.era.cls}`;
+        const t = document.createElement('div');
+        t.className = 'tdbs-era-title';
+        t.textContent = info.active
+          ? `${info.era.ten} (còn ~${info.yearsLeft} năm nữa chuyển kỳ)`
+          : 'Chu kỳ Linh khí đang tạm tắt';
+        const d = document.createElement('div');
+        d.textContent = info.active ? info.era.moTa : 'Bật Chu kỳ linh khí bên dưới để xoay vòng Phục Tô / Bình Hòa / Mạt Pháp.';
+        eraBox.append(t, d);
+        root.append(eraBox);
+
+        const c = document.createElement('div');
+        c.className = 'tdbs-card';
+        c.append(
+          kit.text({ text: 'Tùy chỉnh biến số', variant: 'heading' }),
+          kit.toggle({
+            label: 'Chu kỳ linh khí (Phục Tô · Bình Hòa · Mạt Pháp)',
+            checked: !!cfg.batChuKy,
+            onChange: (on) => {
+              cfg.batChuKy = on;
+              saveLiveCfg(cfg);
+              draw();
+            },
+          }),
+          kit.select({
+            prefix: 'Chu kỳ',
+            value: String(cfg.chuKyNam),
+            options: [
+              { value: '50', label: '50 năm (nhanh)' },
+              { value: '100', label: '100 năm (vừa)' },
+              { value: '150', label: '150 năm (dài)' },
+            ],
+            onChange: (v) => {
+              cfg.chuKyNam = Number(v) || 100;
+              saveLiveCfg(cfg);
+              draw();
+            },
+          }),
+          kit.toggle({
+            label: 'Chế độ Nhất Kiếp Thành Tiên',
+            checked: !!cfg.nhatKiep,
+            onChange: (on) => {
+              cfg.nhatKiep = on;
+              saveLiveCfg(cfg);
+              ttApi.ui.toast(on ? 'Đã bật Nhất Kiếp Thành Tiên' : 'Đã tắt Nhất Kiếp Thành Tiên');
+              draw();
+            },
+          }),
+          kit.text({
+            text: 'Đi đường ×2, đột phá +12%, rơi đồ hiếm ×1,5 và thêm 1 ô kinh mạch mỗi cảnh giới.',
+            variant: 'muted',
+            size: 'sm',
+          }),
+        );
+        root.append(c);
+      };
+
+      draw();
+      return ttApi.subscribe(draw);
+    };
+
     mod.ui.addPanel({
       id: 'bien_so_panel',
       title: 'Thiên Đạo Biến Số',
       mount(el) {
-        const kit = tt.ui.kit;
-        const root = document.createElement('div');
-        root.className = 'tdbs-root';
-        el.append(root);
+        return mountControls(el, tt);
+      },
+    });
 
-        const draw = () => {
-          root.replaceChildren();
-          const run = tt.state?.()?.run;
-          const info = getEraInfo(run);
-
-          // Khối trạng thái hiện tại
-          const eraBox = document.createElement('div');
-          eraBox.className = `tdbs-era ${info.era.cls}`;
-          const t = document.createElement('div');
-          t.className = 'tdbs-era-title';
-          t.textContent = info.active
-            ? `${info.era.ten} (còn ~${info.yearsLeft} năm nữa chuyển kỳ)`
-            : 'Chu kỳ Linh khí đang tạm tắt';
-          const d = document.createElement('div');
-          d.textContent = info.active ? info.era.moTa : 'Bật Chu Kỳ Linh Khí bên dưới để kích hoạt vòng xoay Phục Tô / Bình Hòa / Mạt Pháp.';
-          eraBox.append(t, d);
-          root.append(eraBox);
-
-          // Khối tùy chỉnh
-          const c = document.createElement('div');
-          c.className = 'tdbs-card';
-          c.append(
-            kit.text({ text: 'Bật / Tắt Biến Số (Áp dụng ngay lập tức)', variant: 'heading' }),
-            kit.toggle({
-              label: 'Chu Kỳ Linh Khí Đại Lục (Phục Tô · Bình Hòa · Mạt Pháp)',
-              checked: !!cfg.batChuKy,
-              onChange: (on) => {
-                cfg.batChuKy = on;
-                saveLiveCfg(cfg);
-                draw();
-              },
-            }),
-            kit.select({
-              prefix: 'Độ dài 1 chu kỳ',
-              value: String(cfg.chuKyNam),
-              options: [
-                { value: '50', label: '50 năm (biến đổi nhanh)' },
-                { value: '100', label: '100 năm (cân bằng)' },
-                { value: '150', label: '150 năm (trường kỳ)' },
-              ],
-              onChange: (v) => {
-                cfg.chuKyNam = Number(v) || 100;
-                saveLiveCfg(cfg);
-                draw();
-              },
-            }),
-            kit.toggle({
-              label: 'Chế Độ Nhất Kiếp Thành Tiên (Đi đường ×2 · Đột phá +12% · Rơi hiếm ×1,5 · +1 ô kinh mạch)',
-              checked: !!cfg.nhatKiep,
-              onChange: (on) => {
-                cfg.nhatKiep = on;
-                saveLiveCfg(cfg);
-                tt.ui.toast(on ? 'Đã bật Chế Độ Nhất Kiếp Thành Tiên' : 'Đã tắt Nhất Kiếp Thành Tiên');
-                draw();
-              },
-            }),
-          );
-          root.append(c);
-        };
-
-        draw();
-        return tt.subscribe(draw);
+    mod.ui.addSlot('characterTab', {
+      id: 'bien_so_tab',
+      title: 'Biến số',
+      mount(el, ttApi) {
+        return mountControls(el, ttApi);
       },
     });
   },
