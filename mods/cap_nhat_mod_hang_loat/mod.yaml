@@ -1,0 +1,12 @@
+id: cap_nhat_mod_hang_loat
+name: Cập Nhật Mod Hàng Loạt
+version: 1.0.0
+api_version: 1
+game_version: "0.3.5k"
+author: Vạn Kiếp Đạo Hữu
+devices: [desktop, mobile]
+description: |
+  Thêm nút Kiểm tất cả, Cập nhật tất cả và công tắc Tự động cập nhật (Bật/Tắt) ngay trong màn hình Mods cho mọi mod cài từ link (cả bộ mod này lẫn mod ngoài như Họa Đồ Giám, Trợ Lý Mèo...). Hỗ trợ kiểm nhanh bằng HTTP Range cho gói .zip lớn và gán link cập nhật cho mod cài từ tệp. Không khóa Tỉ thí.
+styles:
+  - ui/main.css
+script: main.js

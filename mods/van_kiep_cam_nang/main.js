@@ -14,7 +14,6 @@ import {
   calcCraftingView,
   calcFireAndFamiliarView,
 } from './lib/calculators.js';
-import { initBatchModUpdater } from './lib/mod_updater.js';
 
 let alertCfg = loadAlertCfg();
 let pendingArticleId = null;
@@ -149,7 +148,6 @@ function stripVi(s) {
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
-    initBatchModUpdater(tt);
     let activeModal = null;
     const setNavActive = (on) => {
       document.querySelectorAll('button[data-nav-id="van_kiep_cam_nang"]').forEach((b) => {

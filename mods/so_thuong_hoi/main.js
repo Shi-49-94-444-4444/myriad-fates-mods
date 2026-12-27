@@ -7,7 +7,6 @@ import {
   inspectSingleItemPrice,
   inspectCurrentPlaceMarket,
 } from './lib/market_engine.js';
-import { initBatchModUpdater } from './lib/mod_updater.js';
 
 const ICON_SCALE_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -132,7 +131,6 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
-    initBatchModUpdater(tt);
     // 1. Ô báo nhanh trên Dock (chỉ tính lại sau khi trạng thái ngừng đổi >= 160ms, tuyệt đối không gây khựng khi bấm UI)
     const getQuickKey = () => {
       const r = tt.state?.()?.run;

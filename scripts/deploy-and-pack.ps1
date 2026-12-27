@@ -25,8 +25,9 @@ $mods = @(
   @{ Folder = 'thien_co_lua_chon'; Slug = 'thien-co-lua-chon'; Group = 'support'; Rules = $false; Where = 'Dưới từng lựa chọn sự kiện'; Summary = 'Hiện tóm tắt kết quả, mức rủi ro và chú giải khi rê chuột vào chỉ số, vật phẩm, thương thế hoặc đối thủ.' },
   @{ Folder = 'kinh_mach_sach_luoc'; Slug = 'kinh-mach-sach-luoc'; Group = 'support'; Rules = $false; Where = 'Nút Gợi ý trận & Bộ trận trên thanh Kinh mạch'; Summary = 'Khóa mảnh cố định, so sánh cách xếp kinh mạch theo 4 hướng và lưu bộ trận riêng cho từng kiếp.' },
   @{ Folder = 'gia_toc_bien_nien'; Slug = 'gia-toc-bien-nien'; Group = 'support'; Rules = $false; Where = 'Nút Gia tộc & Sử ký trên màn Nhân mạch · Thẻ NPC · Dock'; Summary = 'Theo dõi tuổi thọ, thương thế người thân và xuất Biên Niên Sử ra file HTML hoặc Markdown.' },
-  @{ Folder = 'so_thuong_hoi'; Slug = 'so-thuong-hoi'; Group = 'support'; Rules = $false; Where = 'Nút Giá bán cạnh Dọn túi · Khung Vào Thành · Thẻ vật phẩm'; Summary = 'Xem tuyến buôn đặc sản lời nhất, nơi thu mua đồ trong túi giá cao nhất và vùng đang bão hòa.' },
-  @{ Folder = 'tong_mon_tong_quan'; Slug = 'tong-mon-tong-quan'; Group = 'support'; Rules = $false; Where = 'Nút Lôi Đài trên thanh Kinh mạch · Khung Tông Môn · Thẻ NPC'; Summary = 'Theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất khí huyết hay thời gian.' }
+  @{ Folder = 'so_thuong_hoi'; Slug = 'so-thuong-hoi'; Group = 'support'; Rules = $false; Where = 'Nút Thương hội cạnh Nhân vật · Nút Giá bán cạnh Dọn túi · Vào Thành'; Summary = 'Xem tuyến buôn kèm cảnh báo bản đồ chưa mở/chưa vượt biển, tra chi tiết từng tiệm, tìm đồ toàn bản đồ và xem giá bán đồ trong túi.' },
+  @{ Folder = 'tong_mon_tong_quan'; Slug = 'tong-mon-tong-quan'; Group = 'support'; Rules = $false; Where = 'Nút Tông môn trên thanh chính · Nút Lôi Đài trên thanh Kinh mạch · Vào Tông môn'; Summary = 'Theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất khí huyết hay thời gian.' },
+  @{ Folder = 'cap_nhat_mod_hang_loat'; Slug = 'cap-nhat-mod-hang-loat'; Group = 'support'; Rules = $false; Where = 'Thanh cập nhật hàng loạt trong Cấu hình -> Mods'; Summary = 'Kiểm tất cả, Cập nhật tất cả và Tự động cập nhật (Bật/Tắt) cho mọi mod cài từ link (cả bộ mod này lẫn mod ngoài như Họa Đồ Giám, Trợ Lý Mèo...), kèm gán link cho mod cài từ tệp.' }
 )
 
 function Read-YamlField($lines, $key) {
@@ -91,7 +92,7 @@ foreach ($m in $mods) {
 
 $manifest = [ordered]@{
   title = 'Bộ Mod Vạn Kiếp Tu Tiên'
-  gameVersion = '0.3.5i'
+  gameVersion = '0.3.5k'
   updatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm')
   mods = $manifestItems
 }

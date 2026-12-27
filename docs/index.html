@@ -314,22 +314,22 @@
           Chép link mod bên dưới, rồi vào game chọn Cấu hình → Mods → Cài mod và dán vào ô cài từ link.
         </div>
         <div class="guide-step">
-          <strong>2. Cập nhật trong game</strong>
-          Khi có bản mới, bấm vào tên mod trong game rồi chọn "Kiểm bản mới" → "Lên bản mới", không cần gỡ cài lại.
+          <strong>2. Cập nhật hàng loạt trong game</strong>
+          Cài thêm mod số 12 "Cập Nhật Mod Hàng Loạt" để có nút Kiểm tất cả, Cập nhật tất cả và công tắc Tự động cập nhật cho mọi mod cài từ link (kể cả mod ngoài).
         </div>
         <div class="guide-step">
           <strong>3. Thứ tự và Tỉ thí</strong>
-          Xếp đúng từ 1 đến 11. Muốn đánh Tỉ thí online thì tắt nhóm 1–5, nhóm 6–11 vẫn bật bình thường.
+          Xếp đúng từ 1 đến 12. Muốn đánh Tỉ thí online thì tắt nhóm 1–5, nhóm 6–12 vẫn bật bình thường.
         </div>
       </div>
 
       <div class="toolbar">
         <div class="filters" id="filters">
-          <button type="button" class="btn is-on" data-filter="all">Tất cả (11)</button>
+          <button type="button" class="btn is-on" data-filter="all">Tất cả (12)</button>
           <button type="button" class="btn" data-filter="rules">Mở rộng & Tùy chỉnh (5)</button>
-          <button type="button" class="btn" data-filter="support">Hỗ trợ · Không khóa Tỉ thí (6)</button>
+          <button type="button" class="btn" data-filter="support">Hỗ trợ · Không khóa Tỉ thí (7)</button>
         </div>
-        <button type="button" class="btn btn-primary" id="copyAllBtn">Chép cả 11 link</button>
+        <button type="button" class="btn btn-primary" id="copyAllBtn">Chép cả 12 link</button>
       </div>
     </header>
 
@@ -452,7 +452,7 @@
       const list = manifestData.mods || [];
       const groups = [
         { key: 'rules', title: 'Nhóm 1–5: Mở rộng & Tùy chỉnh' },
-        { key: 'support', title: 'Nhóm 6–11: Hỗ trợ (không khóa Tỉ thí)' },
+        { key: 'support', title: 'Nhóm 6–12: Hỗ trợ (không khóa Tỉ thí)' },
       ];
 
       for (const g of groups) {
@@ -485,7 +485,7 @@
     document.getElementById('copyAllBtn').addEventListener('click', () => {
       if (!manifestData?.mods?.length) return;
       const lines = manifestData.mods.map((m) => `${m.order}. ${m.name} (v${m.version}): ${absZipUrl(m.zip)}`);
-      copyText(lines.join('\n'), 'Đã chép toàn bộ 11 link cài theo đúng thứ tự');
+      copyText(lines.join('\n'), `Đã chép toàn bộ ${manifestData.mods.length} link cài theo đúng thứ tự`);
     });
 
     fetch('manifest.json', { cache: 'no-store' })

@@ -1,7 +1,7 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
-    "gameVersion":  "0.3.5i",
-    "updatedAt":  "2026-12-27 10:32",
+    "gameVersion":  "0.3.5k",
+    "updatedAt":  "2026-12-27 10:40",
     "mods":  [
                  {
                      "order":  1,
@@ -64,12 +64,12 @@
                      "id":  "thien_dao_chinh_sua",
                      "slug":  "thien-dao-chinh-sua",
                      "name":  "Thiên Đạo Chỉnh Sửa",
-                     "version":  "1.2.1",
+                     "version":  "1.2.2",
                      "gameVersion":  "0.3.5k",
                      "group":  "rules",
                      "affectsRules":  true,
                      "zip":  "latest/thien-dao-chinh-sua.zip",
-                     "size":  39543,
+                     "size":  30763,
                      "where":  "Nút Chỉnh nhanh trên màn Nhân vật · Thẻ NPC · Bảng Mod",
                      "summary":  "Chỉnh tốc độ đi đường, sức chứa túi/kho, tỉ lệ rơi đồ, cảnh giới, vật phẩm, nghề, dị hỏa, ngự linh và NPC ngay trong kiếp."
                  },
@@ -78,12 +78,12 @@
                      "id":  "van_kiep_cam_nang",
                      "slug":  "van-kiep-cam-nang",
                      "name":  "Vạn Kiếp Cẩm Nang",
-                     "version":  "1.2.1",
+                     "version":  "1.2.2",
                      "gameVersion":  "0.3.5k",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/van-kiep-cam-nang.zip",
-                     "size":  88447,
+                     "size":  79710,
                      "where":  "Nút Tính % ở Luyện chế \u0026 Đột phá · Chỉ số · Dị hỏa / Ngự linh",
                      "summary":  "Sổ tay tra nhanh ngoại tuyến và tính % trực tiếp cho đột phá, luyện chế 4 nghề, dị hỏa và ngự linh."
                  },
@@ -134,14 +134,14 @@
                      "id":  "so_thuong_hoi",
                      "slug":  "so-thuong-hoi",
                      "name":  "Sổ Thương Hội \u0026 Chênh Lệch Giá Vùng",
-                     "version":  "1.2.1",
+                     "version":  "1.2.2",
                      "gameVersion":  "0.3.5k",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/so-thuong-hoi.zip",
-                     "size":  30059,
-                     "where":  "Nút Giá bán cạnh Dọn túi · Khung Vào Thành · Thẻ vật phẩm",
-                     "summary":  "Xem tuyến buôn đặc sản lời nhất, nơi thu mua đồ trong túi giá cao nhất và vùng đang bão hòa."
+                     "size":  21343,
+                     "where":  "Nút Thương hội cạnh Nhân vật · Nút Giá bán cạnh Dọn túi · Vào Thành",
+                     "summary":  "Xem tuyến buôn kèm cảnh báo bản đồ chưa mở/chưa vượt biển, tra chi tiết từng tiệm, tìm đồ toàn bản đồ và xem giá bán đồ trong túi."
                  },
                  {
                      "order":  11,
@@ -154,8 +154,22 @@
                      "affectsRules":  false,
                      "zip":  "latest/tong-mon-tong-quan.zip",
                      "size":  15137,
-                     "where":  "Nút Lôi Đài trên thanh Kinh mạch · Khung Tông Môn · Thẻ NPC",
+                     "where":  "Nút Tông môn trên thanh chính · Nút Lôi Đài trên thanh Kinh mạch · Vào Tông môn",
                      "summary":  "Theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất khí huyết hay thời gian."
+                 },
+                 {
+                     "order":  12,
+                     "id":  "cap_nhat_mod_hang_loat",
+                     "slug":  "cap-nhat-mod-hang-loat",
+                     "name":  "Cập Nhật Mod Hàng Loạt",
+                     "version":  "1.0.0",
+                     "gameVersion":  "0.3.5k",
+                     "group":  "support",
+                     "affectsRules":  false,
+                     "zip":  "latest/cap-nhat-mod-hang-loat.zip",
+                     "size":  14122,
+                     "where":  "Thanh cập nhật hàng loạt trong Cấu hình -\u003e Mods",
+                     "summary":  "Kiểm tất cả, Cập nhật tất cả và Tự động cập nhật (Bật/Tắt) cho mọi mod cài từ link (cả bộ mod này lẫn mod ngoài như Họa Đồ Giám, Trợ Lý Mèo...), kèm gán link cho mod cài từ tệp."
                  }
              ]
 }
