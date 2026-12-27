@@ -277,14 +277,80 @@ function mountUi(el, tt, opts = {}) {
     liveDom.fillEl.style.width = `${pct}%`;
   };
 
-  const render = () => {
+  const captureScrolls = () => {
+    const saved = [];
+    let cur = root;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      if (cur.scrollTop > 0 || cur.scrollHeight > cur.clientHeight + 2) {
+        saved.push([cur, cur.scrollTop]);
+      }
+      cur = cur.parentElement;
+    }
+    return saved;
+  };
+
+  const restoreScrolls = (saved) => {
+    for (const [node, top] of saved) {
+      if (node.scrollTop !== top) node.scrollTop = top;
+    }
+  };
+
+  const tabHosts = { goi_y: null, bo_tran: null, tu_chien: null };
+  let tabsMounted = false;
+  let lastHadRun = null;
+
+  const renderActiveTabInPlace = () => {
+    const host = tabHosts[activeTab];
+    if (!host || !host.isConnected) return false;
+    const scrolls = captureScrolls();
+    const prevH = host.offsetHeight;
+    if (prevH > 0) host.style.minHeight = `${prevH}px`;
     liveDom = null;
-    root.replaceChildren();
+    host.replaceChildren();
+    if (activeTab === 'goi_y') renderCompareTab(host);
+    else if (activeTab === 'bo_tran') renderLoadoutTab(host);
+    else if (activeTab === 'tu_chien') renderAutoCombatTab(host);
+    host.style.minHeight = '';
+    restoreScrolls(scrolls);
+    requestAnimationFrame(() => restoreScrolls(scrolls));
+    return true;
+  };
+
+  const render = () => {
     const run = tt.state?.()?.run;
-    if (!run?.nhanVat) {
-      root.append(kit.empty({ text: 'Hãy vào một kiếp để tối ưu kinh mạch, lưu bộ trận và chỉnh tự chiến đấu.' }));
+    const hasRun = Boolean(run?.nhanVat);
+    if (!hasRun) {
+      tabsMounted = false;
+      lastHadRun = false;
+      liveDom = null;
+      root.replaceChildren(
+        kit.empty({ text: 'Hãy vào một kiếp để tối ưu kinh mạch, lưu bộ trận và chỉnh tự chiến đấu.' }),
+      );
       return;
     }
+
+    if (tabsMounted && lastHadRun && renderActiveTabInPlace()) {
+      return;
+    }
+
+    const scrolls = captureScrolls();
+    liveDom = null;
+    tabsMounted = true;
+    lastHadRun = true;
+    tabHosts.goi_y = null;
+    tabHosts.bo_tran = null;
+    tabHosts.tu_chien = null;
+    root.replaceChildren();
+
+    const mountTabHost = (id, b) => {
+      const host = document.createElement('div');
+      host.className = 'kmsl-tab-host';
+      tabHosts[id] = host;
+      b.append(host);
+      if (id === 'goi_y') renderCompareTab(host);
+      else if (id === 'bo_tran') renderLoadoutTab(host);
+      else if (id === 'tu_chien') renderAutoCombatTab(host);
+    };
 
     root.append(
       kit.tabs({
@@ -295,12 +361,13 @@ function mountUi(el, tt, opts = {}) {
           activeTab = id;
         },
         tabs: [
-          { id: 'goi_y', title: 'Gợi ý', mount: (b) => renderCompareTab(b) },
-          { id: 'bo_tran', title: 'Bộ trận', mount: (b) => renderLoadoutTab(b) },
-          { id: 'tu_chien', title: 'Tự chiến', mount: (b) => renderAutoCombatTab(b) },
+          { id: 'goi_y', title: 'Gợi ý', mount: (b) => mountTabHost('goi_y', b) },
+          { id: 'bo_tran', title: 'Bộ trận', mount: (b) => mountTabHost('bo_tran', b) },
+          { id: 'tu_chien', title: 'Tự chiến', mount: (b) => mountTabHost('tu_chien', b) },
         ],
       }),
     );
+    restoreScrolls(scrolls);
   };
 
   // =========================================================================
@@ -516,27 +583,34 @@ function mountUi(el, tt, opts = {}) {
     tagHead.className = 'kmsl-row-between';
     const tagHint = document.createElement('span');
     tagHint.className = 'kmsl-sub';
-    tagHint.textContent = cfg.tags.length
-      ? `Thứ tự ưu tiên theo số #1 → #${cfg.tags.length} (#1 trọng số cao nhất, bấm ◀/▶ để đổi thứ tự):`
-      : 'Bấm chọn 1 hoặc nhiều hướng theo thứ tự ưu tiên (để trống = tự tính tốt nhất theo mọi đồ đang có):';
-    tagHead.append(tagHint);
-    if (cfg.tags.length) {
-      tagHead.append(
-        makeNativeBtn('Bỏ chọn hết', () => {
-          if (activeSearch) stopRunningSearch();
-          savedPrefs.tagsByGoal[cfg.goal] = [];
-          persistKmslPrefs();
-          lastResult = null;
-          render();
-        }),
-      );
-    }
+    tagHint.textContent = cfg.tags.length >= 2
+      ? `Thứ tự ưu tiên #1 → #${cfg.tags.length} (#1 trọng số cao nhất, bấm ◀/▶ để đổi):`
+      : cfg.tags.length === 1
+        ? 'Đang ưu tiên 1 hướng (bấm thêm hướng khác để xếp thứ tự #1 → #2):'
+        : 'Bấm chọn 1 hoặc nhiều hướng theo thứ tự ưu tiên:';
+    const clearBtn = makeNativeBtn(
+      'Bỏ chọn hết',
+      () => {
+        if (activeSearch) stopRunningSearch();
+        savedPrefs.tagsByGoal[cfg.goal] = [];
+        persistKmslPrefs();
+        lastResult = null;
+        render();
+      },
+      { disabled: !cfg.tags.length },
+    );
+    tagHead.append(tagHint, clearBtn);
     tagSection.append(tagHead);
 
-    // Thanh chỉnh thứ tự ưu tiên #1 -> #2 -> #3 khi đã chọn từ 1 thẻ trở lên
-    if (cfg.tags.length) {
-      const orderBar = document.createElement('div');
-      orderBar.className = 'kmsl-priority-strip';
+    // Luôn giữ sẵn khung thanh thứ tự ưu tiên cố định chiều cao để khi chọn/bỏ thẻ không bao giờ đẩy nhảy các nút bên dưới!
+    const orderBar = document.createElement('div');
+    orderBar.className = `kmsl-priority-strip${cfg.tags.length ? '' : ' is-empty'}`;
+    if (!cfg.tags.length) {
+      const ph = document.createElement('span');
+      ph.className = 'kmsl-sub';
+      ph.textContent = 'Chưa chọn hướng nào (mặc định tự tính tối ưu nhất theo toàn bộ đồ đang có).';
+      orderBar.append(ph);
+    } else {
       cfg.tags.forEach((tagId, idx) => {
         const pill = document.createElement('span');
         pill.className = 'kmsl-pri-pill';
@@ -593,8 +667,8 @@ function mountUi(el, tt, opts = {}) {
         pill.append(rmB);
         orderBar.append(pill);
       });
-      tagSection.append(orderBar);
     }
+    tagSection.append(orderBar);
 
     for (const grp of groups) {
       const grpEl = document.createElement('div');
