@@ -412,11 +412,56 @@ export function buildItemTooltip(tt, item) {
   };
 }
 
-export function buildEnemyTooltip(tt, enemy) {
+const STAGE_LABELS = ['Sơ kỳ', 'Trung kỳ', 'Hậu kỳ', 'Đại viên mãn'];
+const DEFAULT_REALM_NAMES = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Hợp Thể', 'Đại Thừa'];
+
+/**
+ * Giải mã chuỗi NPC ảo chuẩn 0.3.5k: "@ao|slot|seat|name|title|gender|realm|stage"
+ */
+export function parseVirtualNpcRef(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith('@ao|')) return null;
+  const parts = raw.slice(4).split('|');
+  if (parts.length < 7) return null;
+  const [slot, seat, name, title, gender, realmStr, stageStr] = parts;
+  return {
+    slot: slot || '',
+    seat: seat || '',
+    name: name || 'Tu sĩ',
+    title: title || '',
+    gender: gender === 'nu' ? 'nu' : 'nam',
+    realm: Number.isFinite(Number(realmStr)) ? Number(realmStr) : 0,
+    stage: Number.isFinite(Number(stageStr)) ? Number(stageStr) : 0,
+  };
+}
+
+function formatRealmStage(tt, realmIdx, stageIdx) {
+  const realms = tt?.core?.['kernel/realms']?.CANH_GIOI || [];
+  const rName = realms[realmIdx]?.ten || DEFAULT_REALM_NAMES[realmIdx] || `Cảnh giới ${realmIdx ?? 0}`;
+  if (!realmIdx || realmIdx <= 0) return rName;
+  const st = STAGE_LABELS[Math.max(0, Math.min(STAGE_LABELS.length - 1, Math.floor(stageIdx || 0)))];
+  return st ? `${rName} ${st}` : rName;
+}
+
+function buildCombatRuleSummary(meta = {}) {
+  const notes = [];
+  if (meta.tuChien) notes.push('Tử chiến (thua có nguy cơ bỏ mạng)');
+  else if (meta.coLuat && meta.khongGayThu) notes.push('Đấu có luật, không gây thù');
+  else if (meta.coLuat) notes.push('Đấu có luật');
+  else if (meta.khongGayThu) notes.push('Không gây thù');
+  if (meta.xuTri === false && !meta.tuChien) notes.push('không bị xử trí nếu thua');
+  if (Array.isArray(meta.allies) && meta.allies.length) {
+    const extraCount = meta.allies.reduce((sum, a) => sum + (Number(a?.so) || 1), 0);
+    if (extraCount > 0) notes.push(`kèm ${extraCount} đồng bọn`);
+  }
+  return notes.join(' · ');
+}
+
+export function buildEnemyTooltip(tt, enemy, meta = {}) {
   if (!enemy) return null;
   const realms = tt?.core?.['kernel/realms']?.CANH_GIOI || [];
-  const rName = realms[enemy.canh_gioi]?.ten || `Cảnh giới ${enemy.canh_gioi ?? 0}`;
-  const mucLabel = enemy.muc === 'boss' ? 'Thủ lĩnh' : enemy.muc === 'tinh_anh' ? 'Tinh anh' : 'Thường';
+  const rName = realms[enemy.canh_gioi]?.ten || DEFAULT_REALM_NAMES[enemy.canh_gioi] || `Cảnh giới ${enemy.canh_gioi ?? 0}`;
+  const mucVal = meta.muc || enemy.muc;
+  const mucLabel = mucVal === 'boss' ? 'Thủ lĩnh' : mucVal === 'tinh_anh' ? 'Tinh anh' : 'Thường';
   const he = Array.isArray(enemy.he) && enemy.he.length
     ? ` · Hệ ${enemy.he.map((h) => ELEM_LABEL[h] || h).join('/')}`
     : '';
@@ -424,7 +469,107 @@ export function buildEnemyTooltip(tt, enemy) {
     title: enemy.ten || enemy.id,
     meta: `Đối thủ giao đấu · ${rName} · ${mucLabel}${he}`,
     desc: (enemy.mo_ta || '').trim() || 'Chuẩn bị khí huyết và công pháp trước khi chạm trán.',
-    extra: '',
+    extra: buildCombatRuleSummary(meta),
+  };
+}
+
+/**
+ * Nhận diện mọi dạng đối thủ giao đấu trong 0.3.5k:
+ * 1) NPC ảo "@ao|slot|seat|name|title|gender|realm|stage"
+ * 2) NPC sống trong run.npc[id]
+ * 3) Mẫu kẻ địch trong content.enemies.get(id)
+ */
+export function resolveOpponent(tt, rawId, meta = {}) {
+  const id = String(rawId || '').trim();
+  if (!id) return null;
+
+  const mucLabel = meta.muc === 'boss' ? 'Thủ lĩnh' : meta.muc === 'tinh_anh' ? 'Tinh anh' : '';
+  const ruleSummary = buildCombatRuleSummary(meta);
+
+  // 1. NPC ảo @ao|...
+  const ao = parseVirtualNpcRef(id);
+  if (ao) {
+    const realmText = formatRealmStage(tt, ao.realm, ao.stage);
+    let placeName = '';
+    try {
+      const world = tt?.game?.env?.world;
+      if (ao.slot && world?.info) placeName = world.info(ao.slot)?.ten || '';
+    } catch {}
+    const shortLabel = `${ao.name} (${realmText})`;
+    const fullParts = [ao.name];
+    if (ao.title) fullParts.push(ao.title);
+    fullParts.push(realmText);
+    if (placeName) fullParts.push(placeName);
+    const metaParts = [ao.title || 'Tu sĩ', realmText];
+    if (mucLabel) metaParts.push(mucLabel);
+    if (placeName) metaParts.push(placeName);
+    return {
+      shortLabel,
+      fullLabel: fullParts.join(' · '),
+      color: meta.tuChien ? '#9b221c' : '#8c4b08',
+      tip: {
+        title: ao.name,
+        meta: metaParts.join(' · '),
+        desc: `${ao.gender === 'nu' ? 'Nữ tu' : 'Nam tu'} đại diện xuất chiến trong sự kiện này.`,
+        extra: ruleSummary,
+      },
+    };
+  }
+
+  // 2. NPC sống trong run.npc
+  const liveNpc = tt?.state?.()?.run?.npc?.[id];
+  if (liveNpc && typeof liveNpc === 'object') {
+    const fullName = liveNpc.ho && liveNpc.ten && !String(liveNpc.ten).startsWith(liveNpc.ho)
+      ? `${liveNpc.ho} ${liveNpc.ten}`
+      : (liveNpc.ten || liveNpc.ho_ten || id);
+    const realmText = formatRealmStage(tt, liveNpc.canhGioi ?? liveNpc.canh_gioi ?? 0, liveNpc.tieuCanhGioi ?? liveNpc.tieu_canh_gioi ?? 0);
+    const title = liveNpc.danhHieu || liveNpc.chucVu || '';
+    const metaParts = ['Tu sĩ', realmText];
+    if (title) metaParts.push(title);
+    if (mucLabel) metaParts.push(mucLabel);
+    const extras = [];
+    if (typeof liveNpc.haoCam === 'number') extras.push(`Hảo cảm hiện tại: ${Math.round(liveNpc.haoCam)}`);
+    if (ruleSummary) extras.push(ruleSummary);
+    return {
+      shortLabel: `${fullName} (${realmText})`,
+      fullLabel: [fullName, title, realmText].filter(Boolean).join(' · '),
+      color: meta.tuChien ? '#9b221c' : '#8c4b08',
+      tip: {
+        title: fullName,
+        meta: metaParts.join(' · '),
+        desc: (liveNpc.moTa || liveNpc.mo_ta || '').trim() || 'Nhân vật đang sinh sống trong thế giới tu tiên.',
+        extra: extras.join(' · '),
+      },
+    };
+  }
+
+  // 3. Kẻ địch tĩnh trong content.enemies
+  const foe = tt?.content?.enemies?.get?.(id);
+  if (foe) {
+    const realms = tt?.core?.['kernel/realms']?.CANH_GIOI || [];
+    const rName = realms[foe.canh_gioi]?.ten || DEFAULT_REALM_NAMES[foe.canh_gioi] || '';
+    const name = foe.ten || foe.id;
+    return {
+      shortLabel: rName ? `${name} (${rName})` : name,
+      fullLabel: [name, rName, mucLabel].filter(Boolean).join(' · '),
+      color: meta.tuChien ? '#9b221c' : '#8c4b08',
+      tip: buildEnemyTooltip(tt, foe, meta),
+    };
+  }
+
+  // 4. Fallback sạch (tuyệt đối không in mã thô @ao| hay {biến})
+  const cleanTen = typeof meta.ten === 'string' && !meta.ten.includes('{') && !meta.ten.startsWith('@') ? meta.ten.trim() : '';
+  const fallbackName = cleanTen || (!id.startsWith('@') && !id.includes('{') ? id : 'Đối thủ sự kiện');
+  return {
+    shortLabel: fallbackName,
+    fullLabel: [fallbackName, mucLabel].filter(Boolean).join(' · '),
+    color: meta.tuChien ? '#9b221c' : '#8c4b08',
+    tip: {
+      title: fallbackName,
+      meta: `Đối thủ giao đấu${mucLabel ? ` · ${mucLabel}` : ''}`,
+      desc: 'Cảnh giới và chiêu thức chỉ lộ rõ khi vào trận.',
+      extra: ruleSummary,
+    },
   };
 }
 

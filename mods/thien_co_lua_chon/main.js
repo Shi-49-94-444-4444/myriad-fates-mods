@@ -3,7 +3,7 @@ import { MOD_ID, loadCfg, saveCfg, analyzeChoice } from './lib/analyzer.js';
 import {
   resolveSummaryToken,
   buildStatCheckTooltip,
-  buildEnemyTooltip,
+  resolveOpponent,
   stripRichMarkers,
 } from './lib/glossary.js';
 
@@ -206,7 +206,7 @@ function appendSep(parent, sepText) {
         } catch {
           return;
         }
-        const res = analyzeChoice(preview);
+        const res = analyzeChoice(preview, ttApi);
         if (!res) return;
 
         const wrap = document.createElement('div');
@@ -233,7 +233,22 @@ function appendSep(parent, sepText) {
           hasPart = true;
         }
 
-        // 2. Mục thưởng / vật phẩm / chỉ số (lọc sạch ô vuông PUA, rê chuột xem mô tả vật phẩm & chỉ số)
+        // 2. Đối thủ giao đấu (giải mã sạch cả NPC ảo @ao|..., NPC sống lẫn yêu thú!)
+        if (res.combatEntries?.length) {
+          const first = res.combatEntries[0];
+          const opp = resolveOpponent(ttApi, first.id, first);
+          if (opp) {
+            if (hasPart) appendSep(main, ' | ');
+            appendSep(main, 'Địch: ');
+            main.append(makeHoverSpan(opp.shortLabel, opp.tip, opp.color));
+            if (res.combatRuleNote && !first.tuChien) {
+              appendSep(main, ` (${res.combatRuleNote})`);
+            }
+            hasPart = true;
+          }
+        }
+
+        // 3. Mục thưởng / hiệu ứng chính (lọc sạch ô vuông PUA, rê chuột xem mô tả vật phẩm & chỉ số)
         const shownRewards = (res.rawRewards || []).slice(0, 3);
         if (shownRewards.length) {
           if (hasPart) appendSep(main, ' | ');
@@ -248,18 +263,19 @@ function appendSep(parent, sepText) {
           hasPart = true;
         }
 
-        // 3. Kẻ địch nếu có giao chiến trực tiếp
-        if (res.enemyIds?.length) {
-          const foe = ttApi.content?.enemies?.get?.(res.enemyIds[0]);
-          if (foe) {
-            if (hasPart) appendSep(main, ' | ');
-            appendSep(main, 'Địch: ');
-            main.append(makeHoverSpan(foe.ten || foe.id, buildEnemyTooltip(ttApi, foe), '#8c4b08'));
-            hasPart = true;
-          }
+        // 4. Nếu có phần thưởng riêng khi thắng trận mà dòng chính còn gọn -> hé lộ gọn ngay trên dòng
+        if (res.onWinLines?.length && shownRewards.length < 2) {
+          if (hasPart) appendSep(main, ' | ');
+          appendSep(main, 'Thắng: ');
+          res.onWinLines.slice(0, 2).forEach((rawLine, idx) => {
+            if (idx > 0) appendSep(main, ', ');
+            const tok = resolveSummaryToken(rawLine, ttApi, res.itemIds);
+            if (tok) main.append(makeHoverSpan(tok.text, tok.tip, tok.color || '#255c35'));
+          });
+          hasPart = true;
         }
 
-        // 4. Lưu ý bẫy / thương thế (rê chuột xem giải thích)
+        // 5. Lưu ý bẫy / thương thế (rê chuột xem giải thích)
         if (res.trapsShown?.length) {
           if (hasPart) appendSep(main, ' | ');
           appendSep(main, 'Lưu ý: ');
@@ -271,7 +287,7 @@ function appendSep(parent, sepText) {
           hasPart = true;
         }
 
-        // 5. Dấu hiệu chuỗi duyên / nhân quả
+        // 6. Dấu hiệu chuỗi duyên / nhân quả
         const extras = [];
         if (cfg.showChainHint && res.chainNote) extras.push(res.chainNote);
         if (cfg.showChainHint && res.karmaNote) extras.push(res.karmaNote);
@@ -281,7 +297,7 @@ function appendSep(parent, sepText) {
         }
 
         if (!hasPart) {
-          appendSep(main, 'Không đổi tài nguyên trực tiếp');
+          appendSep(main, res.hasNarrativeOnly ? 'Hội thoại / diễn tiến tiếp' : 'Rời đi / không phát sinh thêm');
         }
 
         const moreBtn = document.createElement('button');
@@ -352,20 +368,35 @@ function renderChoiceDetail(popEl, ttApi, res) {
   addTokenSec(res.check ? 'Nhánh Thành công' : 'Kết quả nhận / mất', res.summary.success);
   addTokenSec('Nhánh Thành công một phần', res.summary.partial);
   addTokenSec('Nhánh Thất bại', res.summary.failure);
+  addTokenSec('Nếu thắng trận', res.onWinLines);
+  addTokenSec('Nếu thua trận', res.onLoseLines);
 
-  if (res.enemyIds?.length) {
+  if (res.combatEntries?.length) {
     const s = document.createElement('div');
     s.className = 'tclc-pop-sec';
     const h = document.createElement('div');
     h.className = 'tclc-pop-title';
     h.textContent = 'Đối thủ sẽ giao đấu';
     s.append(h);
-    for (const eid of res.enemyIds) {
-      const foe = ttApi.content?.enemies?.get?.(eid);
+    const seenOpp = new Set();
+    for (const ce of res.combatEntries) {
+      const key = `${ce.id}|${ce.muc}`;
+      if (seenOpp.has(key)) continue;
+      seenOpp.add(key);
+      const opp = resolveOpponent(ttApi, ce.id, ce);
       const d = document.createElement('div');
       d.append(document.createTextNode('• '));
-      if (foe) d.append(makeHoverSpan(foe.ten || eid, buildEnemyTooltip(ttApi, foe), '#8c4b08'));
-      else d.append(document.createTextNode(eid));
+      if (opp) {
+        d.append(makeHoverSpan(opp.fullLabel, opp.tip, opp.color));
+        const ruleTag = ce.tuChien
+          ? 'Tử chiến'
+          : (ce.coLuat && ce.khongGayThu ? 'Đấu có luật, không gây thù' : ce.coLuat ? 'Đấu có luật' : ce.khongGayThu ? 'Không gây thù' : '');
+        if (ruleTag) {
+          d.append(document.createTextNode(` (${ruleTag})`));
+        }
+      } else {
+        d.append(document.createTextNode('Đối thủ sự kiện'));
+      }
       s.append(d);
     }
     wrap.append(s);
