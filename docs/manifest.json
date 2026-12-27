@@ -1,7 +1,7 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
     "gameVersion":  "0.3.5k",
-    "updatedAt":  "2026-12-27 17:23",
+    "updatedAt":  "2026-12-27 18:08",
     "mods":  [
                  {
                      "order":  1,
@@ -134,12 +134,12 @@
                      "id":  "so_thuong_hoi",
                      "slug":  "so-thuong-hoi",
                      "name":  "Sổ Thương Hội \u0026 Chênh Lệch Giá Vùng",
-                     "version":  "1.6.0",
+                     "version":  "1.7.0",
                      "gameVersion":  "0.3.5k",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/so-thuong-hoi.zip",
-                     "size":  55082,
+                     "size":  54441,
                      "where":  "Nút Thương hội cạnh Nhân vật · Nút Giá bán cạnh Dọn túi · Vào Thành",
                      "summary":  "Xem tuyến buôn kèm cảnh báo bản đồ chưa mở/chưa vượt biển, tra chi tiết từng tiệm, tìm đồ toàn bản đồ và xem giá bán đồ trong túi."
                  },

@@ -568,14 +568,22 @@
 }
 
 /* =========================================================================
-   VIỀN LẤP LÁNH GỢI Ý MUA / BÁN TRONG TIỆM (.ui-trade) & TÚI ĐỒ (.bnv-tui)
-   5 màu ngữ nghĩa: Đỏ (Giá rẻ), Xanh lá (Bán lời), Vàng kim (Đột phá/Nâng cấp),
-   Xanh lam (Hợp hệ tu), Tím lưu ly (Luyện chế cần).
-   Chạy hoàn toàn trên GPU (opacity + transform) với nhịp chậm mượt, nối vòng liền mạch.
+   VIỀN LẤP LÁNH ĐỒ XỊN / CỰC HIẾM THEO ĐÚNG TÔNG MÀU PHẨM CẤP & CẢNH GIỚI
+   Chạy hoàn toàn trên GPU (opacity + transform) với nhịp chậm dịu, nối vòng liền mạch.
+   Tối ưu hiệu năng lưới Tiệm đông đồ bằng content-visibility: auto.
    ========================================================================= */
+.ui-trade-list .ui-item-tile-wrap {
+  content-visibility: auto;
+  contain-intrinsic-size: 62px 86px;
+}
+
+.ui-trade-list .ui-item-tile-wrap[data-sth-hidden="1"] {
+  display: none !important;
+}
+
 @keyframes sth-halo-breathe {
   0%, 100% { opacity: 0.24; }
-  50% { opacity: 0.86; }
+  50% { opacity: 0.88; }
 }
 
 @keyframes sth-sheen-glide {
@@ -599,16 +607,16 @@
   }
 }
 
-[data-ui="item_tile"][data-sth-hl] {
+[data-ui="item_tile"][data-sth-tier] {
   position: relative;
   border-color: var(--sth-hl-b) !important;
   box-shadow:
     0 0 0 2px var(--sth-hl-b),
-    inset 0 0 5px var(--sth-hl-in);
+    inset 0 0 6px var(--sth-hl-in);
   z-index: 1;
 }
 
-[data-ui="item_tile"][data-sth-hl]::before {
+[data-ui="item_tile"][data-sth-tier]::before {
   content: "";
   position: absolute;
   inset: -2px;
@@ -616,12 +624,12 @@
   pointer-events: none;
   box-shadow:
     0 0 0 1px var(--sth-hl-b2),
-    0 0 11px 2px var(--sth-hl-g2);
+    0 0 12px 2px var(--sth-hl-g2);
   will-change: opacity;
   animation: sth-halo-breathe 5.8s ease-in-out infinite;
 }
 
-[data-ui="item_tile"][data-sth-hl]::after {
+[data-ui="item_tile"][data-sth-tier]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -631,124 +639,198 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--sth-hl-sheen, rgba(255, 255, 255, 0.42)) 50%,
+    var(--sth-hl-sheen, rgba(255, 255, 255, 0.45)) 50%,
     transparent 100%
   );
   will-change: transform, opacity;
   animation: sth-sheen-glide 7.4s ease-in-out infinite;
 }
 
-[data-ui="item_tile"][data-sth-hl="buy_cheap"] {
-  --sth-hl-b: #dc2626;
-  --sth-hl-b2: #f43f5e;
-  --sth-hl-g1: rgba(220, 38, 38, 0.48);
-  --sth-hl-g2: rgba(244, 63, 94, 0.85);
-  --sth-hl-in: rgba(220, 38, 38, 0.16);
-  --sth-hl-in2: rgba(251, 113, 133, 0.3);
-  --sth-hl-sheen: rgba(255, 232, 235, 0.48);
+/* Hoàng phẩm (Luyện Khí) — Ngọc bích rực nâng từ #4f8a3c */
+[data-ui="item_tile"][data-sth-tier="g2"] {
+  --sth-hl-b: #16a34a;
+  --sth-hl-b2: #4ade80;
+  --sth-hl-g2: rgba(34, 197, 94, 0.78);
+  --sth-hl-in: rgba(34, 197, 94, 0.18);
+  --sth-hl-sheen: rgba(220, 252, 231, 0.56);
 }
 
-[data-ui="item_tile"][data-sth-hl="sell_good"] {
-  --sth-hl-b: #15803d;
-  --sth-hl-b2: #22c55e;
-  --sth-hl-g1: rgba(21, 128, 61, 0.48);
-  --sth-hl-g2: rgba(34, 197, 94, 0.85);
-  --sth-hl-in: rgba(21, 128, 61, 0.16);
-  --sth-hl-in2: rgba(74, 222, 128, 0.3);
-  --sth-hl-sheen: rgba(220, 252, 231, 0.48);
+/* Huyền phẩm (Trúc Cơ) — Lam băng nâng từ #4a68a6 */
+[data-ui="item_tile"][data-sth-tier="g3"] {
+  --sth-hl-b: #2563eb;
+  --sth-hl-b2: #60a5fa;
+  --sth-hl-g2: rgba(59, 130, 246, 0.8);
+  --sth-hl-in: rgba(59, 130, 246, 0.18);
+  --sth-hl-sheen: rgba(219, 234, 254, 0.58);
 }
 
-[data-ui="item_tile"][data-sth-hl="upgrade"] {
+/* Địa phẩm (Kết Đan) — Tím lưu ly nâng từ #7a4ba3 */
+[data-ui="item_tile"][data-sth-tier="g4"] {
+  --sth-hl-b: #9333ea;
+  --sth-hl-b2: #c084fc;
+  --sth-hl-g2: rgba(168, 85, 247, 0.82);
+  --sth-hl-in: rgba(147, 51, 234, 0.18);
+  --sth-hl-sheen: rgba(243, 232, 255, 0.58);
+}
+
+/* Thiên phẩm (Nguyên Anh) — Kim dương nâng từ #c9661a */
+[data-ui="item_tile"][data-sth-tier="g5"] {
   --sth-hl-b: #d97706;
+  --sth-hl-b2: #fbbf24;
+  --sth-hl-g2: rgba(245, 158, 11, 0.86);
+  --sth-hl-in: rgba(217, 119, 6, 0.2);
+  --sth-hl-sheen: rgba(254, 249, 195, 0.62);
+}
+
+/* Tiên phẩm (Hóa Thần) — Hồng sen lưu quang nâng từ #c64a96 */
+[data-ui="item_tile"][data-sth-tier="g6"] {
+  --sth-hl-b: #db2777;
+  --sth-hl-b2: #f472b6;
+  --sth-hl-g2: rgba(236, 72, 153, 0.86);
+  --sth-hl-in: rgba(219, 39, 119, 0.2);
+  --sth-hl-sheen: rgba(252, 231, 243, 0.62);
+}
+
+/* Thần phẩm — Chu sa ánh kim nâng từ #b52a24 */
+[data-ui="item_tile"][data-sth-tier="g7"] {
+  --sth-hl-b: #dc2626;
   --sth-hl-b2: #f59e0b;
-  --sth-hl-g1: rgba(217, 119, 6, 0.52);
-  --sth-hl-g2: rgba(251, 191, 36, 0.92);
-  --sth-hl-in: rgba(217, 119, 6, 0.18);
-  --sth-hl-in2: rgba(252, 211, 77, 0.34);
-  --sth-hl-sheen: rgba(255, 250, 220, 0.56);
+  --sth-hl-g2: rgba(239, 68, 68, 0.88);
+  --sth-hl-in: rgba(220, 38, 38, 0.22);
+  --sth-hl-sheen: rgba(254, 240, 138, 0.65);
 }
 
-[data-ui="item_tile"][data-sth-hl="build_match"] {
-  --sth-hl-b: #0284c7;
-  --sth-hl-b2: #38bdf8;
-  --sth-hl-g1: rgba(2, 132, 199, 0.45);
-  --sth-hl-g2: rgba(56, 189, 248, 0.84);
-  --sth-hl-in: rgba(2, 132, 199, 0.15);
-  --sth-hl-in2: rgba(125, 211, 252, 0.28);
-  --sth-hl-sheen: rgba(224, 242, 254, 0.48);
-}
-
-[data-ui="item_tile"][data-sth-hl="craft_need"] {
+/* Nghịch Thiên — Tím ngân tinh vân nâng từ #8a4fc0 */
+[data-ui="item_tile"][data-sth-tier="g8"] {
   --sth-hl-b: #7c3aed;
-  --sth-hl-b2: #a855f7;
-  --sth-hl-g1: rgba(124, 58, 237, 0.46);
-  --sth-hl-g2: rgba(192, 132, 252, 0.85);
-  --sth-hl-in: rgba(124, 58, 237, 0.15);
-  --sth-hl-in2: rgba(216, 180, 254, 0.3);
-  --sth-hl-sheen: rgba(243, 232, 255, 0.48);
+  --sth-hl-b2: #e879f9;
+  --sth-hl-g2: rgba(192, 132, 252, 0.9);
+  --sth-hl-in: rgba(124, 58, 237, 0.22);
+  --sth-hl-sheen: rgba(250, 232, 255, 0.68);
+}
+
+/* Mod 7: Thánh phẩm (vàng kim rực), Chí Bảo (xích hồng kim), Đạo Bảo (ngọc lam vô cực) */
+[data-ui="item_tile"][data-sth-tier="g9"] {
+  --sth-hl-b: #ca8a04;
+  --sth-hl-b2: #fde047;
+  --sth-hl-g2: rgba(234, 179, 8, 0.9);
+  --sth-hl-in: rgba(202, 138, 4, 0.22);
+  --sth-hl-sheen: rgba(254, 252, 232, 0.7);
+}
+
+[data-ui="item_tile"][data-sth-tier="g10"] {
+  --sth-hl-b: #e11d48;
+  --sth-hl-b2: #fda4af;
+  --sth-hl-g2: rgba(244, 63, 94, 0.9);
+  --sth-hl-in: rgba(225, 29, 72, 0.22);
+  --sth-hl-sheen: rgba(255, 228, 230, 0.7);
+}
+
+[data-ui="item_tile"][data-sth-tier="g11"] {
+  --sth-hl-b: #0d9488;
+  --sth-hl-b2: #5eead4;
+  --sth-hl-g2: rgba(20, 184, 166, 0.92);
+  --sth-hl-in: rgba(13, 148, 136, 0.24);
+  --sth-hl-sheen: rgba(204, 251, 241, 0.72);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-ui="item_tile"][data-sth-hl]::before {
+  [data-ui="item_tile"][data-sth-tier]::before {
     animation: none;
     opacity: 0.55;
   }
-  [data-ui="item_tile"][data-sth-hl]::after {
+  [data-ui="item_tile"][data-sth-tier]::after {
     display: none;
   }
 }
 
-/* Thanh chú thích 5 màu gọn ngay đầu lưới Tiệm */
-.sth-hl-legend {
+/* Tách dropdown Sắp xếp trong Tiệm thành thanh nút bấm 1 chạm + nút lọc nhanh theo tab */
+.ui-trade-filters > .ui-select.sth-sort-native-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.sth-shop-quickbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 10px;
-  padding: 4px 8px;
-  margin-bottom: 6px;
-  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
-  border-radius: 3px;
-  background: rgba(255, 252, 244, 0.68);
-  font-size: calc(11.5px * var(--co-chu, 1));
-  color: var(--ui-ink, #2b2b2b);
+  padding: 4px 0 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.14));
 }
 
-.sth-hl-legend-items {
+.sth-qgroup {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 4px;
 }
 
-.sth-hl-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.sth-qlabel {
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: #5c5243;
   font-weight: 600;
-  white-space: nowrap;
+  margin-right: 2px;
 }
 
-.sth-hl-swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
+.sth-qbtn {
+  padding: 2px 8px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.28));
   border-radius: 2px;
-  border: 1.5px solid currentColor;
-  box-shadow: 0 0 5px currentColor;
-  flex: none;
-}
-
-.sth-hl-key.is-buy_cheap { color: #b91c1c; }
-.sth-hl-key.is-sell_good { color: #15803d; }
-.sth-hl-key.is-upgrade { color: #b45309; }
-.sth-hl-key.is-build_match { color: #0369a1; }
-.sth-hl-key.is-craft_need { color: #6d28d9; }
-
-.sth-hl-off-txt {
-  color: #575044;
-}
-
-.sth-hl-toggle {
+  background: var(--ui-paper, #f7f1e1);
+  color: var(--ui-ink, #2b2b2b);
+  font: inherit;
+  font-size: calc(12px * var(--co-chu, 1));
+  line-height: 1.35;
+  cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.sth-qbtn:hover {
+  border-color: var(--ui-accent, #7a1f1a);
+  color: var(--ui-accent, #7a1f1a);
+}
+
+.sth-qbtn.is-on {
+  background: var(--ui-accent, #7a1f1a);
+  border-color: var(--ui-accent, #7a1f1a);
+  color: var(--giay, #f7f1e1);
+  font-weight: 600;
+}
+
+.sth-qbtn.is-good.is-on {
+  background: #166534;
+  border-color: #166534;
+  color: #f0fdf4;
+}
+
+.sth-qbtn.is-deal.is-on {
+  background: #9f1239;
+  border-color: #9f1239;
+  color: #fff1f2;
+}
+
+.sth-qbtn.is-elite.is-on {
+  background: #92400e;
+  border-color: #92400e;
+  color: #fffbeb;
+}
+
+body.sth-picking-sort .ui-option-list {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.sth-qbtn:focus-visible {
+  outline: 1px dashed var(--ui-accent, #7a1f1a);
+  outline-offset: 2px;
 }

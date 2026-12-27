@@ -1,12 +1,12 @@
 id: so_thuong_hoi
 name: Sổ Thương Hội & Chênh Lệch Giá Vùng
-version: 1.6.0
+version: 1.7.0
 api_version: 1
 game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Tìm tuyến buôn và nơi bán đồ trong túi có đủ vốn thu mua thực tế, sắp xếp theo lời thực/vốn tiệm/thời gian đi, hiện thời gian di chuyển kèm xác nhận khi đi xa, tra hàng từng tiệm và tô viền lấp lánh 5 màu dịu mắt trong Tiệm & Túi đồ. Không khóa Tỉ thí.
+  Tuyến buôn & nơi bán đồ trong túi có lọc vốn tiệm thực tế, sắp xếp nhanh, hiện thời gian đi kèm xác nhận đi xa; tách hộp Sắp xếp trong Tiệm thành nút 1 chạm + lọc Giảm giá/Giá tốt/Đồ xịn tức thì (O(1)) và viền lấp lánh đúng màu phẩm cấp cho đồ cực hiếm & top bậc cảnh giới. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js
