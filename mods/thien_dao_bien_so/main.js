@@ -68,7 +68,9 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     }
 
     let btn = group.querySelector(`button[data-nav-id="${id}"]`);
+    let added = false;
     if (!btn) {
+      added = true;
       btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hud-mod-nav-btn' + (isPrimary ? ' is-primary-nav' : '');
@@ -96,12 +98,14 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     }
     if (typeof ResizeObserver === 'function' && !bar.dataset.modNavRo) {
       bar.dataset.modNavRo = '1';
-      const ro = new ResizeObserver(schedule);
+      const onResize = () => syncLayout(hudPhai, bar, group);
+      const ro = new ResizeObserver(onResize);
       ro.observe(bar);
       const leftCol = document.querySelector('#hud .hud-trai');
       if (leftCol) ro.observe(leftCol);
+      window.addEventListener('resize', onResize);
     }
-    syncLayout(hudPhai, bar, group);
+    if (added) syncLayout(hudPhai, bar, group);
   };
 
   let queued = false;
@@ -116,7 +120,6 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
 
   const obs = new MutationObserver(schedule);
   obs.observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('resize', schedule);
   inject();
 }
 

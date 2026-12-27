@@ -15,6 +15,7 @@ import {
   checkStorageLockReason,
 } from './lib/settings.js';
 import { installBoot } from './lib/actions.js';
+import { initBatchModUpdater } from './lib/mod_updater.js';
 
 const BASE_CANH_GIOI = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần'];
 function getRealmNames(tt) {
@@ -116,6 +117,8 @@ let lastSeed = null;
       lastSeed = null;
       syncWithRun();
     });
+
+    initBatchModUpdater(tt);
 
     let wideModal = null;
     const openWideModal = () => {

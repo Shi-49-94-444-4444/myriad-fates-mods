@@ -1,8 +1,8 @@
 id: thien_dao_chinh_sua
 name: Thiên Đạo Chỉnh Sửa
-version: 1.2.0
+version: 1.2.1
 api_version: 1
-game_version: "0.3.5i"
+game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |

@@ -248,3 +248,66 @@
   border-color: var(--giay, #f7f1e1);
 }
 .hud-phai > .hud-mod-nav-group .hud-mod-nav-btn:focus-visible { outline: 1px dashed var(--chu-do, #7a1f1a); outline-offset: 2px; }
+
+/* Thanh cập nhật hàng loạt trong màn hình Mods + thông báo tự động cập nhật */
+.vk-upd-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 6px 0 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.24));
+  border-left: 3px solid var(--chu-do, #7a1f1a);
+  background: var(--ui-surface, rgba(255, 252, 244, 0.78));
+  border-radius: 3px;
+  font-size: calc(12.5px * var(--co-chu, 1));
+}
+.vk-upd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vk-upd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  min-height: 28px;
+  padding: 4px 11px;
+  font: inherit;
+  font-size: calc(12.5px * var(--co-chu, 1));
+  line-height: 1.2;
+  color: var(--muc, #2b2b2b);
+  background: var(--giay, #f7f1e1);
+  border: 1px solid var(--vien-muc, rgba(43, 43, 43, 0.35));
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.vk-upd-btn:hover:not(:disabled) { color: var(--chu-do, #7a1f1a); border-color: var(--chu-do, #7a1f1a); }
+.vk-upd-btn[hidden] { display: none !important; }
+.vk-upd-btn.is-primary { background: var(--chu-do, #7a1f1a); color: var(--giay, #f7f1e1); border-color: var(--chu-do, #7a1f1a); font-weight: 600; }
+.vk-upd-btn.is-primary:hover:not(:disabled) { background: #5e1713; border-color: #5e1713; color: var(--giay, #f7f1e1); }
+.vk-upd-btn:disabled { opacity: 0.48; cursor: default; }
+.vk-upd-auto { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; cursor: pointer; color: var(--muc, #2b2b2b); user-select: none; white-space: nowrap; }
+.vk-upd-status { color: var(--ui-ink-soft, #5f584c); font-size: calc(12px * var(--co-chu, 1)); }
+.vk-auto-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 220;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(680px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border: 1px solid var(--chu-do, #7a1f1a);
+  border-left: 4px solid var(--chu-do, #7a1f1a);
+  background: var(--giay, #f7f1e1);
+  color: var(--muc, #2b2b2b);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  border-radius: 3px;
+  font-size: calc(13px * var(--co-chu, 1));
+}
+.vk-auto-txt { flex: 1 1 220px; }

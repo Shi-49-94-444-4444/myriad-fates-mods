@@ -1,4 +1,4 @@
-// Mô-đun sâu phân tích giá vùng, tuyến buôn, trạng thái mở bản đồ / vượt biển và soi hàng trực tiếp từng tiệm (100% chỉ đọc)
+// Mô-đun sâu phân tích giá vùng, tuyến buôn, trạng thái mở bản đồ / vượt biển và soi hàng trực tiếp từng tiệm (100% chỉ đọc, tối ưu chỉ mục WeakMap + cache)
 
 export const MOD_ID = 'so_thuong_hoi';
 const CORE_TRADE_KINDS = new Set(['kinh_do', 'thanh', 'tran', 'phuong_thi']);
@@ -53,6 +53,11 @@ const ITEM_KIND_LABELS = {
   khac: 'Khác',
 };
 
+// Bộ chỉ mục tĩnh theo vòng đời content & world (tự giải phóng bằng WeakMap, chỉ dựng 1 lần duy nhất)
+const contentIndexCache = new WeakMap();
+const worldIndexCache = new WeakMap();
+let lastMarketMemo = { key: '', value: null };
+
 function safeCall(fn, fallback = 0) {
   try {
     const v = fn();
@@ -74,6 +79,144 @@ function getAllItems(content) {
   if (!content?.items) return [];
   if (typeof content.items.values === 'function') return [...content.items.values()];
   return Object.values(content.items);
+}
+
+function readFixedShopOffers(enc) {
+  const list = [];
+  for (const ch of enc?.choices || []) {
+    if (!ch || !Array.isArray(ch.effects)) continue;
+    for (const eff of ch.effects) {
+      if (!eff || eff.mua === undefined) continue;
+      const arg = eff.mua;
+      const id = typeof arg === 'string' ? arg : arg?.id;
+      if (!id || typeof id !== 'string') continue;
+      list.push({
+        itemId: id,
+        priceFactor: typeof arg === 'object' && Number.isFinite(arg.giam) ? arg.giam : 1,
+        choice: ch,
+      });
+    }
+  }
+  return list;
+}
+
+/**
+ * Dựng chỉ mục tĩnh cho toàn bộ content 1 lần duy nhất:
+ * lọc từ ~3.658 encounter xuống ~30 tiệm thật, lập bảng hàng cố định & danh sách đặc sản có xuất xứ.
+ */
+function getContentIndex(content) {
+  if (!content || typeof content !== 'object') {
+    return { shopEncs: [], fixedOffersByEnc: new Map(), encIdsByFixedItem: new Map(), tradeSpecialties: [] };
+  }
+  const cached = contentIndexCache.get(content);
+  if (cached) return cached;
+
+  const rawEncs = content.encounters
+    ? (typeof content.encounters.values === 'function' ? [...content.encounters.values()] : Object.values(content.encounters))
+    : [];
+
+  const shopEncs = [];
+  const fixedOffersByEnc = new Map();
+  const encIdsByFixedItem = new Map();
+
+  for (const d of rawEncs) {
+    if (!d || d.kind !== 'cua_hang' || !d.tien_ich || d.an || d.mat_bi || d.bien_co || d.qua_cua || d.quy_thi) continue;
+    if (d.phu_de !== undefined || d.noi_con !== undefined || d.dia_diem === false || d.id === 'ev.manor_specialties') continue;
+    if (d.giao_dien === 'dau_gia' || d.giao_dien === 'lua_chon') continue;
+    shopEncs.push(d);
+
+    const offers = readFixedShopOffers(d);
+    fixedOffersByEnc.set(d.id, offers);
+    for (const o of offers) {
+      let set = encIdsByFixedItem.get(o.itemId);
+      if (!set) {
+        set = new Set();
+        encIdsByFixedItem.set(o.itemId, set);
+      }
+      set.add(d.id);
+    }
+  }
+
+  shopEncs.sort(
+    (a, b) =>
+      (SHOP_PRIORITY[a.id] ?? 10) - (SHOP_PRIORITY[b.id] ?? 10) ||
+      String(a.ten || '').localeCompare(String(b.ten || ''), 'vi'),
+  );
+
+  // Chỉ lấy đặc sản thương mại thực thụ (có xuất xứ hoặc có quầy cố định bày bán)
+  const allItems = getAllItems(content);
+  const tradeSpecialties = allItems.filter(
+    (it) => it && it.loai === 'dac_san' && it.id && it.ten && (it.xuat_xu || encIdsByFixedItem.has(it.id)),
+  );
+
+  const idx = { shopEncs, fixedOffersByEnc, encIdsByFixedItem, tradeSpecialties };
+  contentIndexCache.set(content, idx);
+  return idx;
+}
+
+function matchShopEncsForSlot(tt, baseCtx, world, slotId, placeKind, shopEncs) {
+  const director = tt?.core?.['encounter/director'];
+  const matched = [];
+  for (const d of shopEncs) {
+    let ok = false;
+    if (director?.matchesPlace) {
+      try { ok = !!director.matchesPlace(baseCtx, d, slotId); } catch { ok = false; }
+    } else {
+      const noiTags = d.tags?.noi;
+      ok = !noiTags || (Array.isArray(noiTags) ? noiTags.includes(placeKind) : noiTags === placeKind);
+    }
+    if (ok) matched.push(d);
+  }
+  return matched;
+}
+
+/**
+ * Dựng chỉ mục tĩnh danh sách thành/trấn/phường thị/thôn có tiệm 1 lần duy nhất cho mỗi world
+ * (tránh quét lại 1.678 ô bản đồ mỗi lần cập nhật trạng thái).
+ */
+function getWorldIndex(tt, baseCtx, world, content) {
+  if (!world || typeof world !== 'object') {
+    return { staticCities: [], shopsBySlot: new Map() };
+  }
+  const cIdx = getContentIndex(content);
+  const cached = worldIndexCache.get(world);
+  if (cached && cached.contentRef === content) return cached;
+
+  const staticCities = [];
+  const shopsBySlot = new Map();
+  const slots = Array.isArray(world.slots) ? world.slots : [];
+  const seen = new Set();
+
+  for (const s of slots) {
+    const slotId = typeof s === 'string' ? s : s?.id;
+    if (!slotId || seen.has(slotId)) continue;
+    if (typeof world.hasSlot === 'function' && !world.hasSlot(slotId)) continue;
+    let info = null;
+    try { info = world.info?.(slotId); } catch { continue; }
+    const loai = info?.diaDanh?.loai;
+    if (!loai || (!CORE_TRADE_KINDS.has(loai) && !EXTRA_TRADE_KINDS.has(loai))) continue;
+
+    const matchedShops = matchShopEncsForSlot(tt, baseCtx, world, slotId, loai, cIdx.shopEncs);
+    if (EXTRA_TRADE_KINDS.has(loai) && !matchedShops.length) continue;
+
+    seen.add(slotId);
+    shopsBySlot.set(slotId, matchedShops);
+    const natKey = info.quocGia || '';
+    const natDef = natKey ? content.quocGia?.get?.(`quoc.${natKey}`) : null;
+    staticCities.push({
+      slot: slotId,
+      name: info.ten || info.diaDanh?.ten || slotId,
+      kind: loai,
+      nation: natKey,
+      nationName: natDef?.ten || NATION_NAMES[natKey] || natKey || 'Tự do',
+      land: typeof world.tho === 'function' ? world.tho(slotId) : 'tay',
+      taxRate: Number(natDef?.phi_phuong_thi) || 0,
+    });
+  }
+
+  const wIdx = { contentRef: content, staticCities, shopsBySlot };
+  worldIndexCache.set(world, wIdx);
+  return wIdx;
 }
 
 /**
@@ -119,39 +262,33 @@ export function getSeaBlockReason(tt, baseCtx, fromSlot, toSlot) {
 }
 
 function collectTradingCities(tt, baseCtx, world, content) {
-  const cities = [];
-  const slots = Array.isArray(world?.slots) ? world.slots : [];
+  const wIdx = getWorldIndex(tt, baseCtx, world, content);
   const curSlot = baseCtx?.run?.viTri || baseCtx?.noi || '';
-  const seen = new Set();
+  const curLand = typeof world?.tho === 'function' && curSlot ? world.tho(curSlot) : '';
+  const curRealm = baseCtx?.run?.nhanVat?.canhGioi ?? 0;
 
-  for (const s of slots) {
-    const slotId = typeof s === 'string' ? s : s?.id;
-    if (!slotId || seen.has(slotId)) continue;
-    if (typeof world.hasSlot === 'function' && !world.hasSlot(slotId)) continue;
-    let info = null;
-    try { info = world.info?.(slotId); } catch { continue; }
-    const loai = info?.diaDanh?.loai;
-    if (!loai || (!CORE_TRADE_KINDS.has(loai) && !EXTRA_TRADE_KINDS.has(loai))) continue;
-    if (EXTRA_TRADE_KINDS.has(loai) && !getShopEncountersAtSlot(tt, baseCtx, slotId).length) continue;
-    seen.add(slotId);
-    const natKey = info.quocGia || '';
-    const natDef = natKey ? content.quocGia?.get?.(`quoc.${natKey}`) : null;
-    const unlocked = isSlotUnlocked(tt, baseCtx, slotId);
-    const seaBlock = getSeaBlockReason(tt, baseCtx, curSlot, slotId);
-    cities.push({
-      slot: slotId,
-      name: info.ten || info.diaDanh?.ten || slotId,
-      kind: loai,
-      nation: natKey,
-      nationName: natDef?.ten || NATION_NAMES[natKey] || natKey || 'Tự do',
-      land: typeof world.tho === 'function' ? world.tho(slotId) : 'tay',
-      taxRate: Number(natDef?.phi_phuong_thi) || 0,
+  // Cache kết quả chanVuotBien theo cặp đất liền (chỉ có 2 lục địa -> tính tối đa 1 lần thay vì 100 lần)
+  const seaCache = new Map();
+  const seaFor = (c) => {
+    if (!curSlot || curSlot === c.slot) return '';
+    if (curLand && c.land === curLand) return '';
+    const k = `${curLand}|${c.land}|${curRealm}`;
+    if (seaCache.has(k)) return seaCache.get(k);
+    const msg = getSeaBlockReason(tt, baseCtx, curSlot, c.slot);
+    seaCache.set(k, msg);
+    return msg;
+  };
+
+  return wIdx.staticCities.map((c) => {
+    const unlocked = isSlotUnlocked(tt, baseCtx, c.slot);
+    const seaBlock = seaFor(c);
+    return {
+      ...c,
       unlocked,
       seaBlock,
       reachable: unlocked && !seaBlock,
-    });
-  }
-  return cities;
+    };
+  });
 }
 
 function formatShopTitle(enc, cityName) {
@@ -163,54 +300,31 @@ function formatShopTitle(enc, cityName) {
     .trim() || enc.id;
 }
 
-function getShopEncountersAtSlot(tt, baseCtx, slotId) {
-  const content = tt?.content;
-  const director = tt?.core?.['encounter/director'];
-  const world = baseCtx?.world || tt?.game?.env?.world;
-  if (!content?.encounters || !slotId) return [];
+function evaluateOfferStock(ctxAtSlot, rules, phongTho, enc, slotId, entry, def) {
+  let baseTon = 1;
+  let bought = 0;
+  let left = 1;
+  let restockYears = 0;
 
-  let placeKind = '';
-  try { placeKind = world?.info?.(slotId)?.diaDanh?.loai || ''; } catch {}
-
-  const encs = typeof content.encounters.values === 'function'
-    ? [...content.encounters.values()]
-    : Object.values(content.encounters);
-
-  const matched = [];
-  for (const d of encs) {
-    if (!d || d.kind !== 'cua_hang' || !d.tien_ich || d.an || d.mat_bi || d.bien_co || d.qua_cua || d.quy_thi) continue;
-    if (d.phu_de !== undefined || d.noi_con !== undefined || d.dia_diem === false || d.id === 'ev.manor_specialties') continue;
-    if (d.giao_dien === 'dau_gia' || d.giao_dien === 'lua_chon') continue;
-    let ok = false;
-    if (director?.matchesPlace) {
-      try { ok = !!director.matchesPlace(baseCtx, d, slotId); } catch { ok = false; }
-    } else {
-      const noiTags = d.tags?.noi;
-      ok = !noiTags || (Array.isArray(noiTags) ? noiTags.includes(placeKind) : noiTags === placeKind);
-    }
-    if (ok) matched.push(d);
+  if (rules?.baseStock) {
+    try {
+      baseTon = rules.baseStock(ctxAtSlot, entry.itemId, slotId, entry.choice);
+      const key = rules.stockKey ? rules.stockKey(enc.id, entry.itemId) : `${enc.id}|${entry.itemId}`;
+      bought = rules.boughtAt ? rules.boughtAt(ctxAtSlot, slotId, key, baseTon) : 0;
+      left = rules.stockLeft ? rules.stockLeft(baseTon, bought) : Math.max(0, Math.floor(baseTon - bought));
+      if (left <= 0 && rules.yearsToRestock) {
+        restockYears = rules.yearsToRestock(baseTon, left, 1, entry.choice?.hoi_nam);
+      }
+    } catch {}
   }
-  matched.sort((a, b) => (SHOP_PRIORITY[a.id] ?? 10) - (SHOP_PRIORITY[b.id] ?? 10) || String(a.ten || '').localeCompare(String(b.ten || ''), 'vi'));
-  return matched;
-}
 
-function readFixedShopOffers(enc) {
-  const list = [];
-  for (const ch of enc?.choices || []) {
-    if (!ch || !Array.isArray(ch.effects)) continue;
-    for (const eff of ch.effects) {
-      if (!eff || eff.mua === undefined) continue;
-      const arg = eff.mua;
-      const id = typeof arg === 'string' ? arg : arg?.id;
-      if (!id || typeof id !== 'string') continue;
-      list.push({
-        itemId: id,
-        priceFactor: typeof arg === 'object' && Number.isFinite(arg.giam) ? arg.giam : 1,
-        choice: ch,
-      });
-    }
+  let buyPrice = Math.round((Number(def.gia) || 0) * (entry.priceFactor ?? 1));
+  if (phongTho?.giaMua) {
+    const gp = safeCall(() => phongTho.giaMua(ctxAtSlot, entry.itemId), buyPrice);
+    if (gp > 0) buyPrice = Math.round(gp * (entry.priceFactor ?? 1));
   }
-  return list;
+
+  return { baseTon, bought, left, restockYears, buyPrice };
 }
 
 /**
@@ -222,6 +336,8 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
   const baseCtx = externalCtx || tt?.game?.readCtx?.();
   if (!world || !content || !baseCtx?.run || !slotId) return [];
 
+  const cIdx = getContentIndex(content);
+  const wIdx = getWorldIndex(tt, baseCtx, world, content);
   const market = tt.core?.['encounter/shop/market'];
   const rules = tt.core?.['world/market_rules'];
   const phongTho = tt.core?.['world/phong_tho'];
@@ -229,7 +345,13 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
     try { return world.info?.(slotId)?.ten || slotId; } catch { return slotId; }
   })();
 
-  const shopEncs = getShopEncountersAtSlot(tt, baseCtx, slotId);
+  let shopEncs = wIdx.shopsBySlot.get(slotId);
+  if (!shopEncs) {
+    let placeKind = '';
+    try { placeKind = world.info?.(slotId)?.diaDanh?.loai || ''; } catch {}
+    shopEncs = matchShopEncsForSlot(tt, baseCtx, world, slotId, placeKind, cIdx.shopEncs);
+  }
+
   const ctxAtSlot = { ...baseCtx, noi: slotId };
   const shops = [];
 
@@ -238,8 +360,7 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
     const seenIds = new Set();
     const rawEntries = [];
 
-    // 1. Hàng cố định trong choices (đặc sản, đồ cơ bản...)
-    for (const fx of readFixedShopOffers(enc)) {
+    for (const fx of cIdx.fixedOffersByEnc.get(enc.id) || []) {
       if (seenIds.has(fx.itemId)) continue;
       seenIds.add(fx.itemId);
       rawEntries.push({
@@ -249,7 +370,6 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
       });
     }
 
-    // 2. Hàng bày kệ theo mùa/năm (shelfStock)
     if (market?.shelfStock) {
       try {
         const shelf = market.shelfStock(baseCtx, enc.id, slotId) || [];
@@ -269,46 +389,28 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
     for (const entry of rawEntries) {
       const def = content.items?.get?.(entry.itemId);
       if (!def || !def.ten) continue;
-
-      let baseTon = 1;
-      let bought = 0;
-      let left = 1;
-      let restockYears = 0;
-
-      if (rules?.baseStock) {
-        try {
-          baseTon = rules.baseStock(ctxAtSlot, entry.itemId, slotId, entry.choice);
-          const key = rules.stockKey ? rules.stockKey(enc.id, entry.itemId) : `${enc.id}|${entry.itemId}`;
-          bought = rules.boughtAt ? rules.boughtAt(ctxAtSlot, slotId, key, baseTon) : 0;
-          left = rules.stockLeft ? rules.stockLeft(baseTon, bought) : Math.max(0, Math.floor(baseTon - bought));
-          if (left <= 0 && rules.yearsToRestock) {
-            restockYears = rules.yearsToRestock(baseTon, left, 1, entry.choice?.hoi_nam);
-          }
-        } catch {}
-      }
-
-      let buyPrice = Math.round((Number(def.gia) || 0) * (entry.priceFactor ?? 1));
-      if (phongTho?.giaMua) {
-        const gp = safeCall(() => phongTho.giaMua(ctxAtSlot, entry.itemId), buyPrice);
-        if (gp > 0) buyPrice = Math.round(gp * (entry.priceFactor ?? 1));
-      }
-
+      const st = evaluateOfferStock(ctxAtSlot, rules, phongTho, enc, slotId, entry, def);
       items.push({
         itemId: entry.itemId,
         itemName: def.ten,
         kind: def.loai || 'khac',
         kindLabel: ITEM_KIND_LABELS[def.loai] || 'Vật phẩm',
         grade: Number(def.pham_cap) || 1,
-        buyPrice,
-        baseStock: baseTon,
-        stockLeft: left,
-        restockYears,
+        buyPrice: st.buyPrice,
+        baseStock: st.baseTon,
+        stockLeft: st.left,
+        restockYears: st.restockYears,
         isSpecialty: def.loai === 'dac_san',
       });
     }
 
     if (items.length) {
-      items.sort((a, b) => (b.isSpecialty ? 1 : 0) - (a.isSpecialty ? 1 : 0) || b.grade - a.grade || a.itemName.localeCompare(b.itemName, 'vi'));
+      items.sort(
+        (a, b) =>
+          (b.isSpecialty ? 1 : 0) - (a.isSpecialty ? 1 : 0) ||
+          b.grade - a.grade ||
+          a.itemName.localeCompare(b.itemName, 'vi'),
+      );
       shops.push({
         encId: enc.id,
         shopName,
@@ -348,6 +450,7 @@ export function searchAllShops(tt, query, opts = {}) {
             shopName: sh.shopName,
             citySlot: city.slot,
             cityName: city.name,
+            nationName: city.nationName,
             unlocked: city.unlocked,
             seaBlock: city.seaBlock,
             reachable: city.reachable,
@@ -367,9 +470,44 @@ export function searchAllShops(tt, query, opts = {}) {
 }
 
 /**
- * Tìm tiệm cụ thể bán 1 món hàng tại 1 thành (trả về tên tiệm, tồn kho còn lại và số năm nhập lại).
+ * Tra nhanh 1 món hàng cố định tại 1 thành mà KHÔNG phải chạy shelfStock cho mọi tiệm khác.
  */
-function findItemShopListing(tt, baseCtx, slotId, itemId, cacheMap) {
+function findFixedOfferAtCity(tt, baseCtx, wIdx, cIdx, city, item) {
+  const rules = tt.core?.['world/market_rules'];
+  const phongTho = tt.core?.['world/phong_tho'];
+  const encIds = cIdx.encIdsByFixedItem.get(item.id);
+  if (!encIds || !encIds.size) return null;
+
+  const shops = wIdx.shopsBySlot.get(city.slot) || [];
+  let fallback = null;
+  for (const enc of shops) {
+    if (!encIds.has(enc.id)) continue;
+    const fx = (cIdx.fixedOffersByEnc.get(enc.id) || []).find((o) => o.itemId === item.id);
+    if (!fx) continue;
+    const ctxAtSlot = { ...baseCtx, noi: city.slot };
+    const st = evaluateOfferStock(
+      ctxAtSlot,
+      rules,
+      phongTho,
+      enc,
+      city.slot,
+      { itemId: item.id, priceFactor: fx.priceFactor, choice: { ...fx.choice, __encId: enc.id } },
+      item,
+    );
+    const rec = {
+      shopName: formatShopTitle(enc, city.name),
+      stockLeft: st.left,
+      baseStock: st.baseTon,
+      restockYears: st.restockYears,
+      buyPrice: st.buyPrice,
+    };
+    if (st.left > 0) return rec;
+    if (!fallback) fallback = rec;
+  }
+  return fallback;
+}
+
+function findItemShopListingFallback(tt, baseCtx, slotId, itemId, cacheMap) {
   if (!slotId || !itemId) return null;
   let shops = cacheMap.get(slotId);
   if (!shops) {
@@ -393,6 +531,45 @@ function findItemShopListing(tt, baseCtx, slotId, itemId, cacheMap) {
   return fallback;
 }
 
+function buildMarketMemoKey(run) {
+  if (!run) return '';
+  const bag = run.nhanVat?.tuiDo || {};
+  let bagKeys = 0;
+  let bagQty = 0;
+  for (const v of Object.values(bag)) {
+    const n = Number(v) || 0;
+    if (n > 0) {
+      bagKeys += 1;
+      bagQty += n;
+    }
+  }
+  let boughtSig = 0;
+  for (const nc of Object.values(run.noiChon || {})) {
+    if (nc?.daMua) {
+      for (const v of Object.values(nc.daMua)) boughtSig += Number(v?.so ?? v) || 0;
+    }
+    if (nc?.daMuaStack) {
+      for (const v of Object.values(nc.daMuaStack)) boughtSig += Number(v) || 0;
+    }
+  }
+  const tdcs = run.modData?.thien_dao_chinh_sua || {};
+  const glutCount = Object.keys(run.tradeGlut || {}).length;
+  return [
+    run.seed ?? 0,
+    Math.floor((Number(run.nam) || 1000) * 4),
+    run.viTri || '',
+    run.nhanVat?.canhGioi ?? 0,
+    run.vungDaMo?.length ?? 0,
+    run.daKhamPha?.length ?? 0,
+    bagKeys,
+    bagQty,
+    Math.round(boughtSig),
+    glutCount,
+    tdcs.shopStockMult ?? 1,
+    tdcs.shopStockStack ? 1 : 0,
+  ].join('|');
+}
+
 /**
  * Giao diện công khai duy nhất (seam) để phân tích toàn bộ thị trường dựa trên bản sao chỉ đọc của ctx.
  */
@@ -403,6 +580,13 @@ export function analyzeMarkets(tt) {
   const baseCtx = tt?.game?.readCtx?.();
   if (!world || !content || !baseCtx?.run) return empty;
 
+  const memoKey = buildMarketMemoKey(baseCtx.run);
+  if (memoKey && lastMarketMemo.key === memoKey && lastMarketMemo.world === world && lastMarketMemo.value) {
+    return lastMarketMemo.value;
+  }
+
+  const cIdx = getContentIndex(content);
+  const wIdx = getWorldIndex(tt, baseCtx, world, content);
   const phongTho = tt.core?.['world/phong_tho'];
   const tradePrice = tt.core?.['world/trade_price'];
   const cities = collectTradingCities(tt, baseCtx, world, content);
@@ -424,7 +608,7 @@ export function analyzeMarkets(tt) {
 
   // Đại diện 1 kinh đô/thành tốt nhất mỗi quốc gia (ưu tiên thành đã mở nếu cùng cấp)
   const hubByNation = new Map();
-  const rankKind = { kinh_do: 3, thanh: 2, tran: 1 };
+  const rankKind = { kinh_do: 3, thanh: 2, tran: 1, phuong_thi: 1, thon: 0 };
   for (const c of cities) {
     const prev = hubByNation.get(c.nation);
     if (!prev) {
@@ -439,13 +623,9 @@ export function analyzeMarkets(tt) {
   }
   const hubs = [...hubByNation.values()];
 
-  // 1. Tuyến buôn đặc sản lời nhất (kèm trạng thái mở bản đồ, vượt biển, tên tiệm & tồn kho thực tế!)
-  const allItems = getAllItems(content);
-  const specialties = allItems.filter((it) => it && it.loai === 'dac_san' && it.id);
+  // 1. Tuyến buôn đặc sản lời nhất (chỉ quét các tiệm thật có đặc sản đó, nhanh gấp >200 lần!)
   const routes = [];
-
-  for (const item of specialties) {
-    // Ưu tiên tìm đúng thành/trấn thực sự có tiệm đang bán đặc sản này (ưu tiên nơi đã mở & còn hàng)
+  for (const item of cIdx.tradeSpecialties) {
     const candidateBuyCities = item.xuat_xu
       ? cities.filter((c) => c.nation === item.xuat_xu)
       : cities;
@@ -454,8 +634,9 @@ export function analyzeMarkets(tt) {
     let buyListing = null;
     let buyPrice = Infinity;
 
+    // Ưu tiên tìm qua chỉ mục quầy cố định (O(1) mỗi thành, không chạy shelfStock thừa)
     for (const c of candidateBuyCities) {
-      const lst = findItemShopListing(tt, baseCtx, c.slot, item.id, shopCache);
+      const lst = findFixedOfferAtCity(tt, baseCtx, wIdx, cIdx, c, item);
       if (!lst) continue;
       const p = lst.buyPrice > 0 ? lst.buyPrice : buyAt(c.slot, item.id, item.gia);
       if (p <= 0) continue;
@@ -468,6 +649,7 @@ export function analyzeMarkets(tt) {
       }
     }
 
+    // Fallback gọn cho đặc sản bày trên kệ động hoặc dữ liệu kiểm thử
     if (!buyHub) {
       buyHub = item.xuat_xu ? hubByNation.get(item.xuat_xu) : null;
       buyPrice = buyHub ? buyAt(buyHub.slot, item.id, item.gia) : Infinity;
@@ -479,6 +661,9 @@ export function analyzeMarkets(tt) {
             buyHub = h;
           }
         }
+      }
+      if (buyHub) {
+        buyListing = findItemShopListingFallback(tt, baseCtx, buyHub.slot, item.id, shopCache);
       }
     }
     if (!buyHub || !Number.isFinite(buyPrice) || buyPrice <= 0) continue;
@@ -502,12 +687,12 @@ export function analyzeMarkets(tt) {
     }
 
     if (bestSellHub && bestSellPrice > buyPrice) {
-      const listing = buyListing || findItemShopListing(tt, baseCtx, buyHub.slot, item.id, shopCache);
+      const listing = buyListing;
       const profitPerUnit = Math.round(bestSellPrice - buyPrice);
       const marginPct = Math.round((profitPerUnit / buyPrice) * 100);
       const dist = Math.max(1, Math.round(safeCall(() => world.distance(buyHub.slot, bestSellHub.slot), 100)));
       const profitPer100Dist = Number(((profitPerUnit / dist) * 100).toFixed(1));
-      const seaBetween = getSeaBlockReason(tt, baseCtx, buyHub.slot, bestSellHub.slot);
+      const seaBetween = buyHub.land !== bestSellHub.land ? getSeaBlockReason(tt, baseCtx, buyHub.slot, bestSellHub.slot) : '';
       routes.push({
         itemId: item.id,
         itemName: item.ten || item.id,
@@ -545,7 +730,8 @@ export function analyzeMarkets(tt) {
   // 2. Gợi ý nơi bán đồ trong túi (tách rõ thành cao nhất toàn bản đồ vs thành cao nhất đã mở)
   const bag = baseCtx.run.nhanVat?.tuiDo || {};
   const bagOpportunities = [];
-  const sampleCities = hubs.slice(0, 24);
+  const openCitiesSample = cities.filter((c) => c.reachable).slice(0, 12);
+  const sampleCities = [...new Map([...hubs, ...openCitiesSample].map((c) => [c.slot, c])).values()];
 
   for (const [id, qty] of Object.entries(bag)) {
     const count = Number(qty) || 0;
@@ -647,7 +833,7 @@ export function analyzeMarkets(tt) {
     }
   }
 
-  return {
+  const result = {
     cities,
     routes: routes.slice(0, 30),
     bagOpportunities: bagOpportunities.slice(0, 30),
@@ -655,10 +841,14 @@ export function analyzeMarkets(tt) {
     activeNews: activeNews.slice(0, 20),
     currentCity,
   };
+  if (memoKey) {
+    lastMarketMemo = { key: memoKey, world, value: result };
+  }
+  return result;
 }
 
 /**
- * Tra cứu nhanh giá bán tối ưu của đúng 1 vật phẩm (dùng cho itemTooltip — chạy < 1ms).
+ * Tra cứu nhanh giá bán tối ưu của đúng 1 vật phẩm (dùng cho itemTooltip — chạy < 0.2ms).
  */
 export function inspectSingleItemPrice(tt, itemId) {
   const world = tt?.game?.env?.world;

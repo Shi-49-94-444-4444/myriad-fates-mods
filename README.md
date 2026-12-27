@@ -6,7 +6,7 @@ Trang lấy link cài trực tiếp trong game: https://shi-49-94-444-4444.githu
 
 ## Cài đặt
 
-Mở trang trên rồi chép link mod bạn cần. Vào game mở Cấu hình -> Mods -> Cài mod, dán link vào là xong. Khi có bản mới chỉ cần bấm vào mod trong game rồi chọn "Kiểm bản mới" để tự cập nhật.
+Mở trang trên rồi chép link mod bạn cần. Vào game mở Cấu hình -> Mods -> Cài mod, dán link vào là xong. Sau khi cài xong, màn hình Mods sẽ có thêm thanh `Kiểm tất cả`, `Cập nhật tất cả` và công tắc `Tự động cập nhật` (Bật/Tắt) cho toàn bộ mod cài từ link; không cần bấm kiểm từng mod một nữa.
 
 Nếu dùng thêm Họa Đồ Giám hay Trợ Lý Mèo thì kéo hai mod đó lên trên cùng.
 
