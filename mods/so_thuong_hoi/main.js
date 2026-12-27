@@ -596,28 +596,49 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
           }
         }
 
-        // 2. Túi đồ nhân vật (.bnv-tui) — 100% O(1), tô viền lấp lánh đúng tông phẩm cấp cho đồ xịn
+        // 2. Túi đồ nhân vật (.bnv-tui) — 100% O(1), đọc đúng item từ React fiber (không bị lệch khi Sắp xếp / Lọc túi!)
         if (bagEl) {
           if (!glowOn) {
             clearPrestigeIn(bagEl);
             lastBagSig = '';
           } else {
+            const readTileItemId = (tile) => {
+              try {
+                const fk = Object.keys(tile).find((k) => k.startsWith('__reactFiber'));
+                let cur = fk ? tile[fk] : null;
+                for (let hop = 0; hop < 4 && cur; hop++) {
+                  const id = cur.memoizedProps?.it?.id;
+                  if (typeof id === 'string' && id) return id;
+                  cur = cur.return;
+                }
+              } catch {}
+              return '';
+            };
+
             const tiles = [...bagEl.querySelectorAll('[data-tui][data-ui="item_tile"]')];
+            const firstId = tiles[0] ? readTileItemId(tiles[0]) : '';
+            const lastId = tiles.length ? readTileItemId(tiles[tiles.length - 1]) : '';
             const bagSlotSig = tiles.map((t) => t.dataset.tui).join(',');
             const xepSig = Array.isArray(run.nhanVat.xepTui) ? run.nhanVat.xepTui.join(',') : '';
             const bagCount = Object.keys(run.nhanVat.tuiDo || {}).length;
-            const sig = `${tiles.length}|${bagSlotSig}|${xepSig}|${bagCount}`;
+            const sig = `${tiles.length}|${firstId}|${lastId}|${bagSlotSig}|${xepSig}|${bagCount}`;
             if (force || sig !== lastBagSig) {
               lastBagSig = sig;
-              let slotItems = [];
-              try {
-                const tuiDoMod = tt.core?.['character/tui_do'];
-                if (tuiDoMod?.bayTui) slotItems = tuiDoMod.bayTui(run.nhanVat, tt.content) || [];
-                else if (tuiDoMod?.oTui) slotItems = tuiDoMod.oTui(run.nhanVat, tt.content) || [];
-              } catch {}
+              let slotItems = null;
               for (const tile of tiles) {
-                const idx = Number(tile.dataset.tui);
-                const itemId = Number.isInteger(idx) ? slotItems[idx] : '';
+                let itemId = readTileItemId(tile);
+                if (!itemId) {
+                  if (!slotItems) {
+                    slotItems = [];
+                    try {
+                      const tuiDoMod = tt.core?.['character/tui_do'];
+                      if (tuiDoMod?.bayTui) slotItems = tuiDoMod.bayTui(run.nhanVat, tt.content) || [];
+                      else if (tuiDoMod?.oTui) slotItems = tuiDoMod.oTui(run.nhanVat, tt.content) || [];
+                    } catch {}
+                  }
+                  const idx = Number(tile.dataset.tui);
+                  itemId = Number.isInteger(idx) ? slotItems[idx] : '';
+                }
                 if (!itemId) {
                   delete tile.dataset.sthTier;
                   continue;
@@ -648,6 +669,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       };
 
       const obs = new MutationObserver(() => {
+        if (document.documentElement.classList.contains('kmsl-modal-open')) return;
         if (!document.querySelector('.ui-trade, .bnv-tui, .bnv-tieu-de-tui-nut')) return;
         scheduleTileSync(false);
       });

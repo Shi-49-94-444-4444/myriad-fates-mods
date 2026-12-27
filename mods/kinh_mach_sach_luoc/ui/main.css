@@ -218,12 +218,33 @@
   cursor: default;
 }
 
-/* Nhóm thẻ ưu tiên chi tiết (Hệ, Vũ khí/Phái, Lối đánh, Tu hành, 5 dòng Ngự linh) */
+/* Nhóm thẻ ưu tiên chi tiết: giữ min-height bằng Giao chiến (430px) để đổi qua lại giữa 4 mục tiêu không bao giờ làm nhảy thanh dưới */
+.kmsl-goal-hint {
+  min-height: 20px;
+}
+
 .kmsl-tag-section {
   display: flex;
   flex-direction: column;
   gap: 7px;
   padding-top: 2px;
+  min-height: 430px;
+}
+
+.kmsl-tag-head {
+  flex-wrap: nowrap;
+}
+
+.kmsl-tag-head > .kmsl-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kmsl-clear-tags-btn {
+  flex: none;
+  white-space: nowrap;
 }
 
 .kmsl-tag-group {
@@ -353,9 +374,11 @@
 
 .kmsl-progress-fill {
   height: 100%;
-  width: 8%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0.05);
   background: linear-gradient(90deg, #7a1f1a, #b85d19);
-  transition: width 70ms linear;
+  will-change: transform;
 }
 
 /* Nhãn tổng kết phép tính, Linh lực, Bộ đồ, Combo */
@@ -507,6 +530,13 @@
   width: min(820px, 95vw);
   background: var(--giay, #f7f1e1) !important;
   box-sizing: border-box;
+}
+
+/* Tạm dừng hiệu ứng SVG mạch khí (.bnv .km-dong) và viền túi bị che khuất phía sau khi đang mở bảng Gợi ý (khử triệt để slow-motion) */
+html.kmsl-modal-open .bnv .km-dong *,
+html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::before,
+html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::after {
+  animation-play-state: paused !important;
 }
 
 .km-tieu-de-nut {

@@ -609,23 +609,26 @@
 
 [data-ui="item_tile"][data-sth-tier] {
   position: relative;
+  overflow: hidden !important;
+  contain: layout style paint;
   border-color: var(--sth-hl-b) !important;
   box-shadow:
     0 0 0 2px var(--sth-hl-b),
+    0 0 7px 0 var(--sth-hl-g2),
     inset 0 0 6px var(--sth-hl-in);
   z-index: 1;
 }
 
+/* Viền phát sáng nằm trọn bên trong ô (overflow: hidden chặn tuyệt đối ánh lướt không tràn sang ô kế bên) */
 [data-ui="item_tile"][data-sth-tier]::before {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: 0;
   border-radius: inherit;
   pointer-events: none;
   box-shadow:
-    0 0 0 1px var(--sth-hl-b2),
-    0 0 12px 2px var(--sth-hl-g2);
-  will-change: opacity;
+    inset 0 0 0 1.5px var(--sth-hl-b2),
+    inset 0 0 9px 1px var(--sth-hl-g2);
   animation: sth-halo-breathe 5.8s ease-in-out infinite;
 }
 
@@ -635,15 +638,19 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  clip-path: inset(0 round 2px);
   background: linear-gradient(
     90deg,
     transparent 0%,
     var(--sth-hl-sheen, rgba(255, 255, 255, 0.45)) 50%,
     transparent 100%
   );
-  will-change: transform, opacity;
   animation: sth-sheen-glide 7.4s ease-in-out infinite;
+}
+
+/* Tạm dừng hiệu ứng lấp lánh của túi đồ phía sau khi đang mở hộp thoại mod (dùng class thay body:has để tránh chậm style recalc) */
+html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::before,
+html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::after {
+  animation-play-state: paused !important;
 }
 
 /* Hoàng phẩm (Luyện Khí) — Ngọc bích rực nâng từ #4f8a3c */

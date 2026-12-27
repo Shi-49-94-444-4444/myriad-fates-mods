@@ -177,7 +177,7 @@ function analyzeSets(tt, thongManh) {
  * Đánh giá chính xác 1 cấu hình lưới bằng chính hàm engine thật (tinhKinhMach + taoBenTa + itemSet + combo),
  * tính đầy đủ cân đối Linh lực xoay chiêu, 5 dòng Ngự linh, bộ đồ, combo và độ khớp tiêu chí.
  */
-export function evaluateLayout(tt, nv, manh, goalOrConfig = null) {
+export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = false } = {}) {
   const content = tt.content;
   const kmMod = tt.core?.['character/kinh_mach'];
   const combatMod = tt.core?.['combat/setup'];
@@ -188,11 +188,30 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null) {
   const simNv = cloneNvWithManh(nv, manh);
   const kq = kmMod.tinhKinhMach(simNv, content, 'player');
   let benTa = null;
-  try {
-    if (combatMod?.taoBenTa) benTa = combatMod.taoBenTa(simNv, content);
-  } catch {}
+  if (!fastMode) {
+    try {
+      if (combatMod?.taoBenTa) benTa = combatMod.taoBenTa(simNv, content);
+    } catch {}
+  }
 
-  const chieuList = benTa?.chieu || kq.chieu || [];
+  const spellRaw = Number(kq.biDong?.phap_luc) || 0;
+  let spellCap = 0;
+  try {
+    if (statsMod?.spellCapacityOf) spellCap = statsMod.spellCapacityOf(nv.canhGioi || 0, nv.tieuCanhGioi || 0);
+  } catch {}
+  const estSpellPower = benTa?.spellPower ?? (
+    spellCap > 0 && spellRaw > spellCap
+      ? spellCap + (spellRaw - spellCap) * 0.35
+      : spellRaw
+  );
+  const baseHpRef = Math.max(100, Number(nv.khiHuyetToiDa) || (100 + (Number(nv.canhGioi) || 0) * 320));
+  const estMaxHp = benTa?.khiHuyetToiDa ?? (baseHpRef * (1 + (Number(kq.biDong?.khi_huyet) || 0)) + (Number(kq.bodyHp) || 0));
+
+  const rawChieuList = benTa?.chieu || kq.chieu || [];
+  const uyFactor = benTa ? 1 : Math.max(1, (estSpellPower > 10 ? estSpellPower : 60 + (Number(nv.canhGioi) || 0) * 45) * 0.85);
+  const chieuList = benTa
+    ? rawChieuList
+    : rawChieuList.map((c) => (c && (Number(c.uy) || 0) > 0 && (Number(c.uy) || 0) < 12 ? { ...c, uy: (Number(c.uy) || 0) * uyFactor } : c));
   const activeSkills = chieuList.filter((c) => c && c.id !== 'chieu.chan_nguyen' && !/chân nguyên kích/i.test(c.ten || ''));
   const atkSkills = chieuList.filter((c) => !c.dang || c.dang === 'cong' || c.dang === 'khong_che');
   const defSkills = chieuList.filter((c) => c.dang === 'thu' || c.dang === 'hoi_phuc');
@@ -238,12 +257,6 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null) {
       spiritLabel = `Dư dả LL (${spiritCoverage}%)`;
     }
   }
-
-  const spellRaw = Number(kq.biDong?.phap_luc) || 0;
-  let spellCap = 0;
-  try {
-    if (statsMod?.spellCapacityOf) spellCap = statsMod.spellCapacityOf(nv.canhGioi || 0, nv.tieuCanhGioi || 0);
-  } catch {}
 
   const allEvaluated = (kq.manh || []).filter(Boolean);
   const thongManh = allEvaluated.filter((m) => m.thong);
@@ -336,8 +349,8 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null) {
     : [];
 
   return {
-    maxHp: Math.round(benTa?.khiHuyetToiDa || 0),
-    spellPower: Math.round(benTa?.spellPower || spellRaw),
+    maxHp: Math.round(estMaxHp || 0),
+    spellPower: Math.round(estSpellPower || 0),
     spellRaw: Math.round(spellRaw),
     spellCap: Math.round(spellCap),
     hoThe: Math.round((benTa?.hoThe || kq.biDong?.ho_the || 0) * 1000) / 10,
@@ -715,7 +728,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
 
   const startTime = Date.now();
   const curManh = nv.kinhMach?.manh || [];
-  const before = evaluateLayout(tt, nv, curManh, cfg);
+  const beforeFull = evaluateLayout(tt, nv, curManh, cfg, { fastMode: false });
+  const before = evaluateLayout(tt, nv, curManh, cfg, { fastMode: true });
   const beforeScore = scoreLayout(before, cfg);
 
   const { lockedManh, candidates } = buildCandidatePool(tt, nv, cfg, lockedIndices);
@@ -726,6 +740,19 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   let cancelled = false;
   let forceFinish = false;
   let timerId = null;
+  let rafId = null;
+
+  const scheduleNext = (fn) => {
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(fn);
+    } else {
+      timerId = setTimeout(fn, 0);
+    }
+  };
+  const clearScheduled = () => {
+    if (timerId !== null) { clearTimeout(timerId); timerId = null; }
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = null; }
+  };
 
   // Luôn đưa các mảnh đã khóa lên đầu (0..lockedCount-1) để local search không bao giờ động vào mảnh khóa
   const normalizedInitManh = [
@@ -753,14 +780,18 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     const cached = seenScores.get(fp);
     if (cached) return cached;
     evalCount += 1;
-    const met = evaluateLayout(tt, nv, manh, cfg);
+    const met = evaluateLayout(tt, nv, manh, cfg, { fastMode: true });
     const sc = scoreLayout(met, cfg);
     const res = { metrics: met, score: sc };
     if (seenScores.size < 16000) seenScores.set(fp, res);
     return res;
   };
 
+  const spotsCache = new Map();
   const getValidSpots = (placed, itemId, maxSpots = 44) => {
+    const cacheKey = `${layoutFingerprint(placed)}|${itemId}|${maxSpots}`;
+    const hit = spotsCache.get(cacheKey);
+    if (hit) return hit;
     const simNv = cloneNvWithManh(nv, placed);
     let spots = [];
     try {
@@ -768,12 +799,14 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     } catch {
       spots = [];
     }
-    if (spots.length <= maxSpots) return spots;
-    const step = Math.ceil(spots.length / maxSpots);
-    return spots.filter((_, idx) => idx % step === 0);
+    const res = spots.length <= maxSpots
+      ? spots
+      : spots.filter((_, idx) => idx % Math.ceil(spots.length / maxSpots) === 0);
+    if (spotsCache.size < 4000) spotsCache.set(cacheKey, res);
+    return res;
   };
 
-  // Trạng thái máy hữu hạn cho từng lát cắt 14ms
+  // Trạng thái máy hữu hạn từng bước mịn (mọi pha đều kiểm ngân sách 8ms sau TỪNG phép tính -> tuyệt đối 60 FPS)
   let phase = 'multi_start'; // 'multi_start' | 'local_relocate' | 'local_swap' | 'local_ruin' | 'done'
   let phaseLabel = 'Khởi tạo nhiều hướng xếp';
   let stratIdx = 0;
@@ -783,18 +816,53 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   let curRemaining = null;
   let curBestScore = -1e9;
   let curBestMet = null;
+  // Con trỏ nội bộ của multi_start (không bao giờ chạy hết 48 spots mới yield!)
+  let msCand = null;
+  let msSpots = null;
+  let msSpotIdx = 0;
+  let msBestSpot = null;
+  let msSpotBestScore = -1e9;
+  let msSpotBestMet = null;
 
-  // Trạng thái Phase 2 (Local Search)
+  // Trạng thái Phase 2 (Local Search) với con trỏ mịn cho từng pha
   let eliteIdx = 0;
   let localRound = 0;
   let localImproved = false;
   let pieceCursor = 0;
-  let ruinPairIdx = 0;
-  let ruinPairs = [];
   let workingManh = null;
   let workingScore = -1e9;
   let workingMet = null;
   const lockedCount = lockedManh.length;
+
+  // Con trỏ nội bộ local_relocate
+  let relBase = null;
+  let relPiece = null;
+  let relSpots = null;
+  let relSpotIdx = 0;
+  let relBestSpot = null;
+  let relBestSc = -1e9;
+  let relBestM = null;
+
+  // Con trỏ nội bộ local_swap
+  let swapBase = null;
+  let swapUnused = null;
+  let swapCandIdx = 0;
+  let swapSpots = null;
+  let swapSpotIdx = 0;
+
+  // Con trỏ nội bộ local_ruin
+  let ruinPairIdx = 0;
+  let ruinPairs = [];
+  let ruinCur = null;
+  let ruinCurEv = null;
+  let ruinPool = null;
+  let ruinAddStep = 0;
+  let ruinCandIdx = 0;
+  let ruinSpots = null;
+  let ruinSpotIdx = 0;
+  let ruinStepBestSpot = null;
+  let ruinStepBestEv = null;
+  let ruinStepPickedId = null;
 
   const initStrategy = () => {
     const order = strategies[stratIdx];
@@ -805,6 +873,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     curRemaining = [...order];
     passIdx = 0;
     candIdx = 0;
+    msCand = null;
+    msSpots = null;
     phaseLabel = `Khởi tạo hướng ${stratIdx + 1}/${strategies.length}`;
   };
 
@@ -814,6 +884,9 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     workingScore = el.score;
     workingMet = el.metrics;
     pieceCursor = lockedCount;
+    relBase = null; relSpots = null;
+    swapBase = null; swapUnused = null; swapSpots = null;
+    ruinCur = null; ruinPool = null; ruinSpots = null;
     phase = nextPhase;
     if (nextPhase === 'local_ruin') {
       ruinPairs = [];
@@ -856,17 +929,18 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   }
 
   const finish = () => {
-    if (timerId) { clearTimeout(timerId); timerId = null; }
+    clearScheduled();
     const elapsedMs = Math.max(1, Date.now() - startTime);
+    const afterFull = evaluateLayout(tt, nv, bestState.manh, cfg, { fastMode: false });
     const { added, removed } = buildDiff(curManh, bestState.manh);
     const result = {
       goal: cfg.goal,
       config: cfg,
       manh: bestState.manh,
-      before,
-      after: bestState.metrics,
-      beforeScore,
-      afterScore: bestState.score,
+      before: beforeFull,
+      after: afterFull,
+      beforeScore: scoreLayout(beforeFull, cfg),
+      afterScore: scoreLayout(afterFull, cfg),
       evalCount,
       elapsedMs,
       strategiesTested: Math.min(strategies.length, stratIdx + (phase === 'multi_start' ? 1 : 0)),
@@ -880,7 +954,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   const emitProgress = (force = false) => {
     if (!onProgress) return;
     const now = Date.now();
-    if (!force && now - lastProgressAt < 45) return;
+    if (!force && now - lastProgressAt < 80) return;
     lastProgressAt = now;
     onProgress({
       evalCount,
@@ -893,188 +967,247 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     });
   };
 
+  const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+
   const stepSlice = () => {
     timerId = null;
+    rafId = null;
     if (cancelled) return;
     if (forceFinish || phase === 'done' || evalCount >= maxEvals) {
       finish();
       return;
     }
 
-    const sliceDeadline = Date.now() + 14;
+    // Ngân sách JS chặt 8ms / khung hình 16.6ms: mỗi bước chỉ làm 1 phép tính rồi kiểm đồng hồ -> tuyệt đối không giật khung!
+    const sliceDeadline = nowMs() + 8;
 
-    while (Date.now() < sliceDeadline && evalCount < maxEvals && !forceFinish && phase !== 'done') {
+    while (nowMs() < sliceDeadline && evalCount < maxEvals && !forceFinish && phase !== 'done') {
       if (phase === 'multi_start') {
-        if (candIdx >= curRemaining.length) {
-          passIdx += 1;
-          candIdx = 0;
-          if (passIdx >= 2) {
-            pushElite({ manh: curPlaced, metrics: curBestMet, score: curBestScore });
-            stratIdx += 1;
-            if (stratIdx < strategies.length) {
-              initStrategy();
-            } else {
-              eliteIdx = 0;
-              localRound = 0;
-              localImproved = false;
+        if (!msSpots) {
+          if (candIdx >= curRemaining.length) {
+            passIdx += 1;
+            candIdx = 0;
+            if (passIdx >= 2) {
+              pushElite({ manh: curPlaced, metrics: curBestMet, score: curBestScore });
+              stratIdx += 1;
+              if (stratIdx < strategies.length) {
+                initStrategy();
+              } else {
+                eliteIdx = 0;
+                localRound = 0;
+                localImproved = false;
+                initLocalElite('local_relocate');
+              }
+              continue;
+            }
+          }
+          const cand = curRemaining[candIdx++];
+          if (!cand) continue;
+          const spots = getValidSpots(curPlaced, cand.id, stratIdx < 4 ? 48 : 32);
+          if (!spots.length) continue;
+          msCand = cand;
+          msSpots = spots;
+          msSpotIdx = 0;
+          msBestSpot = null;
+          msSpotBestScore = curBestScore;
+          msSpotBestMet = curBestMet;
+          continue;
+        }
+
+        const spot = msSpots[msSpotIdx++];
+        const ev = evalCandidate([...curPlaced, spot]);
+        if (!(passIdx === 0 && ev.metrics.brokenCount > curBestMet.brokenCount && msCand.isCongPhap === 0)) {
+          if (ev.score > msSpotBestScore) {
+            msSpotBestScore = ev.score;
+            msBestSpot = spot;
+            msSpotBestMet = ev.metrics;
+          }
+        }
+        if (msSpotIdx >= msSpots.length || evalCount >= maxEvals) {
+          if (msBestSpot) {
+            curPlaced.push(msBestSpot);
+            curBestScore = msSpotBestScore;
+            curBestMet = msSpotBestMet;
+            curRemaining[candIdx - 1] = null;
+            if (curBestScore > bestState.score) {
+              bestState = { manh: curPlaced.map((m) => ({ ...m })), metrics: curBestMet, score: curBestScore };
+            }
+          }
+          msCand = null;
+          msSpots = null;
+        }
+      } else if (phase === 'local_relocate') {
+        if (!relSpots) {
+          if (pieceCursor >= workingManh.length) {
+            pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+            initLocalElite('local_swap');
+            continue;
+          }
+          const idx = pieceCursor++;
+          relPiece = workingManh[idx];
+          relBase = workingManh.filter((_, i) => i !== idx);
+          relSpots = getValidSpots(relBase, relPiece.item, 44);
+          relSpotIdx = 0;
+          relBestSpot = null;
+          relBestSc = workingScore;
+          relBestM = workingMet;
+          if (!relSpots.length) { relSpots = null; continue; }
+          continue;
+        }
+
+        const sp = relSpots[relSpotIdx++];
+        if (!(sp.x === relPiece.x && sp.y === relPiece.y && (sp.xoay || 0) === (relPiece.xoay || 0))) {
+          const ev = evalCandidate([...relBase, sp]);
+          if (ev.score > relBestSc + 0.5) {
+            relBestSc = ev.score;
+            relBestSpot = sp;
+            relBestM = ev.metrics;
+          }
+        }
+        if (relSpotIdx >= relSpots.length || evalCount >= maxEvals) {
+          if (relBestSpot) {
+            workingManh = [...relBase, relBestSpot];
+            workingScore = relBestSc;
+            workingMet = relBestM;
+            localImproved = true;
+            pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+          }
+          relSpots = null;
+          relBase = null;
+        }
+      } else if (phase === 'local_swap') {
+        if (!swapBase) {
+          if (pieceCursor >= workingManh.length) {
+            pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+            initLocalElite('local_ruin');
+            continue;
+          }
+          const idx = pieceCursor++;
+          const base = workingManh.filter((_, i) => i !== idx);
+          const dropEv = evalCandidate(base);
+          if (dropEv.score > workingScore + 0.5) {
+            workingManh = base;
+            workingScore = dropEv.score;
+            workingMet = dropEv.metrics;
+            localImproved = true;
+            pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+            continue;
+          }
+          swapBase = base;
+          swapUnused = unusedPoolFor(base).slice(0, 12);
+          swapCandIdx = 0;
+          swapSpots = null;
+          continue;
+        }
+
+        if (!swapSpots) {
+          if (swapCandIdx >= swapUnused.length) {
+            swapBase = null;
+            swapUnused = null;
+            continue;
+          }
+          const cand = swapUnused[swapCandIdx++];
+          const spots = getValidSpots(swapBase, cand.id, 28);
+          if (!spots.length) continue;
+          swapSpots = spots;
+          swapSpotIdx = 0;
+          continue;
+        }
+
+        const sp = swapSpots[swapSpotIdx++];
+        const next = [...swapBase, sp];
+        const ev = evalCandidate(next);
+        if (ev.score > workingScore + 0.5) {
+          workingManh = next;
+          workingScore = ev.score;
+          workingMet = ev.metrics;
+          localImproved = true;
+          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+          swapBase = null;
+          swapUnused = null;
+          swapSpots = null;
+        } else if (swapSpotIdx >= swapSpots.length) {
+          swapSpots = null;
+        }
+      } else if (phase === 'local_ruin') {
+        if (!ruinCur) {
+          if (ruinPairIdx >= ruinPairs.length) {
+            eliteIdx += 1;
+            if (eliteIdx < elites.length && evalCount < maxEvals) {
               initLocalElite('local_relocate');
+            } else {
+              localRound += 1;
+              if (localImproved && localRound < depthDef.localRounds && evalCount < maxEvals) {
+                eliteIdx = 0;
+                localImproved = false;
+                initLocalElite('local_relocate');
+              } else {
+                phase = 'done';
+              }
             }
             continue;
           }
-        }
-
-        const cand = curRemaining[candIdx++];
-        if (!cand) continue;
-        const spots = getValidSpots(curPlaced, cand.id, stratIdx < 4 ? 48 : 32);
-        if (!spots.length) continue;
-
-        let bestSpot = null;
-        let spotBestScore = curBestScore;
-        let spotBestMet = curBestMet;
-
-        for (const spot of spots) {
-          if (evalCount >= maxEvals) break;
-          const next = [...curPlaced, spot];
-          const ev = evalCandidate(next);
-          if (passIdx === 0 && ev.metrics.brokenCount > curBestMet.brokenCount && cand.isCongPhap === 0) continue;
-          if (ev.score > spotBestScore) {
-            spotBestScore = ev.score;
-            bestSpot = spot;
-            spotBestMet = ev.metrics;
-          }
-        }
-        if (bestSpot) {
-          curPlaced.push(bestSpot);
-          curBestScore = spotBestScore;
-          curBestMet = spotBestMet;
-          curRemaining[candIdx - 1] = null;
-          if (curBestScore > bestState.score) {
-            bestState = { manh: curPlaced.map((m) => ({ ...m })), metrics: curBestMet, score: curBestScore };
-          }
-        }
-      } else if (phase === 'local_relocate') {
-        if (pieceCursor >= workingManh.length) {
-          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
-          initLocalElite('local_swap');
-          continue;
-        }
-        const idx = pieceCursor++;
-        const piece = workingManh[idx];
-        const base = workingManh.filter((_, i) => i !== idx);
-        const spots = getValidSpots(base, piece.item, 44);
-        let bestSpot = null;
-        let bestSc = workingScore;
-        let bestM = workingMet;
-        for (const sp of spots) {
-          if (evalCount >= maxEvals) break;
-          if (sp.x === piece.x && sp.y === piece.y && (sp.xoay || 0) === (piece.xoay || 0)) continue;
-          const ev = evalCandidate([...base, sp]);
-          if (ev.score > bestSc + 0.5) {
-            bestSc = ev.score;
-            bestSpot = sp;
-            bestM = ev.metrics;
-          }
-        }
-        if (bestSpot) {
-          workingManh = [...base, bestSpot];
-          workingScore = bestSc;
-          workingMet = bestM;
-          localImproved = true;
-          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
-        }
-      } else if (phase === 'local_swap') {
-        if (pieceCursor >= workingManh.length) {
-          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
-          initLocalElite('local_ruin');
-          continue;
-        }
-        const idx = pieceCursor++;
-        const base = workingManh.filter((_, i) => i !== idx);
-        // Trước hết thử xem bỏ hẳn mảnh kém này đi có tăng điểm không (ví dụ xóa mảnh gây Điểm nghịch / lệch Tà đạo)
-        const dropEv = evalCandidate(base);
-        if (dropEv.score > workingScore + 0.5) {
-          workingManh = base;
-          workingScore = dropEv.score;
-          workingMet = dropEv.metrics;
-          localImproved = true;
-          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+          const [iA, iB] = ruinPairs[ruinPairIdx++];
+          if (iA >= workingManh.length || iB >= workingManh.length) continue;
+          ruinCur = workingManh.filter((_, i) => i !== iA && i !== iB);
+          ruinCurEv = evalCandidate(ruinCur);
+          ruinPool = unusedPoolFor(ruinCur).slice(0, 10);
+          ruinAddStep = 0;
+          ruinCandIdx = 0;
+          ruinSpots = null;
+          ruinStepBestSpot = null;
+          ruinStepBestEv = ruinCurEv;
+          ruinStepPickedId = null;
           continue;
         }
 
-        const unused = unusedPoolFor(base).slice(0, 12);
-        let improved = false;
-        for (const cand of unused) {
-          if (evalCount >= maxEvals) break;
-          const spots = getValidSpots(base, cand.id, 28);
-          for (const sp of spots) {
-            if (evalCount >= maxEvals) break;
-            const next = [...base, sp];
-            const ev = evalCandidate(next);
-            if (ev.score > workingScore + 0.5) {
-              workingManh = next;
-              workingScore = ev.score;
-              workingMet = ev.metrics;
-              localImproved = true;
-              improved = true;
-              pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
-              break;
-            }
-          }
-          if (improved) break;
-        }
-      } else if (phase === 'local_ruin') {
-        if (ruinPairIdx >= ruinPairs.length) {
-          eliteIdx += 1;
-          if (eliteIdx < elites.length && evalCount < maxEvals) {
-            initLocalElite('local_relocate');
-          } else {
-            localRound += 1;
-            if (localImproved && localRound < depthDef.localRounds && evalCount < maxEvals) {
-              eliteIdx = 0;
-              localImproved = false;
-              initLocalElite('local_relocate');
-            } else {
-              phase = 'done';
-            }
-          }
-          continue;
-        }
-        const [iA, iB] = ruinPairs[ruinPairIdx++];
-        if (iA >= workingManh.length || iB >= workingManh.length) continue;
-        const base = workingManh.filter((_, i) => i !== iA && i !== iB);
-        const pool = unusedPoolFor(base).slice(0, 10);
-        let cur = [...base];
-        let curEv = evalCandidate(cur);
-        // Lấp lại tối đa 3 mảnh tốt nhất vào khoảng trống vừa mở
-        for (let addStep = 0; addStep < 3 && evalCount < maxEvals; addStep++) {
-          let stepBestSpot = null;
-          let stepBestEv = curEv;
-          let stepPickedId = null;
-          for (const cand of pool.slice(0, 7)) {
-            if (evalCount >= maxEvals) break;
-            const spots = getValidSpots(cur, cand.id, 18);
-            for (const sp of spots) {
-              if (evalCount >= maxEvals) break;
-              const ev = evalCandidate([...cur, sp]);
-              if (ev.score > stepBestEv.score + 0.5) {
-                stepBestEv = ev;
-                stepBestSpot = sp;
-                stepPickedId = cand.id;
+        if (!ruinSpots) {
+          const maxCand = Math.min(7, ruinPool.length);
+          if (ruinCandIdx >= maxCand) {
+            if (!ruinStepBestSpot || ruinAddStep >= 2) {
+              if (ruinStepBestSpot) {
+                ruinCur = [...ruinCur, ruinStepBestSpot];
+                ruinCurEv = ruinStepBestEv;
               }
+              if (ruinCurEv.score > workingScore + 0.5) {
+                workingManh = ruinCur;
+                workingScore = ruinCurEv.score;
+                workingMet = ruinCurEv.metrics;
+                localImproved = true;
+                pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+              }
+              ruinCur = null;
+              ruinPool = null;
+              continue;
             }
+            ruinCur = [...ruinCur, ruinStepBestSpot];
+            ruinCurEv = ruinStepBestEv;
+            const rmIdx = ruinPool.findIndex((x) => x.id === ruinStepPickedId);
+            if (rmIdx >= 0) ruinPool.splice(rmIdx, 1);
+            ruinAddStep += 1;
+            ruinCandIdx = 0;
+            ruinStepBestSpot = null;
+            ruinStepBestEv = ruinCurEv;
+            ruinStepPickedId = null;
+            continue;
           }
-          if (!stepBestSpot) break;
-          cur = [...cur, stepBestSpot];
-          curEv = stepBestEv;
-          const rmIdx = pool.findIndex((x) => x.id === stepPickedId);
-          if (rmIdx >= 0) pool.splice(rmIdx, 1);
+          const cand = ruinPool[ruinCandIdx++];
+          const spots = getValidSpots(ruinCur, cand.id, 18);
+          if (!spots.length) continue;
+          ruinSpots = spots;
+          ruinSpotIdx = 0;
+          continue;
         }
-        if (curEv.score > workingScore + 0.5) {
-          workingManh = cur;
-          workingScore = curEv.score;
-          workingMet = curEv.metrics;
-          localImproved = true;
-          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+
+        const sp = ruinSpots[ruinSpotIdx++];
+        const ev = evalCandidate([...ruinCur, sp]);
+        if (ev.score > ruinStepBestEv.score + 0.5) {
+          ruinStepBestEv = ev;
+          ruinStepBestSpot = sp;
+          ruinStepPickedId = ruinPool[ruinCandIdx - 1]?.id || null;
+        }
+        if (ruinSpotIdx >= ruinSpots.length) {
+          ruinSpots = null;
         }
       }
     }
@@ -1083,21 +1216,21 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     if (phase === 'done' || evalCount >= maxEvals || forceFinish) {
       finish();
     } else {
-      timerId = setTimeout(stepSlice, 0);
+      scheduleNext(stepSlice);
     }
   };
 
   emitProgress(true);
-  timerId = setTimeout(stepSlice, 0);
+  scheduleNext(stepSlice);
 
   return {
     cancel() {
       cancelled = true;
-      if (timerId) { clearTimeout(timerId); timerId = null; }
+      clearScheduled();
     },
     stopAndFinish() {
       forceFinish = true;
-      if (timerId) { clearTimeout(timerId); timerId = null; }
+      clearScheduled();
       finish();
     },
   };

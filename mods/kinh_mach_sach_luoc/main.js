@@ -44,6 +44,7 @@ import {
     let activeModal = null;
     const openModal = (defaultTab = 'goi_y') => {
       try { activeModal?.close?.(); } catch {}
+      document.documentElement.classList.add('kmsl-modal-open');
       const h = mod.ui.kit.modal({
         title: 'Kinh Mạch Sách Lược',
         size: 'lg',
@@ -53,7 +54,12 @@ import {
         },
       });
       activeModal = h;
-      h?.closed?.then?.(() => { if (activeModal === h) activeModal = null; });
+      h?.closed?.then?.(() => {
+        if (activeModal === h) {
+          activeModal = null;
+          document.documentElement.classList.remove('kmsl-modal-open');
+        }
+      });
     };
 
     mod.ui.addPanel({
@@ -274,7 +280,7 @@ function mountUi(el, tt, opts = {}) {
     liveDom.scoreEl.textContent = gain > 0
       ? `Điểm tốt nhất: ${fmtNum(liveProgress.bestScore)} (+${fmtNum(gain)})`
       : `Điểm tốt nhất: ${fmtNum(liveProgress.bestScore)}`;
-    liveDom.fillEl.style.width = `${pct}%`;
+    liveDom.fillEl.style.transform = `scaleX(${pct / 100})`;
   };
 
   const captureScrolls = () => {
@@ -299,10 +305,30 @@ function mountUi(el, tt, opts = {}) {
   let tabsMounted = false;
   let lastHadRun = null;
 
-  const renderActiveTabInPlace = () => {
+  // Bộ đệm chỉ số & đếm túi để mỗi cú bấm nút chỉ mất < 1ms (không chạy lại tinhKinhMach/taoBenTa trên từng click!)
+  let cachedCurMetKey = '';
+  let cachedCurMet = null;
+  let cachedPoolRootKey = '';
+  const poolCountsCache = new Map();
+  let cachedSplashKey = '';
+  let cachedSplashCounts = null;
+
+  const findScrollParent = () => {
+    let cur = root;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      if (cur.scrollTop > 0 || cur.scrollHeight > cur.clientHeight + 2) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  };
+
+  const renderActiveTabInPlace = (anchorSelector = '') => {
     const host = tabHosts[activeTab];
     if (!host || !host.isConnected) return false;
     const scrolls = captureScrolls();
+    const scroller = findScrollParent();
+    const prevAnchorEl = anchorSelector ? host.querySelector(anchorSelector) : null;
+    const prevAnchorTop = prevAnchorEl ? prevAnchorEl.getBoundingClientRect().top : null;
     const prevH = host.offsetHeight;
     if (prevH > 0) host.style.minHeight = `${prevH}px`;
     liveDom = null;
@@ -311,12 +337,19 @@ function mountUi(el, tt, opts = {}) {
     else if (activeTab === 'bo_tran') renderLoadoutTab(host);
     else if (activeTab === 'tu_chien') renderAutoCombatTab(host);
     host.style.minHeight = '';
+
     restoreScrolls(scrolls);
-    requestAnimationFrame(() => restoreScrolls(scrolls));
+    if (scroller && prevAnchorTop !== null && anchorSelector) {
+      const nextEl = host.querySelector(anchorSelector);
+      if (nextEl) {
+        const delta = nextEl.getBoundingClientRect().top - prevAnchorTop;
+        if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
+      }
+    }
     return true;
   };
 
-  const render = () => {
+  const render = (anchorSelector = '') => {
     const run = tt.state?.()?.run;
     const hasRun = Boolean(run?.nhanVat);
     if (!hasRun) {
@@ -329,7 +362,7 @@ function mountUi(el, tt, opts = {}) {
       return;
     }
 
-    if (tabsMounted && lastHadRun && renderActiveTabInPlace()) {
+    if (tabsMounted && lastHadRun && renderActiveTabInPlace(anchorSelector)) {
       return;
     }
 
@@ -384,7 +417,14 @@ function mountUi(el, tt, opts = {}) {
 
     const cfg = getCurrentConfig(nv);
     const curManh = nv.kinhMach?.manh || [];
-    const curMet = evaluateLayout(tt, nv, curManh, cfg);
+    const manhKey = curManh.map((m) => `${m.item}@${m.x},${m.y},${m.xoay || 0}`).join(';');
+    const bagKey = `${Object.keys(nv.tuiDo || {}).length}|${nv.canhGioi || 0}`;
+    const metKey = `${run.seed}|${manhKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}`;
+    if (metKey !== cachedCurMetKey) {
+      cachedCurMetKey = metKey;
+      cachedCurMet = evaluateLayout(tt, nv, curManh);
+    }
+    const curMet = cachedCurMet;
 
     // --- KHỐI 1: LƯỚI HIỆN TẠI & KHÓA MẢNH ---
     const curCard = document.createElement('div');
@@ -420,13 +460,14 @@ function mountUi(el, tt, opts = {}) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'kmsl-chip' + (locked ? ' is-locked' : '');
+        b.dataset.lockIdx = String(idx);
         b.textContent = (locked ? '[Khóa] ' : '') + name;
         b.onclick = () => {
           if (activeSearch) stopRunningSearch();
           if (locked) lockedIndices.delete(idx);
           else lockedIndices.add(idx);
           lastResult = null;
-          render();
+          render(`.kmsl-chip[data-lock-idx="${idx}"]`);
         };
         lockRow.append(b);
       });
@@ -455,19 +496,17 @@ function mountUi(el, tt, opts = {}) {
         savedPrefs.goal = g.value;
         persistKmslPrefs();
         lastResult = null;
-        render();
+        render(`.kmsl-goal-btn[data-goal="${g.value}"]`);
       };
       goalRow.append(b);
     }
     ctrlCard.append(goalRow);
 
     const goalInfo = MAIN_GOALS.find((g) => g.value === cfg.goal);
-    if (goalInfo?.hint) {
-      const gh = document.createElement('div');
-      gh.className = 'kmsl-sub';
-      gh.textContent = goalInfo.hint;
-      ctrlCard.append(gh);
-    }
+    const gh = document.createElement('div');
+    gh.className = 'kmsl-sub kmsl-goal-hint';
+    gh.textContent = goalInfo?.hint || '';
+    ctrlCard.append(gh);
 
     // Hàng 2: 2 nút Đường tu (Chính đạo / Tà đạo — bật 1 hoặc cả 2) + Ngưỡng cảnh giới tối thiểu
     const filterGrid = document.createElement('div');
@@ -493,7 +532,7 @@ function mountUi(el, tt, opts = {}) {
         else savedPrefs.allowTa = !savedPrefs.allowTa;
         persistKmslPrefs();
         lastResult = null;
-        render();
+        render(`.kmsl-opt-btn[data-path="${po.value}"]`);
       };
       pathBox.append(b);
     }
@@ -530,14 +569,19 @@ function mountUi(el, tt, opts = {}) {
         savedPrefs.minRealm = ro.value;
         persistKmslPrefs();
         lastResult = null;
-        render();
+        render(`.kmsl-opt-btn[data-min-realm="${ro.value}"]`);
       };
       realmBox.append(b);
     }
     filterGrid.append(realmBox);
 
     // Hàng phụ: Mở kèm 1 slot Ngự linh (chỉ gắn 1 tâm pháp lấy ô, phần lưới còn lại dồn cho build chính)
-    const splashCounts = countSplashUnlockers(tt, nv, { allowChinh: cfg.allowChinh, allowTa: cfg.allowTa });
+    const splashKey = `${run.seed}|${manhKey}|${bagKey}|${cfg.allowChinh ? 1 : 0}|${cfg.allowTa ? 1 : 0}`;
+    if (splashKey !== cachedSplashKey) {
+      cachedSplashKey = splashKey;
+      cachedSplashCounts = countSplashUnlockers(tt, nv, { allowChinh: cfg.allowChinh, allowTa: cfg.allowTa });
+    }
+    const splashCounts = cachedSplashCounts;
     const splashSet = new Set(cfg.splashSlots);
     const splashBox = document.createElement('div');
     splashBox.className = 'kmsl-inline-group';
@@ -560,7 +604,7 @@ function mountUi(el, tt, opts = {}) {
         else savedPrefs.splashSlots = [...(savedPrefs.splashSlots || []), sp.kind];
         persistKmslPrefs();
         lastResult = null;
-        render();
+        render(`.kmsl-opt-btn[data-splash-kind="${sp.kind}"]`);
       };
       splashBox.append(b);
     }
@@ -568,26 +612,35 @@ function mountUi(el, tt, opts = {}) {
     ctrlCard.append(filterGrid);
 
     // Hàng 3: Danh sách đầy đủ các thẻ ưu tiên theo nhóm (bấm chọn có đánh số thứ tự ưu tiên #1 -> #2 -> #3)
-    const { counts: poolCounts } = countPoolByTags(tt, nv, {
-      goal: cfg.goal,
-      allowChinh: cfg.allowChinh,
-      allowTa: cfg.allowTa,
-      minRealm: cfg.minRealm,
-    });
+    if (splashKey !== cachedPoolRootKey) {
+      cachedPoolRootKey = splashKey;
+      poolCountsCache.clear();
+    }
+    const poolKey = `${cfg.goal}|${cfg.minRealm}`;
+    let poolCounts = poolCountsCache.get(poolKey);
+    if (!poolCounts) {
+      poolCounts = countPoolByTags(tt, nv, {
+        goal: cfg.goal,
+        allowChinh: cfg.allowChinh,
+        allowTa: cfg.allowTa,
+        minRealm: cfg.minRealm,
+      }).counts;
+      poolCountsCache.set(poolKey, poolCounts);
+    }
     const groups = TAG_GROUPS_BY_GOAL[cfg.goal] || TAG_GROUPS_BY_GOAL.can_bang;
     const tagRankMap = new Map(cfg.tags.map((id, i) => [id, i + 1]));
 
     const tagSection = document.createElement('div');
     tagSection.className = 'kmsl-tag-section';
     const tagHead = document.createElement('div');
-    tagHead.className = 'kmsl-row-between';
+    tagHead.className = 'kmsl-row-between kmsl-tag-head';
     const tagHint = document.createElement('span');
     tagHint.className = 'kmsl-sub';
     tagHint.textContent = cfg.tags.length >= 2
-      ? `Thứ tự ưu tiên #1 → #${cfg.tags.length} (#1 trọng số cao nhất, bấm ◀/▶ để đổi):`
+      ? `Thứ tự ưu tiên #1 → #${cfg.tags.length} (bấm ◀/▶ đổi bậc):`
       : cfg.tags.length === 1
-        ? 'Đang ưu tiên 1 hướng (bấm thêm hướng khác để xếp thứ tự #1 → #2):'
-        : 'Bấm chọn 1 hoặc nhiều hướng theo thứ tự ưu tiên:';
+        ? 'Thứ tự ưu tiên #1 (chọn thêm để xếp #2):'
+        : 'Chọn hướng ưu tiên (có thể chọn nhiều):';
     const clearBtn = makeNativeBtn(
       'Bỏ chọn hết',
       () => {
@@ -595,9 +648,9 @@ function mountUi(el, tt, opts = {}) {
         savedPrefs.tagsByGoal[cfg.goal] = [];
         persistKmslPrefs();
         lastResult = null;
-        render();
+        render('.kmsl-clear-tags-btn');
       },
-      { disabled: !cfg.tags.length },
+      { disabled: !cfg.tags.length, extraCls: 'kmsl-clear-tags-btn' },
     );
     tagHead.append(tagHint, clearBtn);
     tagSection.append(tagHead);
@@ -630,7 +683,7 @@ function mountUi(el, tt, opts = {}) {
           savedPrefs.tagsByGoal[cfg.goal] = next;
           persistKmslPrefs();
           lastResult = null;
-          render();
+          render('.kmsl-priority-strip');
         };
 
         if (cfg.tags.length > 1) {
@@ -662,7 +715,7 @@ function mountUi(el, tt, opts = {}) {
           savedPrefs.tagsByGoal[cfg.goal] = cfg.tags.filter((x) => x !== tagId);
           persistKmslPrefs();
           lastResult = null;
-          render();
+          render('.kmsl-priority-strip');
         };
         pill.append(rmB);
         orderBar.append(pill);
@@ -720,7 +773,7 @@ function mountUi(el, tt, opts = {}) {
           }
           persistKmslPrefs();
           lastResult = null;
-          render();
+          render(`.kmsl-tag-btn[data-tag-id="${ch.id}"]`);
         };
         gRow.append(b);
       }
@@ -730,31 +783,43 @@ function mountUi(el, tt, opts = {}) {
     }
     ctrlCard.append(tagSection);
 
-    // Hàng 4: Nút Cân đối Linh lực (Hồi/Dùng) vs Dồn full sát thương + Độ sâu tính + Nút chạy tối ưu
+    // Hàng 4: Cụm nút cố định bề rộng Cân đối LL / Dồn full công + Độ sâu + Nút chạy tối ưu (0px nhảy dòng khi bấm!)
     const runBar = document.createElement('div');
     runBar.className = 'kmsl-run-bar';
 
     const leftControls = document.createElement('div');
     leftControls.className = 'kmsl-row';
 
-    if (cfg.goal !== 'tu_luyen') {
-      const spBtn = document.createElement('button');
-      spBtn.type = 'button';
-      spBtn.className = `kmsl-opt-btn kmsl-spirit-toggle${cfg.balanceSpirit ? ' is-on' : ' is-burst'}`;
-      spBtn.dataset.balanceSpirit = cfg.balanceSpirit ? '1' : '0';
-      spBtn.textContent = cfg.balanceSpirit ? 'Cân đối LL (Hồi/Dùng): Bật' : 'Dồn full đánh nhau (Bỏ qua thiếu LL)';
-      spBtn.title = cfg.balanceSpirit
-        ? 'Đang mix Tâm pháp đảm bảo Linh lực hồi/hiệp đủ xoay chiêu (bấm để chuyển sang Dồn full sát thương)'
-        : 'Đang bỏ qua phạt thiếu Linh lực để dồn sát thương tối đa (bấm để bật lại Cân đối Hồi/Dùng)';
-      spBtn.disabled = Boolean(activeSearch);
-      spBtn.onclick = () => {
-        savedPrefs.balanceSpirit = !savedPrefs.balanceSpirit;
+    const spGroup = document.createElement('div');
+    spGroup.className = 'kmsl-inline-group';
+    const spLbl = document.createElement('span');
+    spLbl.className = 'kmsl-group-lbl';
+    spLbl.textContent = 'Linh lực:';
+    spGroup.append(spLbl);
+
+    const isCultOnly = cfg.goal === 'tu_luyen';
+    for (const opt of [
+      { val: true, text: 'Cân đối Hồi/Dùng', tip: 'Mix Tâm pháp đảm bảo Linh lực hồi/hiệp đủ xoay chiêu' },
+      { val: false, text: 'Dồn full công', tip: 'Bỏ qua phạt thiếu Linh lực để dồn sát thương tối đa' },
+    ]) {
+      const isOn = !isCultOnly && cfg.balanceSpirit === opt.val;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `kmsl-opt-btn kmsl-spirit-toggle${isOn ? (opt.val ? ' is-on' : ' is-burst') : ''}`;
+      b.dataset.balanceSpirit = opt.val ? '1' : '0';
+      b.textContent = opt.text;
+      b.title = isCultOnly ? 'Chỉ áp dụng cho Giao chiến, Phòng thủ và Cân bằng' : opt.tip;
+      b.disabled = Boolean(activeSearch) || isCultOnly;
+      b.onclick = () => {
+        if (savedPrefs.balanceSpirit === opt.val) return;
+        savedPrefs.balanceSpirit = opt.val;
         persistKmslPrefs();
         lastResult = null;
-        render();
+        render(`.kmsl-spirit-toggle[data-balance-spirit="${opt.val ? '1' : '0'}"]`);
       };
-      leftControls.append(spBtn);
+      spGroup.append(b);
     }
+    leftControls.append(spGroup);
 
     const depthGroup = document.createElement('div');
     depthGroup.className = 'kmsl-inline-group';
@@ -774,7 +839,7 @@ function mountUi(el, tt, opts = {}) {
       b.onclick = () => {
         savedPrefs.depth = dp.value;
         persistKmslPrefs();
-        render();
+        render(`.kmsl-opt-btn[data-depth="${dp.value}"]`);
       };
       depthGroup.append(b);
     }

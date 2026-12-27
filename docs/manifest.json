@@ -1,7 +1,7 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
     "gameVersion":  "0.3.5k",
-    "updatedAt":  "2026-12-27 20:52",
+    "updatedAt":  "2026-12-27 21:14",
     "mods":  [
                  {
                      "order":  1,
@@ -106,12 +106,12 @@
                      "id":  "kinh_mach_sach_luoc",
                      "slug":  "kinh-mach-sach-luoc",
                      "name":  "Kinh Mạch Sách Lược",
-                     "version":  "1.4.1",
+                     "version":  "1.4.2",
                      "gameVersion":  "0.3.5k",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/kinh-mach-sach-luoc.zip",
-                     "size":  43073,
+                     "size":  45239,
                      "where":  "Nút Gợi ý trận \u0026 Bộ trận trên thanh Kinh mạch",
                      "summary":  "Khóa mảnh cố định, so sánh cách xếp kinh mạch theo 4 hướng và lưu bộ trận riêng cho từng kiếp."
                  },
@@ -134,12 +134,12 @@
                      "id":  "so_thuong_hoi",
                      "slug":  "so-thuong-hoi",
                      "name":  "Sổ Thương Hội \u0026 Chênh Lệch Giá Vùng",
-                     "version":  "1.8.0",
+                     "version":  "1.8.1",
                      "gameVersion":  "0.3.5k",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/so-thuong-hoi.zip",
-                     "size":  59493,
+                     "size":  59991,
                      "where":  "Nút Thương hội cạnh Nhân vật · Nút Giá bán cạnh Dọn túi · Vào Thành",
                      "summary":  "Xem tuyến buôn kèm cảnh báo bản đồ chưa mở/chưa vượt biển, tra chi tiết từng tiệm, tìm đồ toàn bản đồ và xem giá bán đồ trong túi."
                  },
