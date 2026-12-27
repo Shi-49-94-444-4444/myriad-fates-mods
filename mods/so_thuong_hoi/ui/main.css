@@ -825,6 +825,68 @@
   color: #fffbeb;
 }
 
+.sth-qbtn.is-unowned.is-on {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #eff6ff;
+}
+
+.sth-qbtn.is-surplus.is-on {
+  background: #7c2d12;
+  border-color: #7c2d12;
+  color: #fff7ed;
+}
+
+/* Nhãn dải mảnh tránh mua trùng / đã học / đồ thừa ngay trên cạnh trên ô Tiệm (KHÔNG gắn trên đồ stack, không bao giờ cắt chữ) */
+[data-ui="item_tile"] > .sth-own-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: 0 2px;
+  border-radius: 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+[data-ui="item_tile"] > .sth-own-tag.is-learned {
+  background: rgba(22, 101, 52, 0.94);
+  color: #f0fdf4;
+  border-bottom: 1px solid rgba(134, 239, 172, 0.55);
+}
+
+[data-ui="item_tile"] > .sth-own-tag.is-equipped {
+  background: rgba(30, 64, 175, 0.94);
+  color: #eff6ff;
+  border-bottom: 1px solid rgba(147, 197, 253, 0.55);
+}
+
+[data-ui="item_tile"] > .sth-own-tag.is-owned {
+  background: rgba(58, 50, 40, 0.94);
+  color: #fef3c7;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.48);
+}
+
+[data-ui="item_tile"] > .sth-own-tag.is-weaker {
+  background: rgba(124, 45, 18, 0.92);
+  color: #ffedd5;
+  border-bottom: 1px solid rgba(253, 186, 116, 0.48);
+}
+
+/* Làm dịu nhẹ phần ảnh bên trong ô đã học / đã có / thấp hơn ở tab Mua (vẫn bấm mua bình thường) */
+[data-ui="item_tile"][data-sth-own-dim="1"] > :not(.sth-own-tag) {
+  opacity: 0.72;
+}
+
 body.sth-picking-sort .ui-option-list {
   opacity: 0 !important;
   pointer-events: none !important;

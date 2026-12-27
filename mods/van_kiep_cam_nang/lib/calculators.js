@@ -352,3 +352,197 @@ export function calcFireAndFamiliarView(tt) {
 
   return { available: true, fire, familiars };
 }
+
+const PROF_UP_HINTS = {
+  luyen_dan: 'Vào Đan phòng sơn môn hoặc Công hội luyện đan tại Kinh đô để khảo hạch. Luyện đủ số mẻ hạng Thượng bậc hiện tại sẽ chắc đỗ 100%.',
+  che_phu: 'Cày kinh nghiệm bằng phù phẩm ngang cảnh giới rồi tới Công hội / Tông môn thi. Đạt thành tích hạng Thượng để miễn rủi ro rớt thi.',
+  luyen_bao: 'Tới Khí phòng sơn môn hoặc Công hội Luyện khí tại Kinh đô khảo hạch Khí sư. Tế luyện / nâng cấp pháp khí và luyện đủ mẻ hạng Thượng giúp chắc đỗ.',
+  tran_phap: 'Mua trận đồ và khắc trận bàn ngang bậc để đầy kinh nghiệm, sau đó tới Công hội Trận pháp / Tông môn thi lên Trận sư; đủ mẻ hạng Thượng sẽ chắc đỗ.',
+};
+
+/**
+ * Tính điều kiện, lệ phí, thành tích chắc đỗ và % đỗ khảo hạch thăng bậc cho đủ 4 nghề (Đan · Phù · Khí · Trận).
+ */
+export function calcCraftExamView(tt) {
+  const ctx = makeCtx(tt);
+  if (!ctx?.run?.nhanVat) return { available: false, rows: [] };
+  const nv = ctx.run.nhanVat;
+  const examMod = tt.core?.['progress/craft_exam'];
+  const insightMod = tt.core?.['progress/craft_insight'];
+  if (!examMod) return { available: false, rows: [] };
+
+  const rows = [];
+  for (const p of CRAFT_PROFS) {
+    const st = nv.nghe?.[p.id];
+    const rank = typeof st?.bac === 'number' ? st.bac : -1;
+    const rankName = rank >= 0 ? (PROF_RANK_NAMES[p.id]?.[rank] || `Bậc ${rank + 1}`) : 'Chưa vào nghề';
+    const nextRankName = rank >= 0 ? (PROF_RANK_NAMES[p.id]?.[rank + 1] || 'Tối đa') : (PROF_RANK_NAMES[p.id]?.[0] || 'Nhập môn');
+    const isMax = rank >= 4;
+
+    let blockers = [];
+    let feeLt = 0;
+    let feeCh = 0;
+    let feat = null;
+    let batches = 1;
+    let keepsPace = true;
+    const oddsByFire = [];
+
+    if (rank >= 0 && !isMax) {
+      try { blockers = examMod.examBlockers?.(ctx, p.id) || []; } catch {}
+      try { feeLt = Number(examMod.examFee?.(ctx, p.id, 'linh_thach')) || 0; } catch {}
+      try { feeCh = Number(examMod.examFee?.(ctx, p.id, 'cong_hien')) || 0; } catch {}
+      try { feat = examMod.examFeat?.(ctx, p.id) || null; } catch {}
+      try { batches = Number(examMod.examBatches?.(rank + 1)) || 1; } catch {}
+      try {
+        if (insightMod?.keepsPace && st) keepsPace = !!insightMod.keepsPace(st, nv.canhGioi || 0);
+      } catch {}
+
+      for (let i = 0; i < FIRE_KEYS.length; i++) {
+        const fk = FIRE_KEYS[i];
+        try {
+          const eo = examMod.examOdds?.(ctx, p.id, fk);
+          if (eo && typeof eo.pass === 'number') {
+            oddsByFire.push({
+              fireKey: fk,
+              label: p.fires[i] || fk,
+              passPct: feat?.done ? 100 : roundPct(eo.pass),
+              heavyFailPct: roundPct(eo.odds?.hong_nang),
+              batches: Number(eo.batches) || batches,
+            });
+          }
+        } catch {}
+      }
+    }
+
+    rows.push({
+      id: p.id,
+      name: p.name,
+      rank,
+      rankName,
+      nextRankName,
+      isMax,
+      exp: Math.floor(Number(st?.kinhNghiem) || 0),
+      insights: Array.isArray(st?.insights) ? st.insights.length : 0,
+      keepsPace,
+      feeLt,
+      feeCh,
+      batches,
+      feat,
+      blockers,
+      oddsByFire,
+      hint: PROF_UP_HINTS[p.id] || '',
+    });
+  }
+
+  return { available: true, rows };
+}
+
+/**
+ * Tính tỉ lệ nâng cấp / tế luyện (Hạ -> Trung -> Thượng, mở ô túi trữ vật) cho đồ hiện có trong túi.
+ */
+export function calcItemUpgradeView(tt) {
+  const ctx = makeCtx(tt);
+  if (!ctx?.run?.nhanVat) return { available: false, items: [] };
+  const upMod = tt.core?.['progress/item_upgrade'];
+  const crafting = tt.core?.['progress/crafting'];
+  if (!upMod?.upgradeTargets || !upMod?.previewUpgrade) return { available: false, items: [] };
+
+  let venue = { ten: 'Tự luyện', diem: 0 };
+  try {
+    const v = crafting?.venueOf?.(ctx);
+    if (v && typeof v === 'object') venue = v;
+  } catch {}
+
+  let targets = [];
+  try { targets = upMod.upgradeTargets(ctx) || []; } catch {}
+
+  const out = [];
+  for (const tg of targets.slice(0, 12)) {
+    const it = tt.content?.items?.get?.(tg.id);
+    if (!it) continue;
+    let pvSelf = null;
+    let pvSmith = null;
+    try { pvSelf = upMod.previewUpgrade(ctx, { item: tg.id, way: 'self', put: {} }, venue); } catch {}
+    try { pvSmith = upMod.previewUpgrade(ctx, { item: tg.id, way: 'smith', put: {} }, venue); } catch {}
+    const pv = pvSelf || pvSmith;
+    if (!pv) continue;
+
+    const chance = typeof pv.chance === 'number' ? roundPct(pv.chance) : (typeof pv.tiLe === 'number' ? roundPct(pv.tiLe) : 100);
+    const stepLabel = tg.kind === 'bag'
+      ? 'Mở thêm ô trữ vật'
+      : (pv.step?.to === 'high' ? 'Lên hạng Thượng' : 'Lên hạng Trung');
+    const matNeed = Math.round(Number(pv.need ?? pv.matCost ?? pv.valueNeed ?? 0));
+    const smithFee = Math.round(Number(pvSmith?.fee ?? pvSmith?.smithFee ?? pv.smithFee ?? 0));
+
+    out.push({
+      id: tg.id,
+      name: it.ten || tg.id,
+      kind: tg.kind,
+      stepLabel,
+      chancePct: chance,
+      matNeed,
+      smithFee,
+      selfBlock: typeof pvSelf?.selfBlock === 'string' ? pvSelf.selfBlock : '',
+    });
+  }
+  return { available: true, items: out };
+}
+
+/**
+ * Tính tỉ lệ ra tư chất cao & thời gian cho các nghi thức Ngự linh (Luyện khôi, Ấp trứng, Luyện thi, Phục chế bản vẽ) sẵn nguyên liệu.
+ */
+export function calcFamiliarRitualView(tt) {
+  const ctx = makeCtx(tt);
+  if (!ctx?.run?.nhanVat || !tt.content?.rituals) return { available: false, items: [] };
+  const nv = ctx.run.nhanVat;
+  const ritMod = tt.core?.['familiar/ritual'];
+  if (!ritMod?.ritualMains || !ritMod?.ritualAptitudeOdds) return { available: false, items: [] };
+
+  const out = [];
+  const rituals = typeof tt.content.rituals.values === 'function'
+    ? [...tt.content.rituals.values()]
+    : Object.values(tt.content.rituals);
+
+  for (const r of rituals) {
+    if (!r?.id) continue;
+    let mainsMap = null;
+    try { mainsMap = ritMod.ritualMains(tt.content, r); } catch {}
+    if (!mainsMap || typeof mainsMap !== 'object') continue;
+
+    const ownedMains = Object.keys(mainsMap).filter((id) => (Number(nv.tuiDo?.[id]) || 0) > 0);
+    if (!ownedMains.length) continue;
+
+    for (const mainId of ownedMains.slice(0, 3)) {
+      const mainIt = tt.content.items?.get?.(mainId);
+      let topPct = null;
+      let years = null;
+      let cost = null;
+      let outName = '';
+      try {
+        if (r.output === 'blueprint') {
+          outName = ritMod.ritualOutputName?.(tt.content, r, mainId) || 'Bản vẽ khôi lỗi';
+        } else {
+          outName = ritMod.ritualOutputName?.(tt.content, r, mainId) || mainIt?.ten || mainId;
+          const odds = ritMod.ritualAptitudeOdds(tt.content, r, mainId, []);
+          if (Array.isArray(odds) && odds.length) {
+            const topTail = odds.slice(-2).reduce((s, v) => s + (Number(v) || 0), 0);
+            topPct = roundPct(topTail);
+          }
+        }
+        years = ritMod.ritualYears?.(tt.content, r, mainId, []);
+        cost = ritMod.ritualCost?.(tt.content, r, mainId);
+      } catch {}
+
+      out.push({
+        ritualName: r.ten || r.id,
+        mainName: mainIt?.ten || mainId,
+        outName,
+        isBlueprint: r.output === 'blueprint',
+        topPct,
+        years: typeof years === 'number' ? Math.round(years * 10) / 10 : null,
+        cost: typeof cost === 'number' ? Math.round(cost) : null,
+      });
+    }
+  }
+  return { available: true, items: out.slice(0, 12) };
+}

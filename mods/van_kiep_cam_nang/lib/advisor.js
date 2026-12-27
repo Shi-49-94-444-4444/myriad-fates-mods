@@ -325,6 +325,16 @@ export function buildPersonalBrief(tt) {
 // Các bảng tra cứu nhanh cô đọng (lấy từ Vạn Kiếp Cẩm Nang, không cần mở web)
 export const QUICK_SHEETS = [
   {
+    title: 'Hướng dẫn thăng bậc 4 nghề (Đan sư · Phù sư · Khí sư · Trận sư)',
+    headers: ['Nghề', 'Cách nhập môn & cày kinh nghiệm', 'Khảo hạch & Mẹo chắc đỗ 100%'],
+    rows: [
+      ['Đan sư (Luyện đan)', 'Học đan phương ở phường thị/tông môn, luyện đan ngang bậc tại Đan phòng hoặc Động phủ để lên kinh nghiệm nhanh.', 'Thi tại Công hội Luyện đan ở Kinh đô hoặc Đan phòng tông môn. Luyện đủ số mẻ hạng Thượng bậc hiện tại (xem ở thẻ Tính %) để chắc đỗ 100%.'],
+      ['Phù sư (Chế phù)', 'Mua phù phương và vẽ phù ngang bậc; phù tiêu thụ nhanh và dễ bán xoay vòng vốn khi mới nhập môn.', 'Thi tại Công hội / Tông môn khi đầy kinh nghiệm và đủ cảnh giới. Nhớ lên bậc trước khi đột phá đại cảnh giới để nhận đủ Tâm đắc nghề.'],
+      ['Khí sư (Luyện bảo)', 'Mua đồ phổ pháp khí / dụng cụ tại phường thị hoặc Khí phòng; có thể kết hợp tế luyện nâng hạng pháp khí nhặt được từ Hạ lên Trung/Thượng.', 'Thi Khí sư tại Khí phòng tông môn hoặc Công hội Luyện khí ở Kinh đô. Đốt lửa vừa hoặc đạt đủ mẻ hạng Thượng trước để tránh rớt mất thời gian chờ thi lại.'],
+      ['Trận sư (Trận pháp)', 'Sưu tầm trận đồ và khắc trận bàn ngang bậc (trận công/thủ/tụ linh đều cho kinh nghiệm). Dùng trận bút phẩm cao và Động phủ giúp giảm mạnh tỉ lệ hỏng.', 'Thi Trận sư tại Công hội Trận pháp ở Kinh đô hoặc Tông môn. Kiểm tra chính xác lệ phí, số mẻ cần đỗ và % đỗ 3 mức khắc ngay ở thẻ Tính %.'],
+    ],
+  },
+  {
     title: 'Luật 4 nghề Luyện chế (Đan · Phù · Bảo · Trận)',
     headers: ['Điểm cần nhớ', 'Quy tắc thực tế', 'Mẹo tránh hớ'],
     rows: [

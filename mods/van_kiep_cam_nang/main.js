@@ -12,6 +12,9 @@ import {
   CRAFT_PROFS,
   calcBreakthroughView,
   calcCraftingView,
+  calcCraftExamView,
+  calcItemUpgradeView,
+  calcFamiliarRitualView,
   calcFireAndFamiliarView,
 } from './lib/calculators.js';
 
@@ -643,7 +646,122 @@ function renderTinhPct(box, tt) {
       }
       wrap.append(crCard);
 
-      // 3. Dị hỏa & Ngự linh
+      // 3. Khảo hạch thăng bậc 4 nghề (Đan sư · Phù sư · Khí sư · Trận sư)
+      const ex = calcCraftExamView(tt);
+      if (ex.available && ex.rows.length) {
+        const exCard = document.createElement('div');
+        exCard.className = 'vkcn-card';
+        exCard.append(kit.text({ text: 'Khảo hạch thăng bậc 4 nghề (Đan · Phù · Khí · Trận)', variant: 'heading' }));
+        const tbl = document.createElement('table');
+        tbl.className = 'vkcn-table';
+        tbl.innerHTML = '<thead><tr><th>Nghề & Bậc</th><th>Điều kiện & Thành tích chắc đỗ</th><th>Tỉ lệ đỗ (3 mức lửa)</th></tr></thead>';
+        const tb = document.createElement('tbody');
+        for (const r of ex.rows) {
+          const tr = document.createElement('tr');
+          let condHtml = '';
+          let oddsHtml = '';
+          if (r.rank < 0) {
+            condHtml = `<div class="vkcn-sub-meta">Chưa vào nghề. ${r.hint}</div>`;
+            oddsHtml = '<span class="vkcn-sub-meta">Chưa nhập môn</span>';
+          } else if (r.isMax) {
+            condHtml = '<span class="vkcn-pct-hi">Đã đạt bậc tối đa</span>';
+            oddsHtml = '—';
+          } else {
+            const parts = [];
+            if (r.feat) {
+              parts.push(
+                r.feat.done
+                  ? `<span class="vkcn-pct-hi">Đủ thành tích chắc đỗ 100% (${r.feat.have}/${r.feat.need} mẻ Thượng)</span>`
+                  : `Thành tích chắc đỗ: ${r.feat.have}/${r.feat.need} mẻ Thượng`,
+              );
+            }
+            if (r.feeLt > 0) parts.push(`Lệ phí: ${r.feeLt.toLocaleString('vi-VN')} LT${r.feeCh > 0 ? ` hoặc ${r.feeCh} cống hiến` : ''}`);
+            if (r.blockers.length) {
+              parts.push(`<span class="vkcn-pct-lo">Còn thiếu: ${r.blockers.join('; ')}</span>`);
+            } else {
+              parts.push('<span class="vkcn-pct-hi">Đủ điều kiện dự thi</span>');
+            }
+            parts.push(`<span class="vkcn-sub-meta">${r.hint}</span>`);
+            condHtml = parts.join('<br>');
+
+            if (r.oddsByFire.length) {
+              oddsHtml = r.oddsByFire
+                .map((f) => {
+                  const tone = pctToneClass(f.passPct, 'vkcn-pct-');
+                  return `${f.label}: <span class="${tone}">${f.passPct}%</span>${f.heavyFailPct > 0 ? ` <span class="vkcn-sub-meta">(nổ ${f.heavyFailPct}%)</span>` : ''}`;
+                })
+                .join('<br>');
+            } else {
+              oddsHtml = '<span class="vkcn-sub-meta">Chưa đủ dữ liệu</span>';
+            }
+          }
+          tr.innerHTML = `<td><strong>${r.name}</strong><div class="vkcn-sub-meta">${r.rankName}${r.rank >= 0 && !r.isMax ? ` → ${r.nextRankName}` : ''}</div></td><td>${condHtml}</td><td>${oddsHtml}</td>`;
+          tb.append(tr);
+        }
+        tbl.append(tb);
+        const tw = document.createElement('div');
+        tw.style.overflowX = 'auto';
+        tw.append(tbl);
+        exCard.append(tw);
+        wrap.append(exCard);
+      }
+
+      // 4. Tế luyện / Nâng cấp pháp khí & mở ô túi trữ vật
+      const up = calcItemUpgradeView(tt);
+      if (up.available && up.items.length) {
+        const upCard = document.createElement('div');
+        upCard.className = 'vkcn-card';
+        upCard.append(kit.text({ text: 'Nâng cấp pháp khí & túi trữ vật trong túi', variant: 'heading' }));
+        const tbl = document.createElement('table');
+        tbl.className = 'vkcn-table';
+        tbl.innerHTML = '<thead><tr><th>Vật phẩm</th><th>Bước nâng</th><th>Tỉ lệ</th><th>Nguyên liệu / Thuê thợ</th></tr></thead>';
+        const tb = document.createElement('tbody');
+        for (const it of up.items) {
+          const tr = document.createElement('tr');
+          const tone = pctToneClass(it.chancePct, 'vkcn-pct-');
+          const costParts = [];
+          if (it.matNeed > 0) costParts.push(`Nguyên liệu ~${it.matNeed.toLocaleString('vi-VN')} LT`);
+          if (it.smithFee > 0) costParts.push(`Thuê thợ ${it.smithFee.toLocaleString('vi-VN')} LT`);
+          if (it.selfBlock) costParts.push(`Tự làm: ${it.selfBlock}`);
+          tr.innerHTML = `<td><strong>${it.name}</strong></td><td>${it.stepLabel}</td><td><span class="${tone}">${it.chancePct}%</span></td><td><span class="vkcn-sub-meta">${costParts.join(' · ') || 'Đủ điều kiện'}</span></td>`;
+          tb.append(tr);
+        }
+        tbl.append(tb);
+        const tw = document.createElement('div');
+        tw.style.overflowX = 'auto';
+        tw.append(tbl);
+        upCard.append(tw);
+        wrap.append(upCard);
+      }
+
+      // 5. Nghi thức Ngự linh (Luyện khôi / Ấp trứng / Luyện thi / Phục chế bản vẽ)
+      const rit = calcFamiliarRitualView(tt);
+      if (rit.available && rit.items.length) {
+        const ritCard = document.createElement('div');
+        ritCard.className = 'vkcn-card';
+        ritCard.append(kit.text({ text: 'Nghi thức Ngự linh sẵn nguyên liệu trong túi', variant: 'heading' }));
+        const tbl = document.createElement('table');
+        tbl.className = 'vkcn-table';
+        tbl.innerHTML = '<thead><tr><th>Nghi thức & Chủ liệu</th><th>Kết quả</th><th>Tư chất cao</th><th>Thời gian / Phí</th></tr></thead>';
+        const tb = document.createElement('tbody');
+        for (const it of rit.items) {
+          const tr = document.createElement('tr');
+          const pctHtml = it.isBlueprint
+            ? '<span class="vkcn-pct-hi">Mở bản vẽ mới</span>'
+            : (it.topPct !== null ? `<span class="${pctToneClass(it.topPct, 'vkcn-pct-')}">${it.topPct}%</span>` : '—');
+          const costTxt = [it.years !== null ? `${it.years} năm` : '', it.cost !== null && it.cost > 0 ? `${it.cost.toLocaleString('vi-VN')} LT` : ''].filter(Boolean).join(' · ');
+          tr.innerHTML = `<td><strong>${it.ritualName}</strong><div class="vkcn-sub-meta">${it.mainName}</div></td><td>${it.outName}</td><td>${pctHtml}</td><td><span class="vkcn-sub-meta">${costTxt || '—'}</span></td>`;
+          tb.append(tr);
+        }
+        tbl.append(tb);
+        const tw = document.createElement('div');
+        tw.style.overflowX = 'auto';
+        tw.append(tbl);
+        ritCard.append(tw);
+        wrap.append(ritCard);
+      }
+
+      // 6. Dị hỏa & Ngự linh
       const ff = calcFireAndFamiliarView(tt);
       if (ff.fire || ff.familiars.length) {
         const ffCard = document.createElement('div');

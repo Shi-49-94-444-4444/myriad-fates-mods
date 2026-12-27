@@ -1,12 +1,12 @@
 id: kinh_mach_sach_luoc
 name: Kinh Mạch Sách Lược
-version: 1.2.0
+version: 1.4.0
 api_version: 1
 game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  So sánh cách xếp kinh mạch theo 4 hướng (giữ nguyên mảnh đã khóa), lưu bộ trận kèm cài đặt Tự chiến đấu và chỉnh ưu tiên chiêu ngay trên thanh Kinh mạch. Không khóa Tỉ thí.
+  Tối ưu tổ hợp kinh mạch bằng nút bấm 1 chạm có thứ tự ưu tiên #1/#2/#3, 5 phân hệ Ngự linh (cả Giao chiến, Phòng thủ, Tu luyện), mở kèm 1 ô Ngự linh, công tắc Cân đối Linh lực (Hồi/Dùng) hoặc Dồn full đánh nhau, đếm số phép tính trực tiếp, lưu bộ trận và Tự chiến. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

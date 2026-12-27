@@ -1,14 +1,82 @@
-// Lõi tính điểm & so sánh Kinh Mạch dùng CHÍNH công thức của engine (tinhKinhMach + taoBenTa + validPlacements)
+// Lõi tính điểm & tối ưu tổ hợp Kinh Mạch v2.0 (dùng CHÍNH engine tinhKinhMach + taoBenTa + itemSet + combo)
+// 100% chỉ đọc trong lúc tính toán, áp dụng qua lệnh chuẩn goHetManh/datManh -> không khóa Tỉ thí
+
+import {
+  MAIN_GOALS,
+  SEARCH_DEPTHS,
+  isEvilItem,
+  itemMatchesTag,
+  tagRankWeight,
+  isFamiliarSlotUnlocker,
+  computeItemPriorityScore,
+} from './build_catalog.js';
 
 export const MOD_ID = 'kinh_mach_sach_luoc';
 const KEY_LOADOUTS = `mod:${MOD_ID}:loadouts`;
 
-export const GOALS = [
-  { value: 'cong', label: 'Giao chiến', hint: 'Ưu tiên sát thương chiêu cao nhất, pháp lực sau nén và hạn chế điểm nghịch.' },
-  { value: 'tu_luyen', label: 'Tu luyện', hint: 'Ưu tiên tốc độ tu luyện và linh lực mỗi hiệp, giữ ít nhất 1 chiêu tự vệ.' },
-  { value: 'thu', label: 'Phòng thủ', hint: 'Ưu tiên khí huyết tối đa, hộ thể, chiêu hộ thuẫn hoặc hồi phục và không điểm nghịch.' },
-  { value: 'can_bang', label: 'Cân bằng', hint: 'Chia đều giữa công kích, khí huyết, hộ thể, tốc độ tu và độ thông mạch.' },
+export const GOALS = MAIN_GOALS;
+export { SEARCH_DEPTHS };
+
+const COMBO_LABELS = {
+  no_doc: 'Nổ độc/thiêu',
+  phe_tram_doc: 'Phệ trăm độc',
+  bang_phong_nhanh: 'Hàn kích',
+  bang_phong: 'Băng phong',
+  troi_roi_chem: 'Trói rồi chém',
+  pha_giap_quet: 'Phá giáp quét',
+  pha_giap_tram: 'Phá giáp trảm',
+  xe_thuan: 'Xé thuẫn',
+  an_kich: 'Ấn kích',
+  tuyet_mach: 'Tuyệt mạch',
+  ngu_phong_sat_chieu: 'Ngự phong sát chiêu',
+  cuong_the: 'Cường thể',
+  huyet_chien: 'Huyết chiến',
+  hoa_thieu_thuan: 'Hỏa thiêu thuẫn',
+  kim_cuong: 'Kim cương',
+  doat_ma_tinh: 'Đoạt ma tinh',
+  ma_niem: 'Ma niệm',
+  thu_tran: 'Thú trận',
+  tich_the_nhanh: 'Tích thế nhanh',
+  hop_kich_mo_duong: 'Hợp kích mở đường',
+};
+
+const FALLBACK_COMBO_PAIRS = [
+  { id: 'no_doc', a: (effs) => effs.has('poison') || effs.has('burn') || effs.has('bleed'), b: (effs) => effs.has('detonate') },
+  { id: 'bang_phong', a: (effs) => effs.has('chill'), b: (_e, ch) => (!ch.dang || ch.dang === 'cong') && (Number(ch.uy) || 0) >= 1.2 },
+  { id: 'troi_roi_chem', a: (_e, ch) => ch.dang === 'khong_che', b: (_e, ch) => (!ch.dang || ch.dang === 'cong') && (Number(ch.uy) || 0) >= 1.2 },
+  { id: 'pha_giap_tram', a: (effs) => effs.has('sunder'), b: (_e, ch) => (!ch.dang || ch.dang === 'cong') && (Number(ch.uy) || 0) >= 1.15 },
+  { id: 'xe_thuan', a: (effs) => effs.has('shieldBreak'), b: (_e, ch) => (!ch.dang || ch.dang === 'cong') && (Number(ch.uy) || 0) >= 1.15 },
+  { id: 'an_kich', a: (effs) => effs.has('mark'), b: (_e, ch) => Array.isArray(ch.markTriggers) && ch.markTriggers.length > 0 },
+  { id: 'tuyet_mach', a: (effs) => effs.has('decay'), b: (effs) => effs.has('poison') || effs.has('burn') || effs.has('bleed') },
+  { id: 'kim_cuong', a: (_e, ch) => ch.dang === 'thu', b: (effs, ch) => ch.dang === 'hoi_phuc' || effs.has('regen') },
 ];
+
+export function normalizeOptimizerConfig(goalOrConfig) {
+  if (typeof goalOrConfig === 'string') {
+    return {
+      goal: goalOrConfig || 'can_bang',
+      tags: [],
+      splashSlots: [],
+      allowChinh: true,
+      allowTa: true,
+      minRealm: -1,
+      balanceSpirit: true,
+      depth: 'deep',
+    };
+  }
+  const c = goalOrConfig && typeof goalOrConfig === 'object' ? goalOrConfig : {};
+  const validKinds = new Set(['thu', 'khoi_loi', 'trung', 'thi', 'hon']);
+  return {
+    goal: typeof c.goal === 'string' ? c.goal : 'can_bang',
+    tags: Array.isArray(c.tags) ? [...new Set(c.tags.filter((x) => typeof x === 'string' && x.includes(':')))] : [],
+    splashSlots: Array.isArray(c.splashSlots) ? [...new Set(c.splashSlots.filter((x) => validKinds.has(x)))] : [],
+    allowChinh: c.allowChinh !== false,
+    allowTa: c.allowTa !== false,
+    minRealm: Number.isFinite(Number(c.minRealm)) ? Number(c.minRealm) : -1,
+    balanceSpirit: c.balanceSpirit !== false,
+    depth: SEARCH_DEPTHS.some((d) => d.value === c.depth) ? c.depth : 'deep',
+  };
+}
 
 function cloneNvWithManh(nv, manh) {
   return {
@@ -20,16 +88,103 @@ function cloneNvWithManh(nv, manh) {
   };
 }
 
+function layoutFingerprint(manh) {
+  if (!manh.length) return '';
+  return [...manh]
+    .map((m) => `${m.item}@${m.x},${m.y},${m.xoay || 0}`)
+    .sort()
+    .join(';');
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function analyzeCombos(tt, chieuList) {
+  const realSkills = chieuList.filter((c) => c && c.id !== 'chieu.chan_nguyen' && !/chân nguyên kích/i.test(c.ten || ''));
+  if (!realSkills.length) return { comboCount: 0, avoidCount: 0, comboNames: [] };
+
+  const comboMod = tt?.core?.['combat/combo'];
+  const names = [];
+  let comboCount = 0;
+  let avoidCount = 0;
+
+  if (comboMod?.comboTags && comboMod?.comboCount) {
+    try {
+      const uys = realSkills.map((c) => Number(c.uy) || 0).sort((a, b) => a - b);
+      const heavyCut = uys[Math.floor(uys.length * 0.7)] || 0;
+      const tagged = realSkills.map((c) => ({
+        tags: comboMod.comboTags(c, { heavy: (Number(c.uy) || 0) >= heavyCut && heavyCut > 0 }),
+      }));
+      comboCount = Number(comboMod.comboCount(tagged, 'spell')) || 0;
+      if (comboMod.avoidCount) {
+        avoidCount = Number(comboMod.avoidCount(tagged, 'spell', realSkills.map((c) => Number(c.hoi) ?? 9))) || 0;
+      }
+    } catch {}
+  }
+
+  // Lấy tên combo dễ đọc để hiện trong bảng so sánh
+  const perSkillEffs = realSkills.map((c) => new Set((c.effects || []).map((e) => e?.kind).filter(Boolean)));
+  for (const rule of FALLBACK_COMBO_PAIRS) {
+    const idxA = realSkills.findIndex((c, i) => rule.a(perSkillEffs[i], c));
+    if (idxA < 0) continue;
+    const idxB = realSkills.findIndex((c, i) => i !== idxA && rule.b(perSkillEffs[i], c));
+    if (idxB >= 0) names.push(COMBO_LABELS[rule.id] || rule.id);
+  }
+  if (comboCount === 0 && names.length > 0) comboCount = names.length;
+
+  return { comboCount, avoidCount, comboNames: names.slice(0, 4) };
+}
+
+function analyzeSets(tt, thongManh) {
+  const setMod = tt?.core?.['character/itemSet'];
+  const content = tt?.content;
+  if (!setMod?.activeSets || !content?.itemSets || !thongManh.length) {
+    return { setScore: 0, activeSetNames: [], fullSetUltCount: 0 };
+  }
+  try {
+    const actives = setMod.activeSets(thongManh, content) || [];
+    let setScore = 0;
+    let fullSetUltCount = 0;
+    const activeSetNames = [];
+    for (const a of actives) {
+      const def = content.itemSets.get(a.setId);
+      const tiers = Array.isArray(a.tiers) ? a.tiers : [];
+      if (!tiers.length) continue;
+      setScore += tiers.length;
+      const maxTier = def ? Math.max(0, ...Object.keys(def.bac || {}).map(Number)) : 0;
+      const hasUlt = Boolean(def && a.count >= (def.mon?.length || 99) && def.bac?.[maxTier]?.chieu);
+      if (hasUlt) {
+        setScore += 2;
+        fullSetUltCount += 1;
+      }
+      activeSetNames.push(`${def?.ten || a.setId} (${a.count}/${def?.mon?.length || a.count}${hasUlt ? ' · Tuyệt chiêu' : ''})`);
+    }
+    return { setScore, activeSetNames, fullSetUltCount };
+  } catch {
+    return { setScore: 0, activeSetNames: [], fullSetUltCount: 0 };
+  }
+}
+
 /**
- * Đánh giá chính xác 1 cấu hình lưới bằng chính hàm engine thật (tinhKinhMach + taoBenTa).
+ * Đánh giá chính xác 1 cấu hình lưới bằng chính hàm engine thật (tinhKinhMach + taoBenTa + itemSet + combo),
+ * tính đầy đủ cân đối Linh lực xoay chiêu, 5 dòng Ngự linh, bộ đồ, combo và độ khớp tiêu chí.
  */
-export function evaluateLayout(tt, nv, manh) {
+export function evaluateLayout(tt, nv, manh, goalOrConfig = null) {
   const content = tt.content;
   const kmMod = tt.core?.['character/kinh_mach'];
   const combatMod = tt.core?.['combat/setup'];
   const statsMod = tt.core?.['character/stats'];
   if (!kmMod?.tinhKinhMach) return null;
 
+  const cfg = goalOrConfig ? normalizeOptimizerConfig(goalOrConfig) : null;
   const simNv = cloneNvWithManh(nv, manh);
   const kq = kmMod.tinhKinhMach(simNv, content, 'player');
   let benTa = null;
@@ -38,8 +193,15 @@ export function evaluateLayout(tt, nv, manh) {
   } catch {}
 
   const chieuList = benTa?.chieu || kq.chieu || [];
+  const activeSkills = chieuList.filter((c) => c && c.id !== 'chieu.chan_nguyen' && !/chân nguyên kích/i.test(c.ten || ''));
   const atkSkills = chieuList.filter((c) => !c.dang || c.dang === 'cong' || c.dang === 'khong_che');
   const defSkills = chieuList.filter((c) => c.dang === 'thu' || c.dang === 'hoi_phuc');
+  const shieldSkills = chieuList.filter((c) => c.dang === 'thu');
+  const healSkills = chieuList.filter((c) => c.dang === 'hoi_phuc' || (c.effects || []).some((e) => e?.kind === 'regen' || e?.kind === 'steal'));
+  const ctrlSkills = chieuList.filter((c) => c.dang === 'khong_che' || (c.effects || []).some((e) => e?.kind === 'chill' || e?.kind === 'slow'));
+  const dotSkills = chieuList.filter((c) => (c.effects || []).some((e) => ['poison', 'burn', 'bleed', 'detonate', 'decay'].includes(e?.kind)));
+  const sunderSkills = chieuList.filter((c) => (c.effects || []).some((e) => ['sunder', 'shieldBreak', 'mark'].includes(e?.kind)));
+  const reflectSkills = chieuList.filter((c) => (c.effects || []).some((e) => ['reflect', 'endure', 'afterimage'].includes(e?.kind)));
 
   const maxAtk = atkSkills.reduce((mx, c) => Math.max(mx, Number(c.uy) || 0), 0);
   const sumTopAtk = [...atkSkills]
@@ -47,78 +209,353 @@ export function evaluateLayout(tt, nv, manh) {
     .slice(0, 3)
     .reduce((s, c) => s + (Number(c.uy) || 0), 0);
 
+  // Tính cân đối Linh lực thực chiến: so Linh lực hồi/hiệp & trần Linh lực với chi phí xoay top 3 chiêu chủ lực
+  const linhLuc = Math.round((benTa?.linhLucMoiLuot || kq.linhLuc || 0) * 10) / 10;
+  const linhLucToiDa = Math.round((kq.linhLucToiDa || linhLuc * 3) * 10) / 10;
+  const paidSkills = activeSkills
+    .filter((c) => (Number(c.phi) || 0) > 0)
+    .sort((a, b) => ((Number(b.uy) || 0) + (b.dang === 'cong' ? 15 : 35)) - ((Number(a.uy) || 0) + (a.dang === 'cong' ? 15 : 35)));
+  const coreRotation = paidSkills.slice(0, 3);
+  const perTurnDemand = coreRotation.reduce((s, c) => s + (Number(c.phi) || 0) / (Math.max(0, Number(c.hoi) || 0) + 1), 0);
+  const peakSkillPhi = coreRotation.reduce((mx, c) => Math.max(mx, Number(c.phi) || 0), 0);
+  const spiritDemand = coreRotation.length ? Math.round(Math.max(perTurnDemand, peakSkillPhi * 0.45) * 10) / 10 : 0;
+  const canCastPeak = peakSkillPhi <= 0 || linhLucToiDa >= peakSkillPhi;
+  const spiritCoverage = spiritDemand > 0 ? Math.min(200, Math.round((linhLuc / spiritDemand) * 100)) : 100;
+  let spiritStatus = 'none';
+  let spiritLabel = 'Không tốn LL';
+  if (spiritDemand > 0) {
+    if (!canCastPeak || spiritCoverage < 55) {
+      spiritStatus = 'nghen';
+      spiritLabel = `Nghẽn LL (${spiritCoverage}%)`;
+    } else if (spiritCoverage < 85) {
+      spiritStatus = 'thieu';
+      spiritLabel = `Thiếu LL (${spiritCoverage}%)`;
+    } else if (spiritCoverage <= 135) {
+      spiritStatus = 'du';
+      spiritLabel = `Đủ xoay chiêu (${spiritCoverage}%)`;
+    } else {
+      spiritStatus = 'du_doi';
+      spiritLabel = `Dư dả LL (${spiritCoverage}%)`;
+    }
+  }
+
   const spellRaw = Number(kq.biDong?.phap_luc) || 0;
   let spellCap = 0;
   try {
     if (statsMod?.spellCapacityOf) spellCap = statsMod.spellCapacityOf(nv.canhGioi || 0, nv.tieuCanhGioi || 0);
   } catch {}
 
-  const connectedCount = (kq.manh || []).filter((m) => m && m.thong).length;
+  const allEvaluated = (kq.manh || []).filter(Boolean);
+  const thongManh = allEvaluated.filter((m) => m.thong);
+  const connectedCount = thongManh.length;
   const totalCount = manh.length;
+
+  // Thống kê Ngự linh (5 dòng), hình học (Huyệt vị, Tương sinh), tỉ lệ Tà đạo và độ khớp tiêu chí
+  const nguLinh = {
+    thu: { hasTamPhap: false, count: 0, factor: 0, discount: 0, support: 0 },
+    khoi_loi: { hasTamPhap: false, count: 0, factor: 0, discount: 0, support: 0 },
+    trung: { hasTamPhap: false, count: 0, factor: 0, discount: 0, support: 0 },
+    thi: { hasTamPhap: false, count: 0, factor: 0, discount: 0, support: 0 },
+    hon: { hasTamPhap: false, count: 0, factor: 0, discount: 0, support: 0 },
+  };
+
+  let acupointHits = 0;
+  let generators = 0;
+  let totalCells = 0;
+  let evilCells = 0;
+  let matchedPieceCount = 0;
+  let matchedWeightedFactor = 0;
+  const coveredTags = new Set();
+  let belowMinRealmCount = 0;
+  let wrongPathCount = 0;
+
+  const bothPathsOff = cfg ? (!cfg.allowChinh && !cfg.allowTa) : false;
+
+  for (const m of thongManh) {
+    const it = m.item;
+    if (!it) continue;
+    const cells = Array.isArray(m.o) ? m.o.length : 1;
+    const heSo = Number(m.heSo) || 1;
+    totalCells += cells;
+    acupointHits += Number(m.acupoints) || 0;
+    generators += Number(m.generators) || 0;
+
+    const evil = isEvilItem(tt, it);
+    if (evil) evilCells += cells;
+
+    if (cfg) {
+      if (!bothPathsOff) {
+        if (evil && !cfg.allowTa) wrongPathCount += 1;
+        if (!evil && !cfg.allowChinh) wrongPathCount += 1;
+      }
+      if (cfg.minRealm >= 0 && (Number(it.canh_gioi) || 0) < cfg.minRealm) {
+        belowMinRealmCount += 1;
+      }
+      if (cfg.tags.length) {
+        let weightedHits = 0;
+        for (let ti = 0; ti < cfg.tags.length; ti++) {
+          const t = cfg.tags[ti];
+          if (itemMatchesTag(tt, it, t)) {
+            weightedHits += tagRankWeight(ti);
+            coveredTags.add(t);
+          }
+        }
+        if (weightedHits > 0) {
+          matchedPieceCount += 1;
+          matchedWeightedFactor += heSo * weightedHits;
+        }
+      }
+    }
+
+    const nl = it.ngu_linh;
+    if (nl && nl.loai) {
+      const k = nl.loai === 'linh_thu' ? 'thu' : nl.loai;
+      const bucket = nguLinh[k];
+      if (bucket) {
+        bucket.count += 1;
+        bucket.factor += heSo;
+        if (isFamiliarSlotUnlocker(it, k)) bucket.hasTamPhap = true;
+        if (nl.giam_gia) bucket.discount = Math.max(bucket.discount, Number(nl.giam_gia) || 0);
+        if (nl.duong_thuong) bucket.support += Number(nl.duong_thuong) * 100;
+        if (nl.hoi_con) bucket.support += Number(nl.hoi_con) * 60;
+        if (nl.duong_thi) bucket.support += 80;
+        if (nl.chua_hon) bucket.support += Number(nl.chua_hon) * 1.5;
+      }
+    }
+  }
+
+  const cs = kq.biDong?.chi_so || {};
+  const setInfo = analyzeSets(tt, thongManh);
+  const comboInfo = analyzeCombos(tt, chieuList);
+
+  const coveredTagRankSum = cfg
+    ? cfg.tags.reduce((s, t, i) => s + (coveredTags.has(t) ? tagRankWeight(i) : 0), 0)
+    : 0;
+  const splashUnlocked = cfg
+    ? cfg.splashSlots.filter((k) => Boolean(nguLinh[k]?.hasTamPhap))
+    : [];
 
   return {
     maxHp: Math.round(benTa?.khiHuyetToiDa || 0),
     spellPower: Math.round(benTa?.spellPower || spellRaw),
     spellRaw: Math.round(spellRaw),
     spellCap: Math.round(spellCap),
-    hoThe: Math.round((benTa?.hoThe || kq.biDong?.ho_the || 0) * 1000) / 10, // %
-    tocDoTu: Math.round((kq.biDong?.toc_do || 0) * 1000) / 10, // %
-    dotPha: Math.round((kq.biDong?.dot_pha || 0) * 1000) / 10, // %
-    linhLuc: Math.round((benTa?.linhLucMoiLuot || kq.linhLuc || 0) * 10) / 10,
+    hoThe: Math.round((benTa?.hoThe || kq.biDong?.ho_the || 0) * 1000) / 10,
+    tocDoTu: Math.round((kq.biDong?.toc_do || 0) * 1000) / 10,
+    dotPha: Math.round((kq.biDong?.dot_pha || 0) * 1000) / 10,
+    khangTamMa: Math.round((kq.biDong?.khang_tam_ma || 0) * 1000) / 10,
+    anTuc: Math.round(Number(kq.biDong?.an_tuc) || 0),
+    chiSo: {
+      dao_tam: Math.round(Number(cs.dao_tam) || 0),
+      ngo_tinh: Math.round(Number(cs.ngo_tinh) || 0),
+      can_cot: Math.round(Number(cs.can_cot) || 0),
+      than_thuc: Math.round(Number(cs.than_thuc) || 0),
+      than_phap: Math.round(Number(cs.than_phap) || 0),
+      khi_van: Math.round(Number(cs.khi_van) || 0),
+    },
+    linhLuc,
+    linhLucToiDa,
+    spiritDemand,
+    peakSkillPhi,
+    canCastPeak,
+    spiritCoverage,
+    spiritStatus,
+    spiritLabel,
     maxAtk: Math.round(maxAtk),
     sumTopAtk: Math.round(sumTopAtk),
+    activeSkillCount: activeSkills.length,
     defSkillCount: defSkills.length,
+    shieldSkillCount: shieldSkills.length,
+    healSkillCount: healSkills.length,
+    ctrlSkillCount: ctrlSkills.length,
+    dotSkillCount: dotSkills.length,
+    sunderSkillCount: sunderSkills.length,
+    reflectSkillCount: reflectSkills.length,
     diemNghich: kq.diemNghich || 0,
     connectedCount,
     brokenCount: Math.max(0, totalCount - connectedCount),
     totalCount,
     perksCount: (kq.perks || []).length,
+    hoUng: Number(kq.hoUng) || 0,
+    acupointHits,
+    generators,
+    evilShare: totalCells > 0 ? evilCells / totalCells : 0,
+    setScore: setInfo.setScore,
+    activeSetNames: setInfo.activeSetNames,
+    fullSetUltCount: setInfo.fullSetUltCount,
+    comboCount: comboInfo.comboCount,
+    avoidCount: comboInfo.avoidCount,
+    comboNames: comboInfo.comboNames,
+    nguLinh,
+    matchedPieceCount,
+    matchedWeightedFactor: Math.round(matchedWeightedFactor * 100) / 100,
+    coveredTagCount: coveredTags.size,
+    coveredTagRankSum: Math.round(coveredTagRankSum * 100) / 100,
+    splashUnlocked,
+    belowMinRealmCount,
+    wrongPathCount,
   };
 }
 
-function scoreMetrics(m, goal) {
+/**
+ * Chấm điểm tổng hợp theo mục tiêu chính, thứ tự ưu tiên #1/#2/#3, +1 slot Ngự linh,
+ * công tắc Cân đối Linh lực (Hồi/Dùng) vs Dồn full sát thương, Bộ đồ, Combo và ngưỡng cảnh giới.
+ */
+export function scoreLayout(m, goalOrConfig) {
   if (!m) return -1e9;
-  const discordPenalty = m.diemNghich * 220;
-  const brokenPenalty = m.brokenCount * 150;
+  const cfg = normalizeOptimizerConfig(goalOrConfig);
+  const goal = cfg.goal;
+  const tags = cfg.tags;
+  const tagRank = new Map(tags.map((t, i) => [t, tagRankWeight(i)]));
+  const weightOf = (t) => tagRank.get(t) || 0;
 
+  const discordPenalty = m.diemNghich * 260;
+  const brokenPenalty = m.brokenCount * 190;
+  const avoidPenalty = m.avoidCount * 150;
+  const wrongPathPenalty = m.wrongPathCount * 2200;
+  const evilTipPenalty = cfg.allowChinh && !cfg.allowTa && m.evilShare >= 0.25 ? 1800 : 0;
+  const minRealmPenalty = cfg.minRealm >= 0 ? m.belowMinRealmCount * 290 : 0;
+
+  // Điểm cân đối Linh lực (Hồi/Dùng): Bật -> siết chặt đủ LL xoay chiêu; Tắt -> Dồn full sát thương, bỏ qua thiếu LL!
+  const balanceSpirit = cfg.balanceSpirit !== false;
+  let spiritTerm = balanceSpirit ? m.linhLuc * 24 : m.linhLuc * 4;
+  if (balanceSpirit && m.spiritDemand > 0 && goal !== 'tu_luyen') {
+    const peakPen = m.canCastPeak ? 0 : 520;
+    const deficitPen = m.spiritCoverage < 85 ? (85 - m.spiritCoverage) * 8.2 : 0;
+    const balanceBonus = Math.min(120, m.spiritCoverage) * 2.8;
+    spiritTerm = balanceBonus + m.linhLuc * 20 - deficitPen - peakPen;
+  }
+
+  const synergyBonus =
+    m.setScore * 145 +
+    m.fullSetUltCount * 180 +
+    m.comboCount * 125 +
+    m.perksCount * 36 +
+    m.acupointHits * 34 +
+    m.generators * 22 +
+    m.hoUng * 25;
+
+  let baseScore = 0;
   if (goal === 'cong') {
-    return m.maxAtk * 2.2 + m.sumTopAtk * 1.1 + m.spellPower * 1.6 + m.linhLuc * 25 + m.perksCount * 30 - discordPenalty - brokenPenalty;
+    const atkMult = balanceSpirit ? 1.0 : 1.32;
+    baseScore =
+      m.maxAtk * 2.45 * atkMult +
+      m.sumTopAtk * 1.18 * atkMult +
+      m.spellPower * 1.75 * atkMult +
+      spiritTerm +
+      synergyBonus +
+      m.maxHp * 0.08;
+  } else if (goal === 'thu') {
+    baseScore =
+      m.maxHp * 1.35 +
+      m.hoThe * 44 +
+      m.shieldSkillCount * 155 +
+      m.healSkillCount * 165 +
+      m.reflectSkillCount * 120 +
+      m.khangTamMa * 16 +
+      m.maxAtk * 0.45 +
+      spiritTerm * 0.8 +
+      synergyBonus * 0.85;
+  } else if (goal === 'tu_luyen') {
+    const anyNl = tags.some((t) => t.startsWith('nl:'));
+    const hasBreak = weightOf('cult:break') > 0;
+    const hasStealth = weightOf('cult:stealth') > 0;
+    baseScore =
+      m.tocDoTu * (anyNl ? 42 : 62) +
+      m.dotPha * (hasBreak ? 78 : 34) +
+      m.khangTamMa * (hasBreak ? 40 : 16) +
+      m.anTuc * (hasStealth ? 14 : 2) +
+      m.chiSo.ngo_tinh * 18 +
+      m.chiSo.dao_tam * 16 +
+      m.chiSo.than_thuc * (anyNl ? 45 : 14) +
+      m.chiSo.can_cot * 10 +
+      m.chiSo.khi_van * 10 +
+      m.linhLuc * 18 +
+      m.acupointHits * 28 +
+      m.generators * 20;
+  } else {
+    baseScore =
+      m.maxAtk * 1.45 +
+      m.sumTopAtk * 0.65 +
+      m.spellPower * 1.05 +
+      m.maxHp * 0.58 +
+      m.hoThe * 20 +
+      m.tocDoTu * 22 +
+      m.dotPha * 12 +
+      spiritTerm * 0.95 +
+      synergyBonus * 0.9;
   }
-  if (goal === 'tu_luyen') {
-    const selfDef = m.maxAtk > 0 ? 120 : -300;
-    return m.tocDoTu * 45 + m.dotPha * 30 + m.linhLuc * 20 + m.maxHp * 0.15 + selfDef - discordPenalty - brokenPenalty;
+
+  // Điểm chuyên sâu theo thứ tự ưu tiên #1 -> #2 -> #3 đã chọn!
+  let tagBonus = 0;
+  if (tags.length) {
+    tagBonus += m.matchedWeightedFactor * 460 + m.matchedPieceCount * 170 + (m.coveredTagRankSum || 0) * 360;
+
+    if (weightOf('sty:burst')) tagBonus += (m.maxAtk * 1.7 + m.spellPower * 1.2) * weightOf('sty:burst');
+    if (weightOf('sty:dot')) tagBonus += (m.dotSkillCount * 280 + m.comboCount * 150) * weightOf('sty:dot');
+    if (weightOf('sty:control')) tagBonus += (m.ctrlSkillCount * 290 + m.chiSo.than_phap * 26) * weightOf('sty:control');
+    if (weightOf('sty:sunder')) tagBonus += m.sunderSkillCount * 270 * weightOf('sty:sunder');
+    if (weightOf('sty:combo_set')) tagBonus += (m.setScore * 280 + m.comboCount * 240) * weightOf('sty:combo_set');
+    if (weightOf('sty:ngu_linh')) {
+      const nlSum = Object.values(m.nguLinh).reduce((s, b) => s + b.factor * 260 + (b.hasTamPhap ? 320 : 0) + b.support * 2.5, 0);
+      tagBonus += (nlSum + m.chiSo.than_thuc * 32) * weightOf('sty:ngu_linh');
+    }
+
+    if (weightOf('def:hp')) tagBonus += (m.maxHp * 1.0 + m.chiSo.can_cot * 30) * weightOf('def:hp');
+    if (weightOf('def:guard')) tagBonus += m.hoThe * 42 * weightOf('def:guard');
+    if (weightOf('def:shield')) tagBonus += m.shieldSkillCount * 280 * weightOf('def:shield');
+    if (weightOf('def:heal')) tagBonus += m.healSkillCount * 300 * weightOf('def:heal');
+    if (weightOf('def:reflect')) tagBonus += m.reflectSkillCount * 310 * weightOf('def:reflect');
+    const demW = Math.max(weightOf('def:demon'), weightOf('cult:demon'));
+    if (demW) tagBonus += (m.khangTamMa * 52 + m.chiSo.dao_tam * 28) * demW;
+    const stlW = Math.max(weightOf('def:stealth'), weightOf('cult:stealth'));
+    if (stlW) tagBonus += m.anTuc * 18 * stlW;
+
+    if (weightOf('cult:speed')) tagBonus += m.tocDoTu * 58 * weightOf('cult:speed');
+    if (weightOf('cult:break')) tagBonus += (m.dotPha * 78 + m.khangTamMa * 38 + m.chiSo.dao_tam * 26) * weightOf('cult:break');
+    if (weightOf('cult:mind')) tagBonus += (m.chiSo.ngo_tinh * 48 + m.chiSo.dao_tam * 48) * weightOf('cult:mind');
+    if (weightOf('cult:sense')) tagBonus += m.chiSo.than_thuc * 60 * weightOf('cult:sense');
+    if (weightOf('cult:body')) tagBonus += (m.chiSo.can_cot * 45 + m.chiSo.khi_van * 45) * weightOf('cult:body');
+
+    // Phân hệ Ngự linh: khác rõ giữa Giao chiến (ưu tiên sức đánh & chiến đấu) vs Phòng thủ (trụ đòn) vs Tu luyện (nuôi/giảm phí/dưỡng)
+    for (const kind of ['thu', 'khoi_loi', 'trung', 'thi', 'hon']) {
+      const w = weightOf(`nl:${kind}`);
+      if (!w) continue;
+      const b = m.nguLinh[kind];
+      if (!b) continue;
+      if (goal === 'cong') {
+        tagBonus += ((b.hasTamPhap ? 720 : 0) + b.factor * 420 + b.support * 2.5 + m.chiSo.than_thuc * 26) * w;
+      } else if (goal === 'thu') {
+        tagBonus += ((b.hasTamPhap ? 720 : 0) + b.factor * 380 + b.support * 3.8 + m.maxHp * 0.2) * w;
+      } else {
+        tagBonus += ((b.hasTamPhap ? 900 : 0) + b.factor * 540 + b.discount * 680 + b.support * 4.5 + m.chiSo.than_thuc * 48) * w;
+      }
+    }
   }
-  if (goal === 'thu') {
-    return m.maxHp * 1.3 + m.hoThe * 38 + m.defSkillCount * 140 + m.maxAtk * 0.5 + m.linhLuc * 18 - discordPenalty - brokenPenalty;
+
+  // Chế độ "Mở kèm 1 slot Ngự linh": đảm bảo gắn đúng 1 Tâm pháp lấy slot, tránh chiếm quá nhiều ô của build chính!
+  let splashBonus = 0;
+  for (const kind of cfg.splashSlots || []) {
+    const b = m.nguLinh[kind];
+    if (!b) continue;
+    if (b.hasTamPhap) {
+      splashBonus += 2200;
+      if (!weightOf(`nl:${kind}`) && b.count > 1) {
+        splashBonus -= (b.count - 1) * 220;
+      }
+    }
   }
-  // Cân bằng thực chiến
-  return (
-    m.maxAtk * 1.3 +
-    m.sumTopAtk * 0.6 +
-    m.spellPower * 1.0 +
-    m.maxHp * 0.55 +
-    m.hoThe * 18 +
-    m.tocDoTu * 18 +
-    m.linhLuc * 22 +
-    m.perksCount * 20 -
-    discordPenalty -
-    brokenPenalty
-  );
+
+  return Math.round((baseScore + tagBonus + splashBonus - discordPenalty - brokenPenalty - avoidPenalty - wrongPathPenalty - evilTipPenalty - minRealmPenalty) * 10) / 10;
 }
 
-/**
- * Tìm gợi ý bày trận tối ưu (tôn trọng tuyệt đối các mảnh đã khóa giữ nguyên).
- * KHÔNG sửa lưới thật — chỉ trả về { manh, metrics, before, added, removed, moved }.
- */
-export function computeSuggestion(tt, nv, goal, lockedIndices = new Set()) {
+function buildCandidatePool(tt, nv, cfg, lockedIndices) {
   const content = tt.content;
   const kmMod = tt.core?.['character/kinh_mach'];
-  if (!kmMod?.validPlacements || !kmMod?.laManh) return null;
-
+  const phamMod = tt.core?.['character/pham'];
+  const setMod = tt.core?.['character/itemSet'];
   const curManh = nv.kinhMach?.manh || [];
-  const before = evaluateLayout(tt, nv, curManh);
 
-  // Gom toàn bộ mảnh ứng viên: mảnh đang trên lưới (trừ mảnh đã khóa) + mảnh hợp lệ trong túi
   const lockedManh = [];
   const availCounts = new Map();
 
@@ -130,23 +567,19 @@ export function computeSuggestion(tt, nv, goal, lockedIndices = new Set()) {
     }
   });
 
-  // Cộng thêm mảnh đang nằm trong túi (chỉ tính phần chưa đặt lên lưới)
   const placedCounts = new Map();
   for (const m of curManh) {
     if (m?.item) placedCounts.set(m.item, (placedCounts.get(m.item) || 0) + 1);
   }
   for (const [id, qty] of Object.entries(nv.tuiDo || {})) {
-    const free = qty - (placedCounts.get(id) || 0);
+    const free = (Number(qty) || 0) - (placedCounts.get(id) || 0);
     if (free <= 0) continue;
     const it = content.items?.get?.(id);
-    if (!it || !kmMod.laManh(it)) continue;
-    // Bỏ qua mảnh vượt cảnh giới người chơi
-    if ((it.canh_gioi ?? 0) > (nv.canhGioi ?? 0)) continue;
+    if (!it || (kmMod?.laManh ? !kmMod.laManh(it) : !it.hinh)) continue;
+    if ((Number(it.canh_gioi) || 0) > (Number(nv.canhGioi) || 0)) continue;
     availCounts.set(id, (availCounts.get(id) || 0) + free);
   }
 
-  // Xây danh sách ứng viên (ưu tiên công pháp dẫn mạch trước, rồi xếp bậc phẩm đúng theo gradeRank)
-  const phamMod = tt.core?.['character/pham'];
   const rankOfGrade = (g) => {
     const num = Number(g) || 1;
     if (phamMod?.gradeRank) {
@@ -154,85 +587,103 @@ export function computeSuggestion(tt, nv, goal, lockedIndices = new Set()) {
     }
     return num === 8 ? 100 : num;
   };
+
+  // Đếm bộ đồ sở hữu để ưu tiên ghép đủ bộ khi chạy chiến lược kích bộ
+  const setCounts = new Map();
+  for (const id of availCounts.keys()) {
+    try {
+      const sid = setMod?.setIdOf?.(id);
+      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + 1);
+    } catch {}
+  }
+
+  const bothOff = !cfg.allowChinh && !cfg.allowTa;
   const candidates = [];
   for (const [id, cnt] of availCounts.entries()) {
     const it = content.items?.get?.(id);
     if (!it) continue;
+    const evil = isEvilItem(tt, it);
+    if (!bothOff) {
+      if (evil && !cfg.allowTa) continue;
+      if (!evil && !cfg.allowChinh) continue;
+    }
+    const pri = computeItemPriorityScore(tt, it, cfg);
     const isCongPhap = it.loai === 'cong_phap' ? 1 : 0;
     const grade = rankOfGrade(it.pham_cap);
-    // Mỗi loại tối đa xét 2 bản (thừa không cần lặp lại vô ích)
+    const spiritGen = Number(it.linh_luc) || 0;
+    const cellSize = Array.isArray(it.hinh) ? it.hinh.join('').replace(/[^X#1]/gi, '').length || 2 : 2;
+    let setSizeOwned = 0;
+    try {
+      const sid = setMod?.setIdOf?.(id);
+      if (sid) setSizeOwned = setCounts.get(sid) || 0;
+    } catch {}
+    const hasEffect = Boolean(
+      (Array.isArray(it.chieu) ? it.chieu : it.chieu ? [it.chieu] : []).some((c) => (c?.effects || []).length > 0),
+    );
     const take = Math.min(cnt, 2);
     for (let k = 0; k < take; k++) {
-      candidates.push({ id, isCongPhap, grade, gia: it.gia || 0 });
+      candidates.push({
+        id,
+        item: it,
+        isCongPhap,
+        grade,
+        gia: Number(it.gia) || 0,
+        priority: pri.score - k * 90,
+        matchCount: pri.matchCount,
+        isSplashSlot: pri.isSplashSlot ? 1 : 0,
+        belowMinRealm: pri.belowMinRealm,
+        spiritGen,
+        cellSize,
+        setSizeOwned,
+        hasEffect: hasEffect ? 1 : 0,
+        dupIdx: k,
+      });
     }
   }
 
-  // Sắp xếp 2 thứ tự thử khác nhau để tránh kẹt cực trị địa phương
-  const orderA = [...candidates].sort((a, b) => b.isCongPhap - a.isCongPhap || b.grade - a.grade || b.gia - a.gia).slice(0, 26);
-  const orderB = [...candidates].sort((a, b) => b.grade - a.grade || b.isCongPhap - a.isCongPhap || b.gia - a.gia).slice(0, 26);
+  return { lockedManh, candidates };
+}
 
-  const runGreedy = (order) => {
-    const placed = lockedManh.map((m) => ({ ...m }));
-    let curMetrics = evaluateLayout(tt, nv, placed);
-    let curScore = scoreMetrics(curMetrics, goal);
+function buildStrategyOrders(candidates, starts, seedNum) {
+  const cap = Math.min(candidates.length, 34);
+  const strategies = [
+    // 0. Neo đúng 1 Tâm pháp mở slot Ngự linh (nếu chọn) -> thẻ ưu tiên #1/#2 -> công pháp dẫn mạch
+    [...candidates].sort((a, b) => b.isSplashSlot - a.isSplashSlot || b.priority - a.priority || b.isCongPhap - a.isCongPhap || b.grade - a.grade).slice(0, cap),
+    // 1. Neo Tâm pháp sinh Linh lực cao trước để mở mạch & đủ LL xoay chiêu
+    [...candidates].sort((a, b) => b.isCongPhap - a.isCongPhap || b.spiritGen - a.spiritGen || b.priority - a.priority).slice(0, cap),
+    // 2. Ưu tiên ghép Bộ đồ (itemSets có >= 2 món) trước
+    [...candidates].sort((a, b) => (b.setSizeOwned >= 2 ? 1 : 0) - (a.setSizeOwned >= 2 ? 1 : 0) || b.setSizeOwned - a.setSizeOwned || b.priority - a.priority).slice(0, cap),
+    // 3. Ưu tiên kỹ năng có hiệu ứng Combo trước
+    [...candidates].sort((a, b) => b.matchCount - a.matchCount || b.hasEffect - a.hasEffect || b.grade - a.grade || b.priority - a.priority).slice(0, cap),
+    // 4. Bậc phẩm cao nhất trước (không phân biệt công pháp/pháp khí)
+    [...candidates].sort((a, b) => b.grade - a.grade || b.priority - a.priority || b.gia - a.gia).slice(0, cap),
+    // 5. Công pháp khớp tiêu chí trước rồi tới mảnh gọn (dễ len kẽ Huyệt vị)
+    [...candidates].sort((a, b) => b.isCongPhap - a.isCongPhap || b.matchCount - a.matchCount || a.cellSize - b.cellSize || b.grade - a.grade).slice(0, cap),
+    // 6. Mảnh lớn neo trước, mảnh nhỏ trám khe sau
+    [...candidates].sort((a, b) => (a.belowMinRealm ? 1 : 0) - (b.belowMinRealm ? 1 : 0) || b.cellSize - a.cellSize || b.priority - a.priority).slice(0, cap),
+  ];
 
-    // Chạy 2 vòng (vòng 1 ưu tiên mảnh nối từ Đan điền, vòng 2 lắp tiếp mảnh mới mở đường)
-    const remaining = [...order];
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < remaining.length; i++) {
-        const cand = remaining[i];
-        if (!cand) continue;
-        const simNv = cloneNvWithManh(nv, placed);
-        let spots = [];
-        try {
-          spots = kmMod.validPlacements(simNv, content, cand.id, [0, 1, 2, 3]);
-        } catch {
-          spots = [];
-        }
-        if (!spots.length) continue;
+  const rng = mulberry32((seedNum || 2026) ^ (candidates.length * 2654435761));
+  while (strategies.length < starts && candidates.length > 2) {
+    const jitter = candidates.map((c) => ({
+      c,
+      key: c.priority + (rng() - 0.5) * 420 + (c.isCongPhap ? rng() * 140 : 0),
+    }));
+    jitter.sort((a, b) => b.key - a.key);
+    strategies.push(jitter.slice(0, cap).map((x) => x.c));
+  }
 
-        // Giới hạn số điểm thử mỗi mảnh để luôn phản hồi tức thì (<30ms)
-        const sample = spots.length > 36 ? spots.filter((_, idx) => idx % Math.ceil(spots.length / 36) === 0) : spots;
-        let bestSpot = null;
-        let bestScore = curScore;
-        let bestMet = curMetrics;
+  return strategies.slice(0, Math.max(1, starts));
+}
 
-        for (const spot of sample) {
-          const next = [...placed, spot];
-          const met = evaluateLayout(tt, nv, next);
-          // Vòng 1 chỉ nhận nếu mảnh thực sự nối thông hoặc giữ được thông suốt
-          if (pass === 0 && met.brokenCount > curMetrics.brokenCount && cand.isCongPhap === 0) continue;
-          const sc = scoreMetrics(met, goal);
-          if (sc > bestScore) {
-            bestScore = sc;
-            bestSpot = spot;
-            bestMet = met;
-          }
-        }
-
-        if (bestSpot) {
-          placed.push(bestSpot);
-          curScore = bestScore;
-          curMetrics = bestMet;
-          remaining[i] = null;
-        }
-      }
-    }
-    return { manh: placed, metrics: curMetrics, score: curScore };
-  };
-
-  const resA = runGreedy(orderA);
-  const resB = runGreedy(orderB);
-  const best = resB.score > resA.score ? resB : resA;
-
-  // Tính danh sách chênh lệch mảnh so với lưới hiện tại
+function buildDiff(curManh, bestManh) {
   const countBy = (arr) => {
     const m = new Map();
     for (const x of arr) m.set(x.item, (m.get(x.item) || 0) + 1);
     return m;
   };
   const oldC = countBy(curManh);
-  const newC = countBy(best.manh);
+  const newC = countBy(bestManh);
   const added = [];
   const removed = [];
   for (const [id, c] of newC.entries()) {
@@ -243,14 +694,514 @@ export function computeSuggestion(tt, nv, goal, lockedIndices = new Set()) {
     const diff = c - (newC.get(id) || 0);
     if (diff > 0) removed.push({ id, count: diff });
   }
+  return { added, removed };
+}
+
+/**
+ * Bộ tối ưu tổ hợp bất đồng bộ nhiều giai đoạn (chạy theo lát cắt 14ms để không đơ game
+ * và cập nhật trực tiếp bộ đếm số phép tính + nút Dừng ngay cho người chơi).
+ */
+export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = new Set(), callbacks = {}) {
+  const { onProgress, onDone } = callbacks;
+  const content = tt.content;
+  const kmMod = tt.core?.['character/kinh_mach'];
+  const cfg = normalizeOptimizerConfig(goalOrConfig);
+  const depthDef = SEARCH_DEPTHS.find((d) => d.value === cfg.depth) || SEARCH_DEPTHS[1];
+
+  if (!kmMod?.validPlacements || !kmMod?.tinhKinhMach) {
+    onDone?.(null);
+    return { cancel() {}, stopAndFinish() {} };
+  }
+
+  const startTime = Date.now();
+  const curManh = nv.kinhMach?.manh || [];
+  const before = evaluateLayout(tt, nv, curManh, cfg);
+  const beforeScore = scoreLayout(before, cfg);
+
+  const { lockedManh, candidates } = buildCandidatePool(tt, nv, cfg, lockedIndices);
+  const strategies = buildStrategyOrders(candidates, depthDef.starts, curManh.length * 31 + cfg.tags.length * 97);
+  const maxEvals = depthDef.maxEvals;
+
+  let evalCount = 0;
+  let cancelled = false;
+  let forceFinish = false;
+  let timerId = null;
+
+  // Luôn đưa các mảnh đã khóa lên đầu (0..lockedCount-1) để local search không bao giờ động vào mảnh khóa
+  const normalizedInitManh = [
+    ...lockedManh.map((m) => ({ ...m })),
+    ...curManh.filter((_, idx) => !lockedIndices.has(idx)).map((m) => ({ ...m })),
+  ];
+  const seenScores = new Map();
+  const elites = [];
+  let bestState = { manh: normalizedInitManh, metrics: before, score: beforeScore };
+
+  const pushElite = (state) => {
+    const fp = layoutFingerprint(state.manh);
+    if (elites.some((e) => e.fp === fp)) return;
+    elites.push({ ...state, fp });
+    elites.sort((a, b) => b.score - a.score);
+    if (elites.length > 4) elites.length = 4;
+    if (state.score > bestState.score) {
+      bestState = { manh: state.manh.map((m) => ({ ...m })), metrics: state.metrics, score: state.score };
+    }
+  };
+  pushElite(bestState);
+
+  const evalCandidate = (manh) => {
+    const fp = layoutFingerprint(manh);
+    const cached = seenScores.get(fp);
+    if (cached) return cached;
+    evalCount += 1;
+    const met = evaluateLayout(tt, nv, manh, cfg);
+    const sc = scoreLayout(met, cfg);
+    const res = { metrics: met, score: sc };
+    if (seenScores.size < 16000) seenScores.set(fp, res);
+    return res;
+  };
+
+  const getValidSpots = (placed, itemId, maxSpots = 44) => {
+    const simNv = cloneNvWithManh(nv, placed);
+    let spots = [];
+    try {
+      spots = kmMod.validPlacements(simNv, content, itemId, [0, 1, 2, 3]) || [];
+    } catch {
+      spots = [];
+    }
+    if (spots.length <= maxSpots) return spots;
+    const step = Math.ceil(spots.length / maxSpots);
+    return spots.filter((_, idx) => idx % step === 0);
+  };
+
+  // Trạng thái máy hữu hạn cho từng lát cắt 14ms
+  let phase = 'multi_start'; // 'multi_start' | 'local_relocate' | 'local_swap' | 'local_ruin' | 'done'
+  let phaseLabel = 'Khởi tạo nhiều hướng xếp';
+  let stratIdx = 0;
+  let passIdx = 0;
+  let candIdx = 0;
+  let curPlaced = null;
+  let curRemaining = null;
+  let curBestScore = -1e9;
+  let curBestMet = null;
+
+  // Trạng thái Phase 2 (Local Search)
+  let eliteIdx = 0;
+  let localRound = 0;
+  let localImproved = false;
+  let pieceCursor = 0;
+  let ruinPairIdx = 0;
+  let ruinPairs = [];
+  let workingManh = null;
+  let workingScore = -1e9;
+  let workingMet = null;
+  const lockedCount = lockedManh.length;
+
+  const initStrategy = () => {
+    const order = strategies[stratIdx];
+    curPlaced = lockedManh.map((m) => ({ ...m }));
+    const ev = evalCandidate(curPlaced);
+    curBestMet = ev.metrics;
+    curBestScore = ev.score;
+    curRemaining = [...order];
+    passIdx = 0;
+    candIdx = 0;
+    phaseLabel = `Khởi tạo hướng ${stratIdx + 1}/${strategies.length}`;
+  };
+
+  const initLocalElite = (nextPhase) => {
+    const el = elites[eliteIdx] || elites[0];
+    workingManh = el.manh.map((m) => ({ ...m }));
+    workingScore = el.score;
+    workingMet = el.metrics;
+    pieceCursor = lockedCount;
+    phase = nextPhase;
+    if (nextPhase === 'local_ruin') {
+      ruinPairs = [];
+      const unlockedIdx = [];
+      for (let i = lockedCount; i < workingManh.length; i++) unlockedIdx.push(i);
+      for (let a = 0; a < unlockedIdx.length; a++) {
+        for (let b = a + 1; b < unlockedIdx.length && ruinPairs.length < 18; b++) {
+          ruinPairs.push([unlockedIdx[a], unlockedIdx[b]]);
+        }
+      }
+      ruinPairIdx = 0;
+      phaseLabel = `Phá kẹt 2 mảnh · Vòng ${localRound + 1}`;
+    } else if (nextPhase === 'local_swap') {
+      phaseLabel = `Thử thay mảnh từ túi · Vòng ${localRound + 1}`;
+    } else {
+      phaseLabel = `Xoay & dời vị trí Huyệt · Vòng ${localRound + 1}`;
+    }
+  };
+
+  const unusedPoolFor = (placed) => {
+    const used = new Map();
+    for (const m of placed) used.set(m.item, (used.get(m.item) || 0) + 1);
+    const out = [];
+    const seenIds = new Set();
+    for (const c of candidates) {
+      if (seenIds.has(c.id)) continue;
+      const totalAvail = candidates.filter((x) => x.id === c.id).length;
+      if ((used.get(c.id) || 0) < totalAvail) {
+        seenIds.add(c.id);
+        out.push(c);
+      }
+    }
+    return out.sort((a, b) => b.priority - a.priority || b.grade - a.grade);
+  };
+
+  if (strategies.length > 0 && candidates.length > 0) {
+    initStrategy();
+  } else {
+    phase = 'done';
+  }
+
+  const finish = () => {
+    if (timerId) { clearTimeout(timerId); timerId = null; }
+    const elapsedMs = Math.max(1, Date.now() - startTime);
+    const { added, removed } = buildDiff(curManh, bestState.manh);
+    const result = {
+      goal: cfg.goal,
+      config: cfg,
+      manh: bestState.manh,
+      before,
+      after: bestState.metrics,
+      beforeScore,
+      afterScore: bestState.score,
+      evalCount,
+      elapsedMs,
+      strategiesTested: Math.min(strategies.length, stratIdx + (phase === 'multi_start' ? 1 : 0)),
+      added,
+      removed,
+    };
+    onDone?.(result);
+  };
+
+  let lastProgressAt = 0;
+  const emitProgress = (force = false) => {
+    if (!onProgress) return;
+    const now = Date.now();
+    if (!force && now - lastProgressAt < 45) return;
+    lastProgressAt = now;
+    onProgress({
+      evalCount,
+      targetEvals: maxEvals,
+      phaseLabel,
+      bestScore: bestState.score,
+      beforeScore,
+      elapsedMs: now - startTime,
+      bestMetrics: bestState.metrics,
+    });
+  };
+
+  const stepSlice = () => {
+    timerId = null;
+    if (cancelled) return;
+    if (forceFinish || phase === 'done' || evalCount >= maxEvals) {
+      finish();
+      return;
+    }
+
+    const sliceDeadline = Date.now() + 14;
+
+    while (Date.now() < sliceDeadline && evalCount < maxEvals && !forceFinish && phase !== 'done') {
+      if (phase === 'multi_start') {
+        if (candIdx >= curRemaining.length) {
+          passIdx += 1;
+          candIdx = 0;
+          if (passIdx >= 2) {
+            pushElite({ manh: curPlaced, metrics: curBestMet, score: curBestScore });
+            stratIdx += 1;
+            if (stratIdx < strategies.length) {
+              initStrategy();
+            } else {
+              eliteIdx = 0;
+              localRound = 0;
+              localImproved = false;
+              initLocalElite('local_relocate');
+            }
+            continue;
+          }
+        }
+
+        const cand = curRemaining[candIdx++];
+        if (!cand) continue;
+        const spots = getValidSpots(curPlaced, cand.id, stratIdx < 4 ? 48 : 32);
+        if (!spots.length) continue;
+
+        let bestSpot = null;
+        let spotBestScore = curBestScore;
+        let spotBestMet = curBestMet;
+
+        for (const spot of spots) {
+          if (evalCount >= maxEvals) break;
+          const next = [...curPlaced, spot];
+          const ev = evalCandidate(next);
+          if (passIdx === 0 && ev.metrics.brokenCount > curBestMet.brokenCount && cand.isCongPhap === 0) continue;
+          if (ev.score > spotBestScore) {
+            spotBestScore = ev.score;
+            bestSpot = spot;
+            spotBestMet = ev.metrics;
+          }
+        }
+        if (bestSpot) {
+          curPlaced.push(bestSpot);
+          curBestScore = spotBestScore;
+          curBestMet = spotBestMet;
+          curRemaining[candIdx - 1] = null;
+          if (curBestScore > bestState.score) {
+            bestState = { manh: curPlaced.map((m) => ({ ...m })), metrics: curBestMet, score: curBestScore };
+          }
+        }
+      } else if (phase === 'local_relocate') {
+        if (pieceCursor >= workingManh.length) {
+          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+          initLocalElite('local_swap');
+          continue;
+        }
+        const idx = pieceCursor++;
+        const piece = workingManh[idx];
+        const base = workingManh.filter((_, i) => i !== idx);
+        const spots = getValidSpots(base, piece.item, 44);
+        let bestSpot = null;
+        let bestSc = workingScore;
+        let bestM = workingMet;
+        for (const sp of spots) {
+          if (evalCount >= maxEvals) break;
+          if (sp.x === piece.x && sp.y === piece.y && (sp.xoay || 0) === (piece.xoay || 0)) continue;
+          const ev = evalCandidate([...base, sp]);
+          if (ev.score > bestSc + 0.5) {
+            bestSc = ev.score;
+            bestSpot = sp;
+            bestM = ev.metrics;
+          }
+        }
+        if (bestSpot) {
+          workingManh = [...base, bestSpot];
+          workingScore = bestSc;
+          workingMet = bestM;
+          localImproved = true;
+          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+        }
+      } else if (phase === 'local_swap') {
+        if (pieceCursor >= workingManh.length) {
+          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+          initLocalElite('local_ruin');
+          continue;
+        }
+        const idx = pieceCursor++;
+        const base = workingManh.filter((_, i) => i !== idx);
+        // Trước hết thử xem bỏ hẳn mảnh kém này đi có tăng điểm không (ví dụ xóa mảnh gây Điểm nghịch / lệch Tà đạo)
+        const dropEv = evalCandidate(base);
+        if (dropEv.score > workingScore + 0.5) {
+          workingManh = base;
+          workingScore = dropEv.score;
+          workingMet = dropEv.metrics;
+          localImproved = true;
+          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+          continue;
+        }
+
+        const unused = unusedPoolFor(base).slice(0, 12);
+        let improved = false;
+        for (const cand of unused) {
+          if (evalCount >= maxEvals) break;
+          const spots = getValidSpots(base, cand.id, 28);
+          for (const sp of spots) {
+            if (evalCount >= maxEvals) break;
+            const next = [...base, sp];
+            const ev = evalCandidate(next);
+            if (ev.score > workingScore + 0.5) {
+              workingManh = next;
+              workingScore = ev.score;
+              workingMet = ev.metrics;
+              localImproved = true;
+              improved = true;
+              pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+              break;
+            }
+          }
+          if (improved) break;
+        }
+      } else if (phase === 'local_ruin') {
+        if (ruinPairIdx >= ruinPairs.length) {
+          eliteIdx += 1;
+          if (eliteIdx < elites.length && evalCount < maxEvals) {
+            initLocalElite('local_relocate');
+          } else {
+            localRound += 1;
+            if (localImproved && localRound < depthDef.localRounds && evalCount < maxEvals) {
+              eliteIdx = 0;
+              localImproved = false;
+              initLocalElite('local_relocate');
+            } else {
+              phase = 'done';
+            }
+          }
+          continue;
+        }
+        const [iA, iB] = ruinPairs[ruinPairIdx++];
+        if (iA >= workingManh.length || iB >= workingManh.length) continue;
+        const base = workingManh.filter((_, i) => i !== iA && i !== iB);
+        const pool = unusedPoolFor(base).slice(0, 10);
+        let cur = [...base];
+        let curEv = evalCandidate(cur);
+        // Lấp lại tối đa 3 mảnh tốt nhất vào khoảng trống vừa mở
+        for (let addStep = 0; addStep < 3 && evalCount < maxEvals; addStep++) {
+          let stepBestSpot = null;
+          let stepBestEv = curEv;
+          let stepPickedId = null;
+          for (const cand of pool.slice(0, 7)) {
+            if (evalCount >= maxEvals) break;
+            const spots = getValidSpots(cur, cand.id, 18);
+            for (const sp of spots) {
+              if (evalCount >= maxEvals) break;
+              const ev = evalCandidate([...cur, sp]);
+              if (ev.score > stepBestEv.score + 0.5) {
+                stepBestEv = ev;
+                stepBestSpot = sp;
+                stepPickedId = cand.id;
+              }
+            }
+          }
+          if (!stepBestSpot) break;
+          cur = [...cur, stepBestSpot];
+          curEv = stepBestEv;
+          const rmIdx = pool.findIndex((x) => x.id === stepPickedId);
+          if (rmIdx >= 0) pool.splice(rmIdx, 1);
+        }
+        if (curEv.score > workingScore + 0.5) {
+          workingManh = cur;
+          workingScore = curEv.score;
+          workingMet = curEv.metrics;
+          localImproved = true;
+          pushElite({ manh: workingManh, metrics: workingMet, score: workingScore });
+        }
+      }
+    }
+
+    emitProgress(false);
+    if (phase === 'done' || evalCount >= maxEvals || forceFinish) {
+      finish();
+    } else {
+      timerId = setTimeout(stepSlice, 0);
+    }
+  };
+
+  emitProgress(true);
+  timerId = setTimeout(stepSlice, 0);
 
   return {
-    goal,
+    cancel() {
+      cancelled = true;
+      if (timerId) { clearTimeout(timerId); timerId = null; }
+    },
+    stopAndFinish() {
+      forceFinish = true;
+      if (timerId) { clearTimeout(timerId); timerId = null; }
+      finish();
+    },
+  };
+}
+
+/**
+ * Phiên bản đồng bộ (dùng cho test TDD và gọi nhanh): chạy cùng bộ chấm điểm & đa chiến lược.
+ */
+export function computeSuggestion(tt, nv, goalOrConfig, lockedIndices = new Set()) {
+  const content = tt.content;
+  const kmMod = tt.core?.['character/kinh_mach'];
+  if (!kmMod?.validPlacements || !kmMod?.tinhKinhMach) return null;
+
+  const cfg = normalizeOptimizerConfig(goalOrConfig);
+  const depthDef = SEARCH_DEPTHS.find((d) => d.value === cfg.depth) || SEARCH_DEPTHS[0];
+  const curManh = nv.kinhMach?.manh || [];
+  const before = evaluateLayout(tt, nv, curManh, cfg);
+  const beforeScore = scoreLayout(before, cfg);
+
+  const { lockedManh, candidates } = buildCandidatePool(tt, nv, cfg, lockedIndices);
+  const strategies = buildStrategyOrders(candidates, Math.min(depthDef.starts, 10), 2026);
+
+  let evalCount = 0;
+  const seen = new Map();
+  const evalOne = (manh) => {
+    const fp = layoutFingerprint(manh);
+    if (seen.has(fp)) return seen.get(fp);
+    evalCount += 1;
+    const met = evaluateLayout(tt, nv, manh, cfg);
+    const sc = scoreLayout(met, cfg);
+    const out = { metrics: met, score: sc };
+    seen.set(fp, out);
+    return out;
+  };
+
+  const normalizedInit = [
+    ...lockedManh.map((m) => ({ ...m })),
+    ...curManh.filter((_, idx) => !lockedIndices.has(idx)).map((m) => ({ ...m })),
+  ];
+  let best = { manh: normalizedInit, metrics: before, score: beforeScore };
+
+  for (const order of strategies) {
+    const placed = lockedManh.map((m) => ({ ...m }));
+    let curEv = evalOne(placed);
+    const remaining = [...order];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < remaining.length; i++) {
+        const cand = remaining[i];
+        if (!cand) continue;
+        const simNv = cloneNvWithManh(nv, placed);
+        let spots = [];
+        try { spots = kmMod.validPlacements(simNv, content, cand.id, [0, 1, 2, 3]) || []; } catch { spots = []; }
+        if (!spots.length) continue;
+        const sample = spots.length > 36 ? spots.filter((_, idx) => idx % Math.ceil(spots.length / 36) === 0) : spots;
+        let bestSpot = null;
+        let bestEv = curEv;
+        for (const sp of sample) {
+          const ev = evalOne([...placed, sp]);
+          if (pass === 0 && ev.metrics.brokenCount > curEv.metrics.brokenCount && cand.isCongPhap === 0) continue;
+          if (ev.score > bestEv.score) {
+            bestEv = ev;
+            bestSpot = sp;
+          }
+        }
+        if (bestSpot) {
+          placed.push(bestSpot);
+          curEv = bestEv;
+          remaining[i] = null;
+        }
+      }
+    }
+    if (curEv.score > best.score) {
+      best = { manh: placed, metrics: curEv.metrics, score: curEv.score };
+    }
+  }
+
+  // 1 vòng tối ưu cục bộ xoay/dời vị trí ngay trên kết quả tốt nhất
+  const lockedCount = lockedManh.length;
+  for (let i = lockedCount; i < best.manh.length; i++) {
+    const piece = best.manh[i];
+    const base = best.manh.filter((_, idx) => idx !== i);
+    const simNv = cloneNvWithManh(nv, base);
+    let spots = [];
+    try { spots = kmMod.validPlacements(simNv, content, piece.item, [0, 1, 2, 3]) || []; } catch { spots = []; }
+    for (const sp of spots.slice(0, 36)) {
+      const ev = evalOne([...base, sp]);
+      if (ev.score > best.score + 0.5) {
+        best = { manh: [...base, sp], metrics: ev.metrics, score: ev.score };
+      }
+    }
+  }
+
+  const { added, removed } = buildDiff(curManh, best.manh);
+  return {
+    goal: cfg.goal,
+    config: cfg,
     manh: best.manh,
     before,
     after: best.metrics,
-    beforeScore: scoreMetrics(before, goal),
+    beforeScore,
     afterScore: best.score,
+    evalCount,
+    elapsedMs: 1,
+    strategiesTested: strategies.length,
     added,
     removed,
   };
@@ -273,14 +1224,12 @@ export function applyLayoutSafe(tt, targetManh) {
 
   let placed = 0;
   const failed = [];
-  // Đặt Công pháp trước để mở thông mạch, sau đó đặt Pháp khí / Bảo vật
   const sorted = [...targetManh].sort((a, b) => {
     const ia = tt.content?.items?.get?.(a.item)?.loai === 'cong_phap' ? 0 : 1;
     const ib = tt.content?.items?.get?.(b.item)?.loai === 'cong_phap' ? 0 : 1;
     return ia - ib;
   });
 
-  // Chạy 2 lượt để mảnh phụ thuộc mảnh khác có cơ hội đặt sau khi mảnh cha đã thông
   let queue = sorted;
   for (let pass = 0; pass < 2 && queue.length; pass++) {
     const retry = [];
@@ -301,7 +1250,6 @@ export function applyLayoutSafe(tt, targetManh) {
   }
 
   if (placed === 0 && backup.length > 0 && targetManh.length > 0) {
-    // Khôi phục lưới cũ nếu không đặt được mảnh nào
     for (const m of backup) {
       try { tt.game.datManh(m); } catch {}
     }
@@ -340,7 +1288,6 @@ export function saveSeedLoadouts(seed, list) {
   if (!seed) return;
   const all = loadAllLoadouts();
   all[seed] = list;
-  // Giữ tối đa 15 kiếp gần nhất cho gọn bộ nhớ
   const keys = Object.keys(all);
   if (keys.length > 15) {
     for (const old of keys.slice(0, keys.length - 15)) delete all[old];

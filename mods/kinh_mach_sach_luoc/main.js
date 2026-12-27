@@ -1,9 +1,21 @@
-// Kinh Mạch Sách Lược — Gợi ý trận, Bộ trận & Cài đặt tự chiến đấu đồng bộ trực tiếp trên Kinh mạch (không khóa Tỉ thí)
+// Kinh Mạch Sách Lược v1.4.0 — Tối ưu tổ hợp đa tiêu chí có thứ tự ưu tiên #1/#2/#3, 5 phân hệ Ngự linh, +1 slot Ngự linh, công tắc Cân đối Linh lực, Bộ trận & Tự chiến (không khóa Tỉ thí)
+import {
+  MAIN_GOALS,
+  SEARCH_DEPTHS,
+  PATH_OPTIONS,
+  FAMILIAR_SPLASH_OPTIONS,
+  TAG_GROUPS_BY_GOAL,
+  getAllChipsForGoal,
+  getChipLabel,
+  getMinRealmOptions,
+  countPoolByTags,
+  countSplashUnlockers,
+} from './lib/build_catalog.js';
 import {
   MOD_ID,
   GOALS,
   evaluateLayout,
-  computeSuggestion,
+  startOptimizationSearch,
   applyLayoutSafe,
   getSeedLoadouts,
   saveSeedLoadouts,
@@ -44,7 +56,6 @@ import {
       h?.closed?.then?.(() => { if (activeModal === h) activeModal = null; });
     };
 
-    // Mở nhanh từ nút Mod góc phải
     mod.ui.addPanel({
       id: 'sach_luoc_panel',
       title: 'Gợi ý, Bộ trận & Tự chiến',
@@ -53,7 +64,6 @@ import {
       },
     });
 
-    // Gắn 3 nút gọn (Gợi ý · Bộ trận · Tự chiến) ngay trên thanh công cụ Kinh mạch trong màn Nhân vật
     if (typeof document !== 'undefined' && document.body) {
       const inject = () => {
         const anchor = document.querySelector('.km-hien-thi-nut, .km-dan-nut');
@@ -74,7 +84,7 @@ import {
           return b;
         };
 
-        const b1 = mkBtn('Gợi ý', 'goi_y', 'So sánh các cách xếp kinh mạch');
+        const b1 = mkBtn('Gợi ý', 'goi_y', 'Tối ưu và so sánh cách xếp kinh mạch theo mục tiêu, hệ, phái và ngự linh');
         const b2 = mkBtn('Bộ trận', 'bo_tran', 'Lưu và đổi nhanh bộ kinh mạch kèm cài đặt tự chiến');
         const b3 = mkBtn('Tự chiến', 'tu_chien', 'Cài đặt tự chiến đấu và thứ tự ưu tiên chiêu theo lưới kinh mạch');
         if (helpBtn) {
@@ -100,17 +110,50 @@ import {
 
 const KEY_KMSL_PREFS = `mod:${MOD_ID}:ui_prefs`;
 function loadKmslPrefs() {
+  const defaults = {
+    goal: 'cong',
+    tagsByGoal: { cong: [], thu: [], tu_luyen: [], can_bang: [] },
+    splashSlots: [],
+    allowChinh: true,
+    allowTa: true,
+    minRealm: -1,
+    balanceSpirit: true,
+    depth: 'deep',
+    saveAutoWithLoadout: true,
+    applyAutoWithLoadout: true,
+  };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY_KMSL_PREFS) || 'null');
     if (raw && typeof raw === 'object') {
+      const validGoal = MAIN_GOALS.some((g) => g.value === raw.goal) ? raw.goal : defaults.goal;
+      const validDepth = SEARCH_DEPTHS.some((d) => d.value === raw.depth) ? raw.depth : defaults.depth;
+      const tagsByGoal = { ...defaults.tagsByGoal };
+      if (raw.tagsByGoal && typeof raw.tagsByGoal === 'object') {
+        for (const g of MAIN_GOALS) {
+          if (Array.isArray(raw.tagsByGoal[g.value])) {
+            tagsByGoal[g.value] = [...new Set(raw.tagsByGoal[g.value].filter((x) => typeof x === 'string'))];
+          }
+        }
+      }
+      const validSplash = new Set(FAMILIAR_SPLASH_OPTIONS.map((x) => x.kind));
+      const splashSlots = Array.isArray(raw.splashSlots)
+        ? [...new Set(raw.splashSlots.filter((k) => validSplash.has(k)))]
+        : [];
       return {
-        goal: typeof raw.goal === 'string' ? raw.goal : 'can_bang',
+        goal: validGoal,
+        tagsByGoal,
+        splashSlots,
+        allowChinh: raw.allowChinh !== false,
+        allowTa: raw.allowTa !== false,
+        minRealm: Number.isFinite(Number(raw.minRealm)) ? Number(raw.minRealm) : -1,
+        balanceSpirit: raw.balanceSpirit !== false,
+        depth: validDepth,
         saveAutoWithLoadout: raw.saveAutoWithLoadout !== false,
         applyAutoWithLoadout: raw.applyAutoWithLoadout !== false,
       };
     }
   } catch {}
-  return { goal: 'can_bang', saveAutoWithLoadout: true, applyAutoWithLoadout: true };
+  return defaults;
 }
 const savedPrefs = loadKmslPrefs();
 function persistKmslPrefs() {
@@ -119,6 +162,10 @@ function persistKmslPrefs() {
 
 let savedLockSeed = null;
 const savedLockedIndices = new Set();
+
+function fmtNum(n) {
+  return Math.round(Number(n) || 0).toLocaleString('vi-VN');
+}
 
 function makeSectionHeading(text) {
   const h = document.createElement('div');
@@ -177,22 +224,65 @@ function mountUi(el, tt, opts = {}) {
   el.append(root);
 
   let activeTab = opts.defaultTab || 'goi_y';
-  let selectedGoal = savedPrefs.goal;
   const curSeed = tt.state?.()?.run?.seed || null;
   if (curSeed !== savedLockSeed) {
     savedLockSeed = curSeed;
     savedLockedIndices.clear();
   }
   const lockedIndices = savedLockedIndices;
+
   let lastResult = null;
+  let activeSearch = null;
+  let liveProgress = null;
+  let liveDom = null;
   let showPillAdv = false;
   let showTalismanAdv = false;
 
+  const stopRunningSearch = () => {
+    if (activeSearch) {
+      try { activeSearch.cancel(); } catch {}
+      activeSearch = null;
+    }
+    liveProgress = null;
+    liveDom = null;
+  };
+
+  const getCurrentConfig = (nv) => {
+    const goal = savedPrefs.goal;
+    const validIds = new Set(getAllChipsForGoal(goal).map((c) => c.id));
+    const tags = (savedPrefs.tagsByGoal[goal] || []).filter((id) => validIds.has(id));
+    const curRealm = Math.max(0, Number(nv?.canhGioi) || 0);
+    const minRealm = savedPrefs.minRealm > curRealm ? -1 : savedPrefs.minRealm;
+    return {
+      goal,
+      tags,
+      splashSlots: [...(savedPrefs.splashSlots || [])],
+      allowChinh: savedPrefs.allowChinh,
+      allowTa: savedPrefs.allowTa,
+      minRealm,
+      balanceSpirit: savedPrefs.balanceSpirit !== false,
+      depth: savedPrefs.depth,
+    };
+  };
+
+  const updateLiveDom = () => {
+    if (!liveDom || !liveProgress) return;
+    const pct = Math.min(99, Math.max(4, Math.round((liveProgress.evalCount / Math.max(1, liveProgress.targetEvals)) * 100)));
+    liveDom.countEl.textContent = fmtNum(liveProgress.evalCount);
+    liveDom.phaseEl.textContent = `${liveProgress.phaseLabel} · ${(liveProgress.elapsedMs / 1000).toFixed(1)} giây`;
+    const gain = Math.round((liveProgress.bestScore - liveProgress.beforeScore) * 10) / 10;
+    liveDom.scoreEl.textContent = gain > 0
+      ? `Điểm tốt nhất: ${fmtNum(liveProgress.bestScore)} (+${fmtNum(gain)})`
+      : `Điểm tốt nhất: ${fmtNum(liveProgress.bestScore)}`;
+    liveDom.fillEl.style.width = `${pct}%`;
+  };
+
   const render = () => {
+    liveDom = null;
     root.replaceChildren();
     const run = tt.state?.()?.run;
     if (!run?.nhanVat) {
-      root.append(kit.empty({ text: 'Hãy vào một kiếp để phân tích, lưu bộ trận và chỉnh tự chiến đấu.' }));
+      root.append(kit.empty({ text: 'Hãy vào một kiếp để tối ưu kinh mạch, lưu bộ trận và chỉnh tự chiến đấu.' }));
       return;
     }
 
@@ -200,7 +290,10 @@ function mountUi(el, tt, opts = {}) {
       kit.tabs({
         value: activeTab,
         variant: 'underline',
-        onChange: (id) => { activeTab = id; },
+        onChange: (id) => {
+          if (id !== 'goi_y' && activeSearch) stopRunningSearch();
+          activeTab = id;
+        },
         tabs: [
           { id: 'goi_y', title: 'Gợi ý', mount: (b) => renderCompareTab(b) },
           { id: 'bo_tran', title: 'Bộ trận', mount: (b) => renderLoadoutTab(b) },
@@ -211,7 +304,7 @@ function mountUi(el, tt, opts = {}) {
   };
 
   // =========================================================================
-  // TAB 1: SO SÁNH HƠN–THUA & GỢI Ý BÀY TRẬN (TUYỆT ĐỐI KHÔNG AUTO)
+  // TAB 1: TỐI ƯU TỔ HỢP & SO SÁNH HƠN–THUA (NÚT BẤM 1 CHẠM + ĐẾM PHÉP TÍNH)
   // =========================================================================
   function renderCompareTab(box) {
     const wrap = document.createElement('div');
@@ -222,24 +315,35 @@ function mountUi(el, tt, opts = {}) {
     const nv = run?.nhanVat;
     if (!nv) return;
 
+    const cfg = getCurrentConfig(nv);
     const curManh = nv.kinhMach?.manh || [];
-    const curMet = evaluateLayout(tt, nv, curManh);
+    const curMet = evaluateLayout(tt, nv, curManh, cfg);
 
+    // --- KHỐI 1: LƯỚI HIỆN TẠI & KHÓA MẢNH ---
     const curCard = document.createElement('div');
     curCard.className = 'kmsl-card';
-    curCard.append(makeSectionHeading('Lưới hiện tại'));
+    const curHead = document.createElement('div');
+    curHead.className = 'kmsl-row-between';
+    curHead.append(makeSectionHeading('Lưới hiện tại'));
+    if (curMet && curMet.spiritDemand > 0) {
+      const spPill = document.createElement('span');
+      spPill.className = `kmsl-pill is-sp-${curMet.spiritStatus}`;
+      spPill.textContent = `Linh lực: ${curMet.linhLuc}/${curMet.spiritDemand} · ${curMet.spiritLabel}`;
+      curHead.append(spPill);
+    }
+    curCard.append(curHead);
 
     const metLine = document.createElement('div');
     metLine.className = 'kmsl-sub';
     metLine.textContent = curMet
-      ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} mảnh · Điểm nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần Đan điền ${curMet.spellCap}, đồ cộng ${curMet.spellRaw})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
+      ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} mảnh · Nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần ${curMet.spellCap})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
       : 'Chưa đọc được số liệu kinh mạch.';
     curCard.append(metLine);
 
     if (curManh.length) {
       const hint = document.createElement('div');
       hint.className = 'kmsl-sub';
-      hint.textContent = 'Bấm để giữ cố định vị trí các món trên lưới:';
+      hint.textContent = 'Bấm mảnh muốn giữ cố định vị trí khi chạy tối ưu:';
       curCard.append(hint);
       const lockRow = document.createElement('div');
       lockRow.className = 'kmsl-row';
@@ -251,6 +355,7 @@ function mountUi(el, tt, opts = {}) {
         b.className = 'kmsl-chip' + (locked ? ' is-locked' : '');
         b.textContent = (locked ? '[Khóa] ' : '') + name;
         b.onclick = () => {
+          if (activeSearch) stopRunningSearch();
           if (locked) lockedIndices.delete(idx);
           else lockedIndices.add(idx);
           lastResult = null;
@@ -262,53 +367,481 @@ function mountUi(el, tt, opts = {}) {
     }
     wrap.append(curCard);
 
+    // --- KHỐI 2: TIÊU CHÍ TỐI ƯU (HOÀN TOÀN BẰNG NÚT BẤM 1 CHẠM, LƯU TRẠNG THÁI) ---
     const ctrlCard = document.createElement('div');
     ctrlCard.className = 'kmsl-card';
-    ctrlCard.append(makeSectionHeading('Hướng ưu tiên'));
+    ctrlCard.append(makeSectionHeading('Hướng tối ưu'));
 
-    const goalInfo = GOALS.find((g) => g.value === selectedGoal);
-    const ctrlRow = document.createElement('div');
-    ctrlRow.className = 'kmsl-row';
-    ctrlRow.append(
-      kit.select({
-        prefix: 'Ưu tiên',
-        value: selectedGoal,
-        options: GOALS,
-        onChange: (v) => {
-          selectedGoal = v;
-          savedPrefs.goal = v;
-          persistKmslPrefs();
-          lastResult = null;
-          render();
-        },
-      }),
-      makeNativeBtn(
-        'So sánh',
-        () => {
-          lastResult = computeSuggestion(tt, nv, selectedGoal, lockedIndices);
-          if (!lastResult) {
-            tt.ui.toast('Chưa tính được gợi ý lúc này.');
-          }
-          render();
-        },
-        { kind: 'primary' },
-      ),
-    );
-    ctrlCard.append(ctrlRow);
+    // Hàng 1: 4 nút mục tiêu chính (Giao chiến / Phòng thủ / Tu luyện / Cân bằng)
+    const goalRow = document.createElement('div');
+    goalRow.className = 'kmsl-seg-row';
+    for (const g of MAIN_GOALS) {
+      const isOn = cfg.goal === g.value;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `kmsl-goal-btn${isOn ? ' is-on' : ''}`;
+      b.dataset.goal = g.value;
+      b.textContent = g.label;
+      b.title = g.hint;
+      b.onclick = () => {
+        if (activeSearch) stopRunningSearch();
+        savedPrefs.goal = g.value;
+        persistKmslPrefs();
+        lastResult = null;
+        render();
+      };
+      goalRow.append(b);
+    }
+    ctrlCard.append(goalRow);
+
+    const goalInfo = MAIN_GOALS.find((g) => g.value === cfg.goal);
     if (goalInfo?.hint) {
       const gh = document.createElement('div');
       gh.className = 'kmsl-sub';
       gh.textContent = goalInfo.hint;
       ctrlCard.append(gh);
     }
+
+    // Hàng 2: 2 nút Đường tu (Chính đạo / Tà đạo — bật 1 hoặc cả 2) + Ngưỡng cảnh giới tối thiểu
+    const filterGrid = document.createElement('div');
+    filterGrid.className = 'kmsl-filter-bar';
+
+    const pathBox = document.createElement('div');
+    pathBox.className = 'kmsl-inline-group';
+    const pathLbl = document.createElement('span');
+    pathLbl.className = 'kmsl-group-lbl';
+    pathLbl.textContent = 'Đường tu:';
+    pathBox.append(pathLbl);
+    for (const po of PATH_OPTIONS) {
+      const isOn = po.value === 'chinh' ? cfg.allowChinh : cfg.allowTa;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `kmsl-opt-btn${isOn ? ' is-on' : ''}`;
+      b.dataset.path = po.value;
+      b.textContent = po.label;
+      b.title = po.hint;
+      b.onclick = () => {
+        if (activeSearch) stopRunningSearch();
+        if (po.value === 'chinh') savedPrefs.allowChinh = !savedPrefs.allowChinh;
+        else savedPrefs.allowTa = !savedPrefs.allowTa;
+        persistKmslPrefs();
+        lastResult = null;
+        render();
+      };
+      pathBox.append(b);
+    }
+    const pathNote = document.createElement('span');
+    pathNote.className = 'kmsl-tiny-note';
+    pathNote.textContent = cfg.allowChinh && cfg.allowTa
+      ? 'Đang cho trộn cả 2'
+      : cfg.allowChinh
+        ? 'Chỉ dùng Chính đạo'
+        : cfg.allowTa
+          ? 'Chỉ dùng Tà đạo'
+          : 'Không lọc (cho trộn)';
+    pathBox.append(pathNote);
+    filterGrid.append(pathBox);
+
+    const realmBox = document.createElement('div');
+    realmBox.className = 'kmsl-inline-group';
+    const realmLbl = document.createElement('span');
+    realmLbl.className = 'kmsl-group-lbl';
+    realmLbl.textContent = 'Cảnh giới đồ:';
+    realmBox.append(realmLbl);
+    for (const ro of getMinRealmOptions(tt, nv)) {
+      const isOn = cfg.minRealm === ro.value;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `kmsl-opt-btn${isOn ? ' is-on' : ''}`;
+      b.dataset.minRealm = String(ro.value);
+      b.textContent = ro.label;
+      b.title = ro.value < 0
+        ? 'Cho phép chắp vá mọi bậc đồ miễn tổng điểm cao nhất'
+        : `Ưu tiên đồ từ ${ro.label}, chỉ chắp đồ thấp hơn khi thiếu mảnh nối mạch`;
+      b.onclick = () => {
+        if (activeSearch) stopRunningSearch();
+        savedPrefs.minRealm = ro.value;
+        persistKmslPrefs();
+        lastResult = null;
+        render();
+      };
+      realmBox.append(b);
+    }
+    filterGrid.append(realmBox);
+
+    // Hàng phụ: Mở kèm 1 slot Ngự linh (chỉ gắn 1 tâm pháp lấy ô, phần lưới còn lại dồn cho build chính)
+    const splashCounts = countSplashUnlockers(tt, nv, { allowChinh: cfg.allowChinh, allowTa: cfg.allowTa });
+    const splashSet = new Set(cfg.splashSlots);
+    const splashBox = document.createElement('div');
+    splashBox.className = 'kmsl-inline-group';
+    const splashLbl = document.createElement('span');
+    splashLbl.className = 'kmsl-group-lbl';
+    splashLbl.textContent = 'Mở kèm 1 ô Ngự linh:';
+    splashBox.append(splashLbl);
+    for (const sp of FAMILIAR_SPLASH_OPTIONS) {
+      const isOn = splashSet.has(sp.kind);
+      const cnt = splashCounts[sp.kind] || 0;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `kmsl-opt-btn${isOn ? ' is-on' : ''}${cnt === 0 && !isOn ? ' is-empty' : ''}`;
+      b.dataset.splashKind = sp.kind;
+      b.textContent = `${sp.label} (${cnt})`;
+      b.title = sp.hint;
+      b.onclick = () => {
+        if (activeSearch) stopRunningSearch();
+        if (isOn) savedPrefs.splashSlots = (savedPrefs.splashSlots || []).filter((k) => k !== sp.kind);
+        else savedPrefs.splashSlots = [...(savedPrefs.splashSlots || []), sp.kind];
+        persistKmslPrefs();
+        lastResult = null;
+        render();
+      };
+      splashBox.append(b);
+    }
+    filterGrid.append(splashBox);
+    ctrlCard.append(filterGrid);
+
+    // Hàng 3: Danh sách đầy đủ các thẻ ưu tiên theo nhóm (bấm chọn có đánh số thứ tự ưu tiên #1 -> #2 -> #3)
+    const { counts: poolCounts } = countPoolByTags(tt, nv, {
+      goal: cfg.goal,
+      allowChinh: cfg.allowChinh,
+      allowTa: cfg.allowTa,
+      minRealm: cfg.minRealm,
+    });
+    const groups = TAG_GROUPS_BY_GOAL[cfg.goal] || TAG_GROUPS_BY_GOAL.can_bang;
+    const tagRankMap = new Map(cfg.tags.map((id, i) => [id, i + 1]));
+
+    const tagSection = document.createElement('div');
+    tagSection.className = 'kmsl-tag-section';
+    const tagHead = document.createElement('div');
+    tagHead.className = 'kmsl-row-between';
+    const tagHint = document.createElement('span');
+    tagHint.className = 'kmsl-sub';
+    tagHint.textContent = cfg.tags.length
+      ? `Thứ tự ưu tiên theo số #1 → #${cfg.tags.length} (#1 trọng số cao nhất, bấm ◀/▶ để đổi thứ tự):`
+      : 'Bấm chọn 1 hoặc nhiều hướng theo thứ tự ưu tiên (để trống = tự tính tốt nhất theo mọi đồ đang có):';
+    tagHead.append(tagHint);
+    if (cfg.tags.length) {
+      tagHead.append(
+        makeNativeBtn('Bỏ chọn hết', () => {
+          if (activeSearch) stopRunningSearch();
+          savedPrefs.tagsByGoal[cfg.goal] = [];
+          persistKmslPrefs();
+          lastResult = null;
+          render();
+        }),
+      );
+    }
+    tagSection.append(tagHead);
+
+    // Thanh chỉnh thứ tự ưu tiên #1 -> #2 -> #3 khi đã chọn từ 1 thẻ trở lên
+    if (cfg.tags.length) {
+      const orderBar = document.createElement('div');
+      orderBar.className = 'kmsl-priority-strip';
+      cfg.tags.forEach((tagId, idx) => {
+        const pill = document.createElement('span');
+        pill.className = 'kmsl-pri-pill';
+        const num = document.createElement('span');
+        num.className = 'kmsl-pri-num';
+        num.textContent = `#${idx + 1}`;
+        const nm = document.createElement('span');
+        nm.textContent = getChipLabel(tagId);
+        pill.append(num, nm);
+
+        const moveTag = (delta) => {
+          const next = [...cfg.tags];
+          const to = idx + delta;
+          if (to < 0 || to >= next.length) return;
+          const [m] = next.splice(idx, 1);
+          next.splice(to, 0, m);
+          savedPrefs.tagsByGoal[cfg.goal] = next;
+          persistKmslPrefs();
+          lastResult = null;
+          render();
+        };
+
+        if (cfg.tags.length > 1) {
+          const leftB = document.createElement('button');
+          leftB.type = 'button';
+          leftB.className = 'kmsl-pri-act';
+          leftB.textContent = '◀';
+          leftB.title = 'Tăng mức ưu tiên';
+          leftB.disabled = idx === 0;
+          leftB.onclick = (e) => { e.stopPropagation(); moveTag(-1); };
+
+          const rightB = document.createElement('button');
+          rightB.type = 'button';
+          rightB.className = 'kmsl-pri-act';
+          rightB.textContent = '▶';
+          rightB.title = 'Giảm mức ưu tiên';
+          rightB.disabled = idx === cfg.tags.length - 1;
+          rightB.onclick = (e) => { e.stopPropagation(); moveTag(1); };
+          pill.append(leftB, rightB);
+        }
+
+        const rmB = document.createElement('button');
+        rmB.type = 'button';
+        rmB.className = 'kmsl-pri-act';
+        rmB.textContent = '×';
+        rmB.title = 'Bỏ tiêu chí này';
+        rmB.onclick = (e) => {
+          e.stopPropagation();
+          savedPrefs.tagsByGoal[cfg.goal] = cfg.tags.filter((x) => x !== tagId);
+          persistKmslPrefs();
+          lastResult = null;
+          render();
+        };
+        pill.append(rmB);
+        orderBar.append(pill);
+      });
+      tagSection.append(orderBar);
+    }
+
+    for (const grp of groups) {
+      const grpEl = document.createElement('div');
+      grpEl.className = 'kmsl-tag-group';
+      const gLbl = document.createElement('div');
+      gLbl.className = 'kmsl-tag-group-lbl';
+      gLbl.textContent = grp.title;
+      const gRow = document.createElement('div');
+      gRow.className = 'kmsl-tag-row';
+
+      for (const ch of grp.chips) {
+        const rankNum = tagRankMap.get(ch.id) || 0;
+        const isOn = rankNum > 0;
+        const cnt = poolCounts[ch.id] || 0;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `kmsl-tag-btn${isOn ? ' is-on' : ''}${cnt === 0 && !isOn ? ' is-empty' : ''}`;
+        b.dataset.tagId = ch.id;
+        b.title = cnt > 0
+          ? `${ch.label}: đang có ${cnt} món phù hợp${isOn ? ` (đang ở ưu tiên #${rankNum})` : ''}`
+          : `${ch.label}: hiện chưa có món khớp trong ngưỡng lọc (nếu vẫn chọn sẽ ưu tiên nếu có, còn lại tự chắp món mạnh nhất)`;
+
+        if (isOn) {
+          const rk = document.createElement('span');
+          rk.className = 'kmsl-tag-rank';
+          rk.textContent = `#${rankNum}`;
+          b.append(rk);
+        }
+        if (ch.elem) {
+          const dot = document.createElement('span');
+          dot.className = 'kmsl-elem-dot';
+          dot.style.background = `var(--he-${ch.elem}, #8c7a62)`;
+          b.append(dot);
+        }
+        const txt = document.createElement('span');
+        txt.textContent = ch.label;
+        const badge = document.createElement('span');
+        badge.className = 'kmsl-tag-cnt';
+        badge.textContent = String(cnt);
+        b.append(txt, badge);
+
+        b.onclick = () => {
+          if (activeSearch) stopRunningSearch();
+          const curList = savedPrefs.tagsByGoal[cfg.goal] || [];
+          if (isOn) {
+            savedPrefs.tagsByGoal[cfg.goal] = curList.filter((x) => x !== ch.id);
+          } else {
+            savedPrefs.tagsByGoal[cfg.goal] = [...curList, ch.id];
+          }
+          persistKmslPrefs();
+          lastResult = null;
+          render();
+        };
+        gRow.append(b);
+      }
+
+      grpEl.append(gLbl, gRow);
+      tagSection.append(grpEl);
+    }
+    ctrlCard.append(tagSection);
+
+    // Hàng 4: Nút Cân đối Linh lực (Hồi/Dùng) vs Dồn full sát thương + Độ sâu tính + Nút chạy tối ưu
+    const runBar = document.createElement('div');
+    runBar.className = 'kmsl-run-bar';
+
+    const leftControls = document.createElement('div');
+    leftControls.className = 'kmsl-row';
+
+    if (cfg.goal !== 'tu_luyen') {
+      const spBtn = document.createElement('button');
+      spBtn.type = 'button';
+      spBtn.className = `kmsl-opt-btn kmsl-spirit-toggle${cfg.balanceSpirit ? ' is-on' : ' is-burst'}`;
+      spBtn.dataset.balanceSpirit = cfg.balanceSpirit ? '1' : '0';
+      spBtn.textContent = cfg.balanceSpirit ? 'Cân đối LL (Hồi/Dùng): Bật' : 'Dồn full đánh nhau (Bỏ qua thiếu LL)';
+      spBtn.title = cfg.balanceSpirit
+        ? 'Đang mix Tâm pháp đảm bảo Linh lực hồi/hiệp đủ xoay chiêu (bấm để chuyển sang Dồn full sát thương)'
+        : 'Đang bỏ qua phạt thiếu Linh lực để dồn sát thương tối đa (bấm để bật lại Cân đối Hồi/Dùng)';
+      spBtn.disabled = Boolean(activeSearch);
+      spBtn.onclick = () => {
+        savedPrefs.balanceSpirit = !savedPrefs.balanceSpirit;
+        persistKmslPrefs();
+        lastResult = null;
+        render();
+      };
+      leftControls.append(spBtn);
+    }
+
+    const depthGroup = document.createElement('div');
+    depthGroup.className = 'kmsl-inline-group';
+    const dLbl = document.createElement('span');
+    dLbl.className = 'kmsl-group-lbl';
+    dLbl.textContent = 'Độ sâu:';
+    depthGroup.append(dLbl);
+    for (const dp of SEARCH_DEPTHS) {
+      const isOn = cfg.depth === dp.value;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `kmsl-opt-btn${isOn ? ' is-on' : ''}`;
+      b.dataset.depth = dp.value;
+      b.textContent = dp.label;
+      b.title = dp.hint;
+      b.disabled = Boolean(activeSearch);
+      b.onclick = () => {
+        savedPrefs.depth = dp.value;
+        persistKmslPrefs();
+        render();
+      };
+      depthGroup.append(b);
+    }
+    leftControls.append(depthGroup);
+
+    const startSearch = () => {
+      stopRunningSearch();
+      lastResult = null;
+      const runCfg = getCurrentConfig(nv);
+      const depthDef = SEARCH_DEPTHS.find((d) => d.value === runCfg.depth) || SEARCH_DEPTHS[1];
+      liveProgress = {
+        evalCount: 0,
+        targetEvals: depthDef.maxEvals,
+        phaseLabel: 'Đang chuẩn bị tập mảnh...',
+        bestScore: 0,
+        beforeScore: 0,
+        elapsedMs: 0,
+      };
+      activeSearch = startOptimizationSearch(tt, nv, runCfg, lockedIndices, {
+        onProgress(prog) {
+          liveProgress = prog;
+          updateLiveDom();
+        },
+        onDone(res) {
+          activeSearch = null;
+          liveProgress = null;
+          liveDom = null;
+          lastResult = res;
+          if (!res) tt.ui.toast('Chưa tính được gợi ý lúc này.');
+          render();
+        },
+      });
+      render();
+    };
+
+    const runAct = makeNativeBtn(
+      activeSearch ? 'Đang tối ưu...' : 'Tính tối ưu & So sánh',
+      startSearch,
+      { kind: 'primary', disabled: Boolean(activeSearch), extraCls: 'kmsl-run-btn' },
+    );
+
+    runBar.append(leftControls, runAct);
+    ctrlCard.append(runBar);
+
+    if (activeSearch && liveProgress) {
+      const liveBox = document.createElement('div');
+      liveBox.className = 'kmsl-live-run';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'kmsl-row-between';
+
+      const counterWrap = document.createElement('div');
+      counterWrap.className = 'kmsl-live-counter';
+      const prefix = document.createElement('span');
+      prefix.textContent = 'Đang tính toán: ';
+      const countEl = document.createElement('strong');
+      countEl.className = 'kmsl-live-num';
+      countEl.textContent = fmtNum(liveProgress.evalCount);
+      const suffix = document.createElement('span');
+      suffix.textContent = ' phép tính';
+      counterWrap.append(prefix, countEl, suffix);
+
+      const stopBtn = makeNativeBtn('Dừng & lấy kết quả này', () => {
+        activeSearch?.stopAndFinish?.();
+      });
+
+      topRow.append(counterWrap, stopBtn);
+
+      const track = document.createElement('div');
+      track.className = 'kmsl-progress-track';
+      const fillEl = document.createElement('div');
+      fillEl.className = 'kmsl-progress-fill';
+      track.append(fillEl);
+
+      const metaRow = document.createElement('div');
+      metaRow.className = 'kmsl-row-between kmsl-sub';
+      const phaseEl = document.createElement('span');
+      const scoreEl = document.createElement('span');
+      metaRow.append(phaseEl, scoreEl);
+
+      liveBox.append(topRow, track, metaRow);
+      ctrlCard.append(liveBox);
+      liveDom = { countEl, phaseEl, scoreEl, fillEl };
+      updateLiveDom();
+    }
+
     wrap.append(ctrlCard);
 
-    if (lastResult) {
+    // --- KHỐI 3: BẢNG SO SÁNH CHỈ SỐ & CHỐT SỐ PHÉP TÍNH ---
+    if (lastResult && lastResult.after && lastResult.before) {
       const cmpCard = document.createElement('div');
       cmpCard.className = 'kmsl-card';
-      cmpCard.append(makeSectionHeading('So sánh chỉ số'));
+
+      const cmpHead = document.createElement('div');
+      cmpHead.className = 'kmsl-row-between';
+      cmpHead.append(makeSectionHeading('So sánh chỉ số'));
+
+      const evalBadge = document.createElement('span');
+      evalBadge.className = 'kmsl-eval-badge';
+      evalBadge.textContent = `Đã chạy ${fmtNum(lastResult.evalCount)} phép tính (${(lastResult.elapsedMs / 1000).toFixed(2)} giây)`;
+      cmpHead.append(evalBadge);
+      cmpCard.append(cmpHead);
 
       const { before: b, after: a } = lastResult;
+
+      // Hàng thẻ trạng thái nhanh (Linh lực, Bộ đồ, Combo, Khớp tiêu chí)
+      const pillRow = document.createElement('div');
+      pillRow.className = 'kmsl-meta-pills';
+      if (a.spiritDemand > 0) {
+        const sp = document.createElement('span');
+        sp.className = `kmsl-pill is-sp-${a.spiritStatus}`;
+        sp.textContent = `Linh lực: ${a.linhLuc}/${a.spiritDemand} · ${a.spiritLabel}`;
+        pillRow.append(sp);
+      }
+      if (lastResult.config?.tags?.length) {
+        const mt = document.createElement('span');
+        mt.className = 'kmsl-pill is-match';
+        mt.textContent = `Khớp tiêu chí: ${a.matchedPieceCount} mảnh (${a.coveredTagCount}/${lastResult.config.tags.length} hướng)`;
+        pillRow.append(mt);
+      }
+      if (lastResult.config?.splashSlots?.length) {
+        const sp = document.createElement('span');
+        const unlocked = a.splashUnlocked || [];
+        sp.className = `kmsl-pill ${unlocked.length >= lastResult.config.splashSlots.length ? 'is-sp-du' : 'is-sp-thieu'}`;
+        sp.textContent = `Mở ô Ngự linh: ${unlocked.length}/${lastResult.config.splashSlots.length}`;
+        pillRow.append(sp);
+      }
+      for (const sName of a.activeSetNames || []) {
+        const sp = document.createElement('span');
+        sp.className = 'kmsl-pill is-set';
+        sp.textContent = `Bộ: ${sName}`;
+        pillRow.append(sp);
+      }
+      if (a.comboNames?.length) {
+        const cp = document.createElement('span');
+        cp.className = 'kmsl-pill is-combo';
+        cp.textContent = `Combo: ${a.comboNames.join(', ')}`;
+        pillRow.append(cp);
+      }
+      if (pillRow.children.length) cmpCard.append(pillRow);
+
       const fmtDiff = (oldV, newV, suffix = '', lowerIsBetter = false) => {
         const d = Math.round((newV - oldV) * 10) / 10;
         if (d === 0) return { cls: 'kmsl-eq', txt: '—' };
@@ -323,18 +856,32 @@ function mountUi(el, tt, opts = {}) {
         ['Chiêu mạnh nhất', b.maxAtk, a.maxAtk, '', false],
         ['Tổng 3 chiêu đầu', b.sumTopAtk, a.sumTopAtk, '', false],
         ['Pháp lực', b.spellPower, a.spellPower, '', false],
+        ['Linh lực / hiệp', b.linhLuc, a.linhLuc, '', false],
+        ['Đủ linh lực xoay chiêu', b.spiritCoverage, a.spiritCoverage, '%', false],
         ['Khí huyết tối đa', b.maxHp, a.maxHp, '', false],
         ['Hộ thể', b.hoThe, a.hoThe, '%', false],
-        ['Linh lực / hiệp', b.linhLuc, a.linhLuc, '', false],
         ['Tốc độ tu', b.tocDoTu, a.tocDoTu, '%', false],
         ['Đột phá', b.dotPha, a.dotPha, '%', false],
+      ];
+
+      if (b.khangTamMa || a.khangTamMa) rows.push(['Kháng tâm ma', b.khangTamMa, a.khangTamMa, '%', false]);
+      if (b.chiSo.than_thuc || a.chiSo.than_thuc) rows.push(['Thần thức (từ lưới)', b.chiSo.than_thuc, a.chiSo.than_thuc, '', false]);
+      if (b.anTuc || a.anTuc) rows.push(['Ẩn tức', b.anTuc, a.anTuc, '', false]);
+      if (b.setScore || a.setScore || b.comboCount || a.comboCount) {
+        rows.push(['Bộ đồ + Combo', b.setScore + b.comboCount, a.setScore + a.comboCount, '', false]);
+      }
+      if (lastResult.config?.tags?.length) {
+        rows.push(['Mảnh khớp tiêu chí', b.matchedPieceCount, a.matchedPieceCount, '', false]);
+      }
+      rows.push(
+        ['Huyệt vị + Tương sinh', b.acupointHits + b.generators, a.acupointHits + a.generators, '', false],
         ['Điểm nghịch', b.diemNghich, a.diemNghich, '', true],
         ['Mảnh thông mạch', b.connectedCount, a.connectedCount, '', false],
-      ];
+      );
 
       const tbl = document.createElement('table');
       tbl.className = 'kmsl-table';
-      tbl.innerHTML = '<thead><tr><th>Chỉ số</th><th class="num">Đang xếp</th><th class="num">Gợi ý</th><th class="num">Chênh lệch</th></tr></thead>';
+      tbl.innerHTML = '<thead><tr><th>Chỉ số</th><th class="num">Đang xếp</th><th class="num">Tối ưu mới</th><th class="num">Chênh lệch</th></tr></thead>';
       const tbody = document.createElement('tbody');
       for (const [label, ov, nv2, suf, lowGood] of rows) {
         const df = fmtDiff(ov, nv2, suf, lowGood);
@@ -356,7 +903,11 @@ function mountUi(el, tt, opts = {}) {
         lines.push(`Tháo về túi: ${lastResult.removed.map((x) => `${nameOf(x.id)}${x.count > 1 ? ` ×${x.count}` : ''}`).join(', ')}`);
       }
       if (!lines.length) {
-        lines.push('Giữ nguyên danh sách món, chỉ xoay/dời lại vị trí tối ưu hơn trên lưới.');
+        lines.push(
+          lastResult.afterScore > lastResult.beforeScore + 0.5
+            ? 'Giữ nguyên danh sách món, xoay và dời lại vị trí ăn nhiều Huyệt vị / Tương sinh hơn.'
+            : 'Lưới hiện tại đã là cấu hình tốt nhất trong không gian tìm kiếm này.',
+        );
       }
       diffBox.textContent = lines.join(' · ');
       cmpCard.append(diffBox);
@@ -405,7 +956,7 @@ function mountUi(el, tt, opts = {}) {
     const saveRow = document.createElement('div');
     saveRow.className = 'kmsl-row';
     const inp = kit.input({
-      placeholder: 'Tên bộ trận (vd: Đánh boss, Bế quan, Thu ngự linh)…',
+      placeholder: 'Tên bộ trận (vd: Kiếm Lôi, Bế quan, Luyện thú)…',
       onChange: (v) => { newTitle = v; },
     });
     inp.style.flex = '1';
@@ -540,7 +1091,6 @@ function mountUi(el, tt, opts = {}) {
       render();
     };
 
-    // Khối 1: Các tùy chọn tự chiến đấu
     const optCard = document.createElement('div');
     optCard.className = 'kmsl-card';
     const optHead = document.createElement('div');
@@ -554,43 +1104,18 @@ function mountUi(el, tt, opts = {}) {
     const grid = document.createElement('div');
     grid.className = 'kmsl-auto-grid';
     grid.append(
-      makeNativeCheck(
-        'Tự kết lượt',
-        cfg.autoEndTurn,
-        (on) => updateCfg({ autoEndTurn: on }),
-        'Tự kết lượt sau khi dùng hết chiêu phù hợp và đánh thường',
-      ),
-      makeNativeCheck(
-        'Chồng thuẫn',
-        cfg.stackShields,
-        (on) => updateCfg({ stackShields: on }),
-        'Vẫn dựng thêm thuẫn khi bị nhắm dù đang có thuẫn',
-      ),
-      makeNativeCheck(
-        'Dùng Chân Nguyên Kích',
-        cfg.useInnate,
-        (on) => updateCfg({ useInnate: on }),
-        'Tắt để Auto bỏ qua chiêu bẩm sinh, hết chiêu chính thì đánh thường',
-      ),
-      makeNativeCheck(
-        'Khống chế chỉ dùng khi trói được',
-        cfg.controlOnlyWhenBinding,
-        (on) => updateCfg({ controlOnlyWhenBinding: on }),
-        'Chỉ ra chiêu khống chế khi mục tiêu có thể bị trói',
-      ),
+      makeNativeCheck('Tự kết lượt', cfg.autoEndTurn, (on) => updateCfg({ autoEndTurn: on }), 'Tự kết lượt sau khi dùng hết chiêu phù hợp và đánh thường'),
+      makeNativeCheck('Chồng thuẫn', cfg.stackShields, (on) => updateCfg({ stackShields: on }), 'Vẫn dựng thêm thuẫn khi bị nhắm dù đang có thuẫn'),
+      makeNativeCheck('Dùng Chân Nguyên Kích', cfg.useInnate, (on) => updateCfg({ useInnate: on }), 'Tắt để Auto bỏ qua chiêu bẩm sinh, hết chiêu chính thì đánh thường'),
+      makeNativeCheck('Khống chế chỉ dùng khi trói được', cfg.controlOnlyWhenBinding, (on) => updateCfg({ controlOnlyWhenBinding: on }), 'Chỉ ra chiêu khống chế khi mục tiêu có thể bị trói'),
     );
     if (isDemonPath) {
       grid.append(
-        makeNativeCheck(
-          'Không nạp ma niệm vượt Trần khống ma',
-          cfg.noDemonOverCap,
-          (on) => updateCfg({ noDemonOverCap: on }),
-        ),
+        makeNativeCheck('Không nạp ma niệm vượt Trần khống ma', cfg.noDemonOverCap, (on) => updateCfg({ noDemonOverCap: on })),
       );
     }
     optCard.append(grid);
 
-    // Hàng Dùng đan + Dùng phù + Thu ngự linh
     const consumables = document.createElement('div');
     consumables.className = 'kmsl-auto-stack';
 
@@ -660,7 +1185,6 @@ function mountUi(el, tt, opts = {}) {
     optCard.append(consumables);
     wrap.append(optCard);
 
-    // Khối 2: Ưu tiên chiêu theo lưới Kinh Mạch hiện tại
     const priCard = document.createElement('div');
     priCard.className = 'kmsl-card';
     const priHead = document.createElement('div');
@@ -675,16 +1199,16 @@ function mountUi(el, tt, opts = {}) {
 
     const priActs = document.createElement('div');
     priActs.className = 'kmsl-row';
-    const goalLabel = GOALS.find((g) => g.value === selectedGoal)?.label || 'Cân bằng';
+    const goalLabel = GOALS.find((g) => g.value === savedPrefs.goal)?.label || 'Cân bằng';
     priActs.append(
       makeNativeBtn(
         `Xếp theo ${goalLabel}`,
         () => {
-          const order = suggestSkillPriority(skills, selectedGoal);
+          const order = suggestSkillPriority(skills, savedPrefs.goal);
           updateCfg({ skillPriority: order });
           tt.ui.toast(`Đã xếp ${order.length} chiêu theo hướng ${goalLabel}.`);
         },
-        { disabled: skills.length <= 1, title: 'Tự xếp thứ tự ưu tiên chiêu theo hướng đang chọn ở thẻ Gợi ý' },
+        { disabled: skills.length <= 1, title: 'Tự xếp thứ tự ưu tiên chiêu theo mục tiêu đang chọn ở thẻ Gợi ý' },
       ),
       makeNativeBtn(
         'Auto tự chọn',
@@ -798,5 +1322,7 @@ function mountUi(el, tt, opts = {}) {
   }
 
   render();
-  return () => {};
+  return () => {
+    stopRunningSearch();
+  };
 }

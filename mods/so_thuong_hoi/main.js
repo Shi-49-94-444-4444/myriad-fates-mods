@@ -22,6 +22,10 @@ import {
   evaluatePrestigeHighlight,
   classifyShopTile,
 } from './lib/tile_highlights.js';
+import {
+  buildOwnershipIndex,
+  evaluateShopOwnership,
+} from './lib/ownership.js';
 
 const ICON_SCALE_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -328,6 +332,10 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         container.querySelectorAll('[data-sth-hidden]').forEach((el) => {
           delete el.dataset.sthHidden;
         });
+        container.querySelectorAll('[data-sth-own-dim]').forEach((el) => {
+          delete el.dataset.sthOwnDim;
+        });
+        container.querySelectorAll('.sth-own-tag').forEach((el) => el.remove());
       };
 
       const syncShopQuickBar = (tradeEl, mode, counts) => {
@@ -350,7 +358,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         bar.hidden = false;
 
         const curSortLabel = (nativeSortBtn?.querySelector('.ui-select-label')?.textContent || nativeSortBtn?.textContent || '').trim();
-        const barKey = `${mode}|${curSortLabel}|${activeQuickFilter}|${sharedUi.tileHighlights ? 1 : 0}|${counts.discount}|${counts.goodSell}|${counts.elite}`;
+        const barKey = `${mode}|${curSortLabel}|${activeQuickFilter}|${sharedUi.tileHighlights ? 1 : 0}|${counts.discount}|${counts.goodSell}|${counts.elite}|${counts.unowned}|${counts.surplus}`;
         if (bar.dataset.key === barKey) return;
         bar.dataset.key = barKey;
         bar.replaceChildren();
@@ -403,11 +411,13 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         if (mode === 'buy') {
           filterGroup.append(
             makeFilterBtn('discount', 'Giảm giá', counts.discount, 'is-deal', 'Chỉ hiện các món đang bán rẻ hơn thường tại tiệm này'),
+            makeFilterBtn('unowned', 'Chưa có', counts.unowned, 'is-unowned', 'Chỉ hiện bí phương, đồ phổ, trang bị ô đơn và công pháp/pháp khí chưa học và chưa có trong túi hay kho'),
             makeFilterBtn('elite', 'Đồ xịn', counts.elite, 'is-elite', 'Chỉ hiện hàng hiếm, đan đột phá, dị hỏa và top bậc cảnh giới'),
           );
         } else if (mode === 'sell') {
           filterGroup.append(
             makeFilterBtn('good_sell', 'Giá tốt', counts.goodSell, 'is-good', 'Chỉ hiện món trong túi đang được tiệm này thu mua cao hơn thường'),
+            makeFilterBtn('surplus', 'Đồ thừa', counts.surplus, 'is-surplus', 'Chỉ hiện bí phương đã học, tàn khôi đủ bản vẽ, trang bị yếu hơn món đang đeo và bản trùng dư (không chạm đồ khóa hay nguyên liệu)'),
             makeFilterBtn('elite', 'Đồ xịn', counts.elite, 'is-elite', 'Chỉ hiện đồ quý hiếm / top bậc trong túi'),
           );
         }
@@ -466,17 +476,20 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
           }
           if (mode === 'other') {
             clearPrestigeIn(tradeEl);
-            syncShopQuickBar(tradeEl, mode, { discount: 0, goodSell: 0, elite: 0 });
+            syncShopQuickBar(tradeEl, mode, { discount: 0, goodSell: 0, elite: 0, unowned: 0, surplus: 0 });
             lastShopSig = '';
           } else {
             const wraps = [...tradeEl.querySelectorAll('.ui-trade-list .ui-item-tile-wrap')];
             const nativeSortLbl = (tradeEl.querySelector('.ui-trade-filters > .ui-select .ui-select-label')?.textContent || '').trim();
             const firstLbl = wraps[0]?.querySelector('.ui-item-tile')?.getAttribute('aria-label') || '';
             const lastLbl = wraps[wraps.length - 1]?.querySelector('.ui-item-tile')?.getAttribute('aria-label') || '';
-            const sig = `${run.viTri}|${mode}|${wraps.length}|${firstLbl}|${lastLbl}|${nativeSortLbl}|${activeQuickFilter}|${glowOn ? 1 : 0}`;
+            const nv = run.nhanVat;
+            const ownSig = `${Object.keys(nv.tuiDo || {}).length}|${nv.donPhuong?.length || 0}|${nv.puppetBlueprints?.length || 0}|${nv.kinhMach?.manh?.length || 0}|${Object.values(nv.trangBi || {}).join(',')}`;
+            const sig = `${run.viTri}|${mode}|${wraps.length}|${firstLbl}|${lastLbl}|${nativeSortLbl}|${activeQuickFilter}|${glowOn ? 1 : 0}|${ownSig}`;
             if (force || sig !== lastShopSig) {
               lastShopSig = sig;
               const nameMap = getNameIndex(tt.content);
+              const ownerIdx = buildOwnershipIndex(tt, run);
               // Map thêm tên các biến thể đang sở hữu (vd đồ đã khắc Linh Ấn / Đạo Vận / Thái Cổ Ấn)
               let variantNameMap = null;
               const vars = run.itemVariants;
@@ -497,7 +510,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
                 } catch {}
               }
 
-              const counts = { discount: 0, goodSell: 0, elite: 0 };
+              const counts = { discount: 0, goodSell: 0, elite: 0, unowned: 0, surplus: 0 };
 
               for (const wrap of wraps) {
                 const tile = wrap.querySelector('.ui-item-tile[data-ui="item_tile"]');
@@ -538,17 +551,43 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
                       isGoodSell: Boolean(mode === 'sell' && trendUp && !isLocked),
                       isElite: false,
                     };
+                const own = itemId && !isFake
+                  ? evaluateShopOwnership(tt, itemId, ownerIdx, { mode, isLocked })
+                  : { badge: null, isUnownedCandidate: false, isSurplusToSell: false };
+
                 if (info.isDiscount) counts.discount += 1;
                 if (info.isGoodSell) counts.goodSell += 1;
                 if (info.isElite) counts.elite += 1;
+                if (own.isUnownedCandidate) counts.unowned += 1;
+                if (own.isSurplusToSell) counts.surplus += 1;
 
                 if (glowOn && info.prestige?.tier) tile.dataset.sthTier = info.prestige.tier;
                 else delete tile.dataset.sthTier;
 
+                // Gắn nhãn góc tránh trùng (Đã học / Đủ bản vẽ / Đang đeo / Đang lắp / Đã có / Thấp hơn) — TUYỆT ĐỐI không gắn lên đồ stack!
+                let tagEl = tile.querySelector(':scope > .sth-own-tag');
+                if (own.badge) {
+                  if (!tagEl) {
+                    tagEl = document.createElement('span');
+                    tagEl.className = 'sth-own-tag';
+                    tile.append(tagEl);
+                  }
+                  const wantCls = `sth-own-tag is-${own.badge.tone}`;
+                  if (tagEl.className !== wantCls) tagEl.className = wantCls;
+                  if (tagEl.textContent !== own.badge.label) tagEl.textContent = own.badge.label;
+                  if (own.badge.dim) tile.dataset.sthOwnDim = '1';
+                  else delete tile.dataset.sthOwnDim;
+                } else {
+                  if (tagEl) tagEl.remove();
+                  delete tile.dataset.sthOwnDim;
+                }
+
                 const hide =
                   (activeQuickFilter === 'discount' && !info.isDiscount) ||
                   (activeQuickFilter === 'good_sell' && !info.isGoodSell) ||
-                  (activeQuickFilter === 'elite' && !info.isElite);
+                  (activeQuickFilter === 'elite' && !info.isElite) ||
+                  (activeQuickFilter === 'unowned' && !own.isUnownedCandidate) ||
+                  (activeQuickFilter === 'surplus' && !own.isSurplusToSell);
                 if (hide) wrap.dataset.sthHidden = '1';
                 else delete wrap.dataset.sthHidden;
               }
