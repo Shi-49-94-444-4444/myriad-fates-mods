@@ -2,6 +2,11 @@
 import {
   MOD_ID,
   analyzeMarkets,
+  getMarketShell,
+  getCachedFullRoutes,
+  getCachedFastRoutes,
+  startFullRouteScan,
+  startBagScan,
   inspectCityShops,
   searchAllShops,
   inspectSingleItemPrice,
@@ -137,11 +142,11 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
-    // 1. Ô báo nhanh trên Dock (chỉ tính lại sau khi trạng thái ngừng đổi >= 160ms, tuyệt đối không gây khựng khi bấm UI)
+    // 1. Ô báo nhanh trên Dock (chỉ tính lại sau khi trạng thái ngừng đổi >= 220ms, không phụ thuộc viTri nên di chuyển không gây khựng)
     const getQuickKey = () => {
       const r = tt.state?.()?.run;
       if (!r) return '';
-      return `${r.seed}|${Math.floor((Number(r.nam) || 1000) * 2)}|${r.viTri || ''}|${r.vungDaMo?.length ?? 0}|${r.nhanVat?.canhGioi ?? 0}`;
+      return `${r.seed}|${Math.floor(Number(r.nam) || 1000)}|${r.vungDaMo?.length ?? 0}|${(r.nhanVat?.canhGioi ?? 0) >= 2 ? 1 : 0}`;
     };
 
     let dockEl = null;
@@ -158,7 +163,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
           dock.setValue('');
           return;
         }
-        const res = analyzeMarkets(tt);
+        const res = analyzeMarkets(tt, { fullScan: false, skipBag: true });
         const top = res.routes.find((r) => r.fromReachable && r.toReachable) || res.routes[0];
         dock.setValue(top ? `+${top.profitPerUnit} LT` : `${res.glutAlerts.length} bão hòa`);
         if (dockEl) {
@@ -614,13 +619,53 @@ function mountMain(el, tt, opts = {}) {
     saveUiPrefs();
   }
 
+  let cancelRouteScan = null;
+  let cancelBagScan = null;
+  let scanState = { scanning: false, pct: 0 };
+  let bagState = { loaded: false, items: [] };
+  let summaryNoteEl = null;
+
+  const stopScans = () => {
+    try { cancelRouteScan?.(); } catch {}
+    cancelRouteScan = null;
+    try { cancelBagScan?.(); } catch {}
+    cancelBagScan = null;
+  };
+
   const render = () => {
+    stopScans();
+    summaryNoteEl = null;
     root.replaceChildren();
     if (!tt.state?.()?.run) {
       root.append(kit.empty({ text: 'Hãy vào một kiếp để tra cứu giá vùng và hàng trong tiệm.' }));
       return;
     }
-    const data = analyzeMarkets(tt, { fullScan: true });
+
+    // Mở bảng tức thì (< 15ms): chỉ dựng khung < 1ms + lấy ngay cache 572 điểm (nếu đã sẵn) hoặc quét ngầm 6ms/lượt sau khi vẽ!
+    const shell = getMarketShell(tt);
+    const cachedFull = getCachedFullRoutes(tt);
+    const cachedFast = cachedFull ? null : getCachedFastRoutes(tt);
+    const data = cachedFull
+      ? {
+          ...shell,
+          routesByMode: cachedFull.routesByMode,
+          routes: cachedFull.routesByMode.humanAll,
+          stats: { ...shell.stats, scannedItems: cachedFull.scannedItems },
+          isFullReady: true,
+        }
+      : cachedFast
+        ? {
+            ...shell,
+            routesByMode: cachedFast,
+            routes: cachedFast.humanAll || [],
+            isFullReady: false,
+          }
+        : { ...shell, isFullReady: false };
+
+    if (bagState.loaded) {
+      data.bagOpportunities = bagState.items;
+    }
+
     const cityPool = sharedUi.includeTribes ? data.cities : data.cities.filter((c) => !c.isTribe);
     if (!sharedUi.selectedCitySlot || !cityPool.some((c) => c.slot === sharedUi.selectedCitySlot)) {
       sharedUi.selectedCitySlot = (data.currentCity && (!data.currentCity.isTribe || sharedUi.includeTribes) ? data.currentCity.slot : '')
@@ -632,18 +677,24 @@ function mountMain(el, tt, opts = {}) {
     const allPoolRoutes = sharedUi.includeTribes
       ? (data.routesByMode?.anyAll || data.routes)
       : (data.routesByMode?.humanAll || data.routes);
-    const routesTabTitle = sharedUi.onlyUnlocked && activeRoutes.length !== allPoolRoutes.length
-      ? `Tuyến buôn (${activeRoutes.length}/${allPoolRoutes.length})`
-      : `Tuyến buôn (${activeRoutes.length})`;
+    const routesTabTitle = !data.isFullReady && allPoolRoutes.length === 0
+      ? 'Tuyến buôn (...)'
+      : sharedUi.onlyUnlocked && activeRoutes.length !== allPoolRoutes.length
+        ? `Tuyến buôn (${activeRoutes.length}/${allPoolRoutes.length})`
+        : `Tuyến buôn (${activeRoutes.length})`;
 
-    const openBagCount = data.bagOpportunities.filter((b) =>
-      sharedUi.includeTribes
-        ? (b.tribeCityReachable || b.openTribeSlot || b.bestCityReachable || b.openCitySlot)
-        : (b.bestCityReachable || b.openCitySlot),
-    ).length;
-    const bagTabTitle = sharedUi.onlyUnlocked && openBagCount !== data.bagOpportunities.length
-      ? `Túi đồ (${openBagCount}/${data.bagOpportunities.length})`
-      : `Túi đồ (${data.bagOpportunities.length})`;
+    const bagTabTitle = bagState.loaded
+      ? (sharedUi.onlyUnlocked
+          ? (() => {
+              const openBagCount = bagState.items.filter((b) =>
+                sharedUi.includeTribes
+                  ? (b.tribeCityReachable || b.openTribeSlot || b.bestCityReachable || b.openCitySlot)
+                  : (b.bestCityReachable || b.openCitySlot),
+              ).length;
+              return openBagCount !== bagState.items.length ? `Túi đồ (${openBagCount}/${bagState.items.length})` : `Túi đồ (${bagState.items.length})`;
+            })()
+          : `Túi đồ (${bagState.items.length})`)
+      : 'Túi đồ';
 
     root.append(
       kit.tabs({
@@ -654,29 +705,99 @@ function mountMain(el, tt, opts = {}) {
           saveUiPrefs();
         },
         tabs: [
-          { id: 'routes', title: routesTabTitle, mount: (b) => renderRoutes(b, tt, data, sharedUi) },
+          {
+            id: 'routes',
+            title: routesTabTitle,
+            mount: (b) => {
+              summaryNoteEl = renderRoutes(b, tt, data, sharedUi, scanState);
+            },
+          },
           { id: 'shops', title: 'Tra tiệm', mount: (b) => renderShops(b, tt, data, sharedUi) },
-          { id: 'bag', title: bagTabTitle, mount: (b) => renderBag(b, tt, data, sharedUi) },
+          {
+            id: 'bag',
+            title: bagTabTitle,
+            mount: (b) => {
+              if (!bagState.loaded) {
+                const statusEl = makeMutedNote('Đang kiểm giá bán đồ trong túi trên 572 điểm...');
+                b.append(statusEl);
+                cancelBagScan = startBagScan(
+                  tt,
+                  (items) => {
+                    bagState = { loaded: true, items };
+                    if (sharedUi.activeTab === 'bag') render();
+                  },
+                  (pct) => {
+                    if (statusEl.isConnected) statusEl.textContent = `Đang kiểm giá bán đồ trong túi (${pct}%)...`;
+                  },
+                );
+                return;
+              }
+              renderBag(b, tt, data, sharedUi);
+            },
+          },
           { id: 'news', title: `Biến động (${data.activeNews.length + data.glutAlerts.length})`, mount: (b) => renderNews(b, tt, data) },
         ],
       }),
     );
+
+    // Nếu cache 572 điểm chưa sẵn (lần mở đầu tiên trong năm mới), chạy quét ngầm từng lát cắt 6ms sau khi bảng vẽ xong!
+    if (!cachedFull) {
+      scanState = { scanning: true, pct: scanState.pct || 0 };
+      cancelRouteScan = startFullRouteScan(
+        tt,
+        (pct) => {
+          scanState.pct = pct;
+          if (summaryNoteEl && summaryNoteEl.isConnected) {
+            summaryNoteEl.textContent = `Đang quét đủ ${data.stats.totalCities} điểm (${pct}%)...`;
+          }
+        },
+        () => {
+          scanState = { scanning: false, pct: 100 };
+          render();
+        },
+      );
+    }
   };
   uiListeners.add(render);
   render();
   return () => {
+    stopScans();
     uiListeners.delete(render);
   };
 }
 
+function makeHeadingEl(text) {
+  const h = document.createElement('div');
+  h.className = 'sth-section-h';
+  h.textContent = text;
+  return h;
+}
+
+function makeMutedNote(text) {
+  const p = document.createElement('div');
+  p.className = 'sth-muted-note';
+  p.textContent = text;
+  return p;
+}
+
+function makeNativeBtn(label, onClick, { disabled = false, title = '', extraClass = '' } = {}) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `btn-act btn-flat btn-xs${extraClass ? ` ${extraClass}` : ''}`;
+  btn.textContent = label;
+  btn.disabled = !!disabled;
+  if (title) btn.title = title;
+  btn.onclick = (ev) => {
+    ev.stopPropagation();
+    if (!btn.disabled) onClick?.(ev);
+  };
+  return btn;
+}
+
 function makeTravelBtn(tt, slot, label, disabledReason = '') {
-  return tt.ui.kit.button({
-    text: label,
-    kind: 'flat',
-    size: 'xs',
-    disabled: !!disabledReason,
-    title: disabledReason || undefined,
-    onClick: () => {
+  return makeNativeBtn(
+    label,
+    () => {
       try {
         tt.game.travelTo(slot);
         tt.ui.toast(`Đang khởi hành tới ${tt.game?.env?.world?.info?.(slot)?.ten || slot}`);
@@ -684,7 +805,8 @@ function makeTravelBtn(tt, slot, label, disabledReason = '') {
         tt.ui.toast(`Chưa thể đi ngay: ${e?.message || e}`);
       }
     },
-  });
+    { disabled: !!disabledReason, title: disabledReason || '' },
+  );
 }
 
 const ROUTE_CAT_BUCKETS = [
@@ -696,7 +818,7 @@ const ROUTE_CAT_BUCKETS = [
   { id: 'other', label: 'Khác', match: (r) => !['dac_san', 'yeu_tai', 'dan_duoc', 'linh_duoc'].includes(r.kind) },
 ];
 
-function renderRoutes(box, tt, data, uiState) {
+function renderRoutes(box, tt, data, uiState, scanState = null) {
   const kit = tt.ui.kit;
   const card = document.createElement('div');
   card.className = 'sth-card';
@@ -719,16 +841,18 @@ function renderRoutes(box, tt, data, uiState) {
       onChange: (on) => updateSharedUi({ includeTribes: on }),
     }),
   );
-  head.append(kit.text({ text: 'Tuyến buôn mua đáy bán trần', variant: 'heading' }), toggles);
+  head.append(makeHeadingEl('Tuyến buôn mua đáy bán trần'), toggles);
 
   const subBar = document.createElement('div');
   subBar.className = 'sth-ctrl-bar';
   const stats = data.stats || { totalCities: data.cities.length, humanCities: data.cities.length, tribeCities: 0 };
   const note = document.createElement('div');
   note.className = 'sth-summary-note';
-  note.textContent = uiState.includeTribes
-    ? `Quét đủ ${stats.totalCities} điểm (${stats.humanCities} nhân tộc · ${stats.tribeCities} yêu tộc)`
-    : `Quét đủ ${stats.humanCities} thành/trấn/thôn nhân tộc (bật "Gồm yêu tộc" để thêm ${stats.tribeCities} sào huyệt)`;
+  note.textContent = !data.isFullReady
+    ? `Đang quét đủ ${stats.totalCities} điểm (${scanState?.pct || 0}%)...`
+    : uiState.includeTribes
+      ? `Quét đủ ${stats.totalCities} điểm (${stats.humanCities} nhân tộc · ${stats.tribeCities} yêu tộc)`
+      : `Quét đủ ${stats.humanCities} thành/trấn/thôn nhân tộc (bật "Gồm yêu tộc" để thêm ${stats.tribeCities} sào huyệt)`;
 
   const sortSel = kit.select({
     prefix: 'Xếp',
@@ -776,13 +900,13 @@ function renderRoutes(box, tt, data, uiState) {
 
   if (!visible.length) {
     body.append(
-      kit.text({
-        text: uiState.onlyUnlocked
-          ? 'Trong các điểm đã mở chưa có cặp mua – bán nào sinh lời. Tắt "Chỉ nơi đã mở" hoặc mở thêm bản đồ để xem thêm.'
-          : 'Chưa có tuyến chênh lệch giá dương nào lúc này.',
-        variant: 'muted',
-        size: 'sm',
-      }),
+      makeMutedNote(
+        !data.isFullReady
+          ? 'Đang quét giá toàn bản đồ (572 điểm), kết quả sẽ tự hiện ngay sau giây lát...'
+          : uiState.onlyUnlocked
+            ? 'Trong các điểm đã mở chưa có cặp mua – bán nào sinh lời. Tắt "Chỉ nơi đã mở" hoặc mở thêm bản đồ để xem thêm.'
+            : 'Chưa có tuyến chênh lệch giá dương nào lúc này.',
+      ),
     );
   } else {
     const PAGE_SIZE = 24;
@@ -910,11 +1034,9 @@ function renderRoutes(box, tt, data, uiState) {
     for (let i = 0; i < Math.min(shownCount, visible.length); i++) appendRow(visible[i]);
 
     if (visible.length > shownCount) {
-      const moreBtn = kit.button({
-        text: `Xem thêm (${visible.length - shownCount} tuyến)`,
-        kind: 'flat',
-        size: 'xs',
-        onClick: () => {
+      const moreBtn = makeNativeBtn(
+        `Xem thêm (${visible.length - shownCount} tuyến)`,
+        () => {
           const nextEnd = Math.min(shownCount + PAGE_SIZE, visible.length);
           moreBtn.remove();
           for (let i = shownCount; i < nextEnd; i++) appendRow(visible[i]);
@@ -924,7 +1046,7 @@ function renderRoutes(box, tt, data, uiState) {
             list.append(moreBtn);
           }
         },
-      });
+      );
       moreBtn.style.alignSelf = 'center';
       list.append(moreBtn);
     }
@@ -933,6 +1055,7 @@ function renderRoutes(box, tt, data, uiState) {
 
   card.append(head, subBar, catBar, body);
   box.append(card);
+  return note;
 }
 
 // =========================================================================
@@ -963,7 +1086,7 @@ function renderShops(box, tt, data, uiState) {
       onChange: (on) => updateSharedUi({ includeTribes: on }),
     }),
   );
-  topHead.append(kit.text({ text: 'Tra hàng trong từng tiệm', variant: 'heading' }), toggles);
+  topHead.append(makeHeadingEl('Tra hàng trong từng tiệm'), toggles);
 
   const searchInp = kit.input({
     placeholder: 'Tìm tên món đồ hoặc loại hàng (vd: Trúc Cơ Đan, linh dược, phù)...',
@@ -1014,9 +1137,9 @@ function renderShops(box, tt, data, uiState) {
       const hits = searchAllShops(tt, q, { onlyUnlocked: uiState.onlyUnlocked, includeTribes: uiState.includeTribes });
       const resCard = document.createElement('div');
       resCard.className = 'sth-card';
-      resCard.append(kit.text({ text: `Kết quả tìm "${q}" (${hits.length} quầy)`, variant: 'heading' }));
+      resCard.append(makeHeadingEl(`Kết quả tìm "${q}" (${hits.length} quầy)`));
       if (!hits.length) {
-        resCard.append(kit.text({ text: 'Không thấy tiệm nào đang bày bán món này.', variant: 'muted', size: 'sm' }));
+        resCard.append(makeMutedNote('Không thấy tiệm nào đang bày bán món này.'));
       } else {
         const list = document.createElement('div');
         list.className = 'sth-list';
@@ -1065,7 +1188,7 @@ function renderShops(box, tt, data, uiState) {
 
     const city = cityPool.find((c) => c.slot === uiState.selectedCitySlot);
     if (!city) {
-      outBox.append(kit.text({ text: 'Chọn một thành ở trên hoặc gõ tên vật phẩm để tra nhanh.', variant: 'muted', size: 'sm' }));
+      outBox.append(makeMutedNote('Chọn một thành ở trên hoặc gõ tên vật phẩm để tra nhanh.'));
       return;
     }
 
@@ -1075,7 +1198,7 @@ function renderShops(box, tt, data, uiState) {
     hRow.className = 'sth-row';
     const titleWrap = document.createElement('div');
     titleWrap.className = 'sth-title-line';
-    titleWrap.append(kit.text({ text: `${city.name} (${city.nationName})`, variant: 'heading' }));
+    titleWrap.append(makeHeadingEl(`${city.name} (${city.nationName})`));
     if (city.isTribe) {
       const tb = document.createElement('span');
       tb.className = 'sth-badge is-tribe';
@@ -1092,7 +1215,7 @@ function renderShops(box, tt, data, uiState) {
 
     const shops = inspectCityShops(tt, city.slot);
     if (!shops.length) {
-      headerCard.append(kit.text({ text: 'Thành này hiện không có quầy cố định nào mở bán.', variant: 'muted', size: 'sm' }));
+      headerCard.append(makeMutedNote('Thành này hiện không có quầy cố định nào mở bán.'));
       outBox.append(headerCard);
       return;
     }
@@ -1185,7 +1308,7 @@ function renderBag(box, tt, data, uiState) {
       : data.bagOpportunities;
 
     if (!visible.length) {
-      body.append(kit.text({ text: 'Trong túi chưa có đặc sản hoặc vật phẩm có chênh lệch giá bán đáng kể.', variant: 'muted', size: 'sm' }));
+      body.append(makeMutedNote('Trong túi chưa có đặc sản hoặc vật phẩm có chênh lệch giá bán đáng kể.'));
       return;
     }
 
@@ -1320,7 +1443,7 @@ function renderBag(box, tt, data, uiState) {
       onChange: (on) => updateSharedUi({ includeTribes: on }),
     }),
   );
-  head.append(kit.text({ text: 'Nơi bán đồ trong túi', variant: 'heading' }), toggles);
+  head.append(makeHeadingEl('Nơi bán đồ trong túi'), toggles);
   card.append(head, body);
   drawList();
   box.append(card);
@@ -1333,9 +1456,9 @@ function renderNews(box, tt, data) {
 
   const c1 = document.createElement('div');
   c1.className = 'sth-card';
-  c1.append(kit.text({ text: 'Biến động theo thế cục', variant: 'heading' }));
+  c1.append(makeHeadingEl('Biến động theo thế cục'));
   if (!data.activeNews.length) {
-    c1.append(kit.text({ text: 'Chưa ghi nhận biến động giá đặc biệt nào từ thế cục.', variant: 'muted', size: 'sm' }));
+    c1.append(makeMutedNote('Chưa ghi nhận biến động giá đặc biệt nào từ thế cục.'));
   } else {
     for (const n of data.activeNews) {
       const row = document.createElement('div');
@@ -1371,9 +1494,9 @@ function renderNews(box, tt, data) {
 
   const c2 = document.createElement('div');
   c2.className = 'sth-card';
-  c2.append(kit.text({ text: 'Vùng đang ép giá', variant: 'heading' }));
+  c2.append(makeHeadingEl('Vùng đang ép giá'));
   if (!data.glutAlerts.length) {
-    c2.append(kit.text({ text: 'Thị trường khắp nơi hiện chưa có vùng nào bị ép giá nặng do xả hàng.', variant: 'muted', size: 'sm' }));
+    c2.append(makeMutedNote('Thị trường khắp nơi hiện chưa có vùng nào bị ép giá nặng do xả hàng.'));
   } else {
     for (const g of data.glutAlerts) {
       const row = document.createElement('div');

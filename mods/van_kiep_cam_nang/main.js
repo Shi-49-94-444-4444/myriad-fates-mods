@@ -282,17 +282,21 @@ function attachContextualObserver(tt, openHandbook) {
   };
 
   const scan = () => {
+    const craftPane = document.querySelector('.lc-than');
+    const dpAnchor = document.querySelector('.dp-tabs, .dp-nguon');
+    const famPane = document.querySelector('.ui-familiar .fam-views, .ui-familiar');
+    const firePane = document.querySelector('.bm-ds');
+    if (!craftPane && !dpAnchor && !famPane && !firePane) return;
+
     const alerts = collectAlerts(tt, alertCfg);
 
     // 1. Màn Luyện chế (.lc-than)
-    const craftPane = document.querySelector('.lc-than');
     if (craftPane && craftPane.parentElement && !craftPane.parentElement.querySelector(`.${MARK}`)) {
       const bar = makeBanner('Xem tỉ lệ thành công, hỏng nặng và hạng Thượng theo 3 mức lửa', 'Tính %', 'tinh_pct');
       craftPane.parentElement.insertBefore(bar, craftPane);
     }
 
     // 2. Màn Đột phá (.dp-tabs / .dp-nguon — bỏ qua nếu đang nằm bên trong màn Luyện chế .lc-than)
-    const dpAnchor = document.querySelector('.dp-tabs, .dp-nguon');
     const inCraftModal = dpAnchor?.closest('.ui-modal, .hud-popup, [role="dialog"]')?.querySelector('.lc-than');
     if (dpAnchor && !inCraftModal && dpAnchor.parentElement && !dpAnchor.parentElement.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'dot_pha');
@@ -301,14 +305,12 @@ function attachContextualObserver(tt, openHandbook) {
     }
 
     // 3. Màn Ngự linh (.ui-familiar)
-    const famPane = document.querySelector('.ui-familiar .fam-views, .ui-familiar');
     if (famPane && !famPane.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'ngu_linh');
       if (a) famPane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Xem mẹo', 'tra_nhanh', a.article || null));
     }
 
     // 4. Màn Dị hỏa (.bm-ds)
-    const firePane = document.querySelector('.bm-ds');
     if (firePane && !firePane.querySelector(`.${MARK}`)) {
       const a = alerts.find((x) => x.cat === 'di_hoa');
       if (a) firePane.prepend(makeBanner(`${a.title} — ${a.text}`, 'Xem mẹo', 'tra_nhanh', a.article || null));

@@ -59,7 +59,46 @@ const contentIndexCache = new WeakMap();
 const worldIndexCache = new WeakMap();
 let lastFastMemo = { key: '', world: null, value: null };
 let lastFullMemo = { key: '', world: null, value: null };
+let lastRouteCache = { key: '', world: null, value: null };
+let lastShelfCache = { key: '', world: null, map: null };
+let lastItemSellCache = { key: '', world: null, map: new Map() };
 let lastSingleItemMemo = { key: '', world: null, map: new Map() };
+let lastCitiesCache = { key: '', world: null, list: null, bySlot: null };
+let lastNewsCache = { key: '', world: null, list: null };
+let activeRouteScan = null;
+
+function deferAfterPaint(fn) {
+  let cancelled = false;
+  let raf1 = 0;
+  let raf2 = 0;
+  let timer = null;
+  if (typeof requestAnimationFrame === 'function') {
+    raf1 = requestAnimationFrame(() => {
+      if (cancelled) return;
+      raf2 = requestAnimationFrame(() => {
+        if (cancelled) return;
+        timer = setTimeout(() => {
+          timer = null;
+          if (!cancelled) fn();
+        }, 0);
+      });
+    });
+  } else {
+    timer = setTimeout(() => {
+      timer = null;
+      if (!cancelled) fn();
+    }, 0);
+  }
+  return () => {
+    cancelled = true;
+    if (raf1 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf1);
+    if (raf2 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf2);
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+}
 
 function safeCall(fn, fallback = 0) {
   try {
@@ -313,9 +352,18 @@ export function getSeaBlockReason(tt, baseCtx, fromSlot, toSlot) {
 
 function collectTradingCities(tt, baseCtx, world, content) {
   const wIdx = getWorldIndex(tt, baseCtx, world, content);
-  const curSlot = baseCtx?.run?.viTri || baseCtx?.noi || '';
+  const run = baseCtx?.run;
+  const curSlot = run?.viTri || baseCtx?.noi || '';
   const curLand = typeof world?.tho === 'function' && curSlot ? world.tho(curSlot) : '';
-  const curRealm = baseCtx?.run?.nhanVat?.canhGioi ?? 0;
+  const curRealm = run?.nhanVat?.canhGioi ?? 0;
+  const citiesKey = run
+    ? `${curLand}|${curRealm >= 2 ? 1 : 0}|${run.vungDaMo?.length ?? 0}|${run.daKhamPha?.length ?? 0}`
+    : '';
+
+  if (citiesKey && lastCitiesCache.key === citiesKey && lastCitiesCache.world === world && lastCitiesCache.list) {
+    const curHit = curSlot ? lastCitiesCache.bySlot?.get(curSlot) : null;
+    if (!curHit || curHit.unlocked) return lastCitiesCache.list;
+  }
 
   const seaCache = new Map();
   const seaFor = (c) => {
@@ -328,7 +376,7 @@ function collectTradingCities(tt, baseCtx, world, content) {
     return msg;
   };
 
-  return wIdx.staticCities.map((c) => {
+  const list = wIdx.staticCities.map((c) => {
     const unlocked = isSlotUnlocked(tt, baseCtx, c.slot);
     const seaBlock = seaFor(c);
     return {
@@ -338,6 +386,12 @@ function collectTradingCities(tt, baseCtx, world, content) {
       reachable: unlocked && !seaBlock,
     };
   });
+  if (citiesKey) {
+    const bySlot = new Map();
+    for (const c of list) bySlot.set(c.slot, c);
+    lastCitiesCache = { key: citiesKey, world, list, bySlot };
+  }
+  return list;
 }
 
 function formatShopTitle(enc, cityName) {
@@ -580,18 +634,28 @@ function findItemShopListingFallback(tt, baseCtx, slotId, itemId, cacheMap) {
   return fallback;
 }
 
-function buildMarketMemoKey(run) {
+function buildYearKey(run) {
   if (!run) return '';
-  const bag = run.nhanVat?.tuiDo || {};
-  let bagKeys = 0;
-  let bagQty = 0;
-  for (const v of Object.values(bag)) {
-    const n = Number(v) || 0;
-    if (n > 0) {
-      bagKeys += 1;
-      bagQty += n;
-    }
-  }
+  return `${run.seed ?? 0}|${Math.floor(Number(run.nam) || 1000)}`;
+}
+
+function buildItemSellKey(run) {
+  if (!run) return '';
+  return [
+    run.seed ?? 0,
+    Math.floor(Number(run.nam) || 1000),
+    (run.nhanVat?.canhGioi ?? 0) >= 2 ? 1 : 0,
+    run.vungDaMo?.length ?? 0,
+    run.daKhamPha?.length ?? 0,
+  ].join('|');
+}
+
+/**
+ * Khóa cache riêng cho tuyến buôn toàn bản đồ:
+ * KHÔNG phụ thuộc viTri hay tuiDo -> di chuyển hay nhặt đồ KHÔNG bao giờ làm mất cache 572 điểm!
+ */
+export function buildRouteMemoKey(run) {
+  if (!run) return '';
   let boughtSig = 0;
   for (const nc of Object.values(run.noiChon || {})) {
     if (nc?.daMua) {
@@ -605,18 +669,30 @@ function buildMarketMemoKey(run) {
   const glutCount = Object.keys(run.tradeGlut || {}).length;
   return [
     run.seed ?? 0,
-    Math.floor((Number(run.nam) || 1000) * 4),
-    run.viTri || '',
-    run.nhanVat?.canhGioi ?? 0,
+    Math.floor(Number(run.nam) || 1000),
+    (run.nhanVat?.canhGioi ?? 0) >= 2 ? 1 : 0,
     run.vungDaMo?.length ?? 0,
     run.daKhamPha?.length ?? 0,
-    bagKeys,
-    bagQty,
     Math.round(boughtSig),
     glutCount,
     tdcs.shopStockMult ?? 1,
     tdcs.shopStockStack ? 1 : 0,
   ].join('|');
+}
+
+function buildMarketMemoKey(run) {
+  if (!run) return '';
+  const bag = run.nhanVat?.tuiDo || {};
+  let bagKeys = 0;
+  let bagQty = 0;
+  for (const v of Object.values(bag)) {
+    const n = Number(v) || 0;
+    if (n > 0) {
+      bagKeys += 1;
+      bagQty += n;
+    }
+  }
+  return `${buildRouteMemoKey(run)}|${run.viTri || ''}|${bagKeys}|${bagQty}`;
 }
 
 function buildRouteObject({
@@ -719,12 +795,7 @@ function pickBestSellerWithStock(candidates, baseCtx, rules, phongTho, item) {
   return fallback;
 }
 
-/**
- * Quét toàn bản đồ (572 điểm: Nhân tộc + Yêu tộc, toàn bộ hàng cố định + kệ kinh đô/phường thị trọng điểm + đặc sản)
- * cho 4 chế độ độc lập: (Nhân tộc / Gồm yêu tộc) × (Toàn bản đồ / Chỉ nơi đã mở).
- * Chỉ chạy khi mở bảng Sổ Thương Hội và được ghi nhớ theo chu kỳ quý.
- */
-function buildFullRoutesByMode(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs, ctxScratch) {
+function createFullScanContext(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs) {
   const phongTho = tt.core?.['world/phong_tho'];
   const rules = tt.core?.['world/market_rules'];
   const market = tt.core?.['encounter/shop/market'];
@@ -732,13 +803,14 @@ function buildFullRoutesByMode(tt, baseCtx, world, content, wIdx, cIdx, cities, 
   const humanCities = [];
   const tribeCities = [];
   const openHumanCities = [];
-  const openTribeCities = [];
   const humanByNation = new Map();
+  const cityIndexBySlot = new Map();
 
-  for (const c of cities) {
+  for (let i = 0; i < cities.length; i++) {
+    const c = cities[i];
+    cityIndexBySlot.set(c.slot, i);
     if (c.isTribe) {
       tribeCities.push(c);
-      if (c.reachable) openTribeCities.push(c);
     } else {
       humanCities.push(c);
       if (c.reachable) openHumanCities.push(c);
@@ -751,549 +823,377 @@ function buildFullRoutesByMode(tt, baseCtx, world, content, wIdx, cIdx, cities, 
     }
   }
 
-  // Gộp bảng người bán từ 2 nguồn:
-  // 1) Toàn bộ quầy cố định trên 572 điểm (tốn ~4ms vì đã dựng sẵn trong wIdx)
-  // 2) Kệ động tại 5 kinh đô + phường thị quốc gia có giảm giá (Viêm giảm linh dược, Thịnh giảm đan dược) + vị trí đang đứng
+  const discountNations = new Set();
+  for (const set of Object.values(cIdx.discountBuyNations || {})) {
+    for (const n of set) discountNations.add(n);
+  }
+  // Kệ động chỉ quét tại 5 kinh đô + phường thị quốc gia có giảm giá (lưu cache cả năm!)
+  const shelfScanCities = market?.shelfStock
+    ? cities.filter(
+        (c) =>
+          !c.isTribe &&
+          (c.kind === 'kinh_do' || (c.kind === 'phuong_thi' && discountNations.has(c.nation))),
+      )
+    : [];
+
+  return {
+    tt,
+    baseCtx,
+    world,
+    content,
+    wIdx,
+    cIdx,
+    cities,
+    hubs,
+    phongTho,
+    rules,
+    market,
+    humanCities,
+    tribeCities,
+    openHumanCities,
+    humanByNation,
+    cityIndexBySlot,
+    shelfScanCities,
+    ctxScratch: { ...baseCtx, noi: '' },
+    humanAll: [],
+    humanOpen: [],
+    anyAll: [],
+    anyOpen: [],
+  };
+}
+
+function collectShelfListingsForShop(sc, city, enc, outMap, seenShelfKey) {
+  const cityIdx = sc.cityIndexBySlot.get(city.slot);
+  if (cityIdx === undefined) return;
+  let shelf = null;
+  try { shelf = sc.market.shelfStock(sc.baseCtx, enc.id, city.slot); } catch { shelf = null; }
+  if (!Array.isArray(shelf)) return;
+  for (const s of shelf) {
+    if (!s?.itemId) continue;
+    const it = sc.content.items?.get?.(s.itemId);
+    if (!it || !it.gia || it.pham_cap === 8) continue;
+    const discSet = sc.cIdx.discountBuyNations[it.loai];
+    const keep =
+      it.loai === 'dac_san' ||
+      it.loai === 'yeu_tai' ||
+      (discSet && discSet.has(city.nation)) ||
+      (s.priceFactor !== undefined && s.priceFactor < 0.9);
+    if (!keep) continue;
+    const dk = `${s.itemId}|${city.slot}|${enc.id}`;
+    if (seenShelfKey.has(dk)) continue;
+    seenShelfKey.add(dk);
+    let arr = outMap.get(s.itemId);
+    if (!arr) {
+      arr = [];
+      outMap.set(s.itemId, arr);
+    }
+    arr.push({
+      cityIdx,
+      slot: city.slot,
+      enc,
+      factor: s.priceFactor ?? 1,
+      ton: s.ton,
+      choice: null,
+      fixed: false,
+    });
+  }
+}
+
+function collectShelfListingsForCity(sc, city, outMap, seenShelfKey) {
+  const encs = sc.wIdx.shopsBySlot.get(city.slot) || [];
+  for (const enc of encs) {
+    collectShelfListingsForShop(sc, city, enc, outMap, seenShelfKey);
+  }
+}
+
+function mergeSellersWithShelfCache(sc, shelfMap) {
   const sellersByItem = new Map();
-  for (const [itemId, arr] of wIdx.fixedSellersByItem.entries()) {
+  for (const [itemId, arr] of sc.wIdx.fixedSellersByItem.entries()) {
     sellersByItem.set(itemId, arr.slice());
   }
-
-  if (market?.shelfStock) {
-    const discountNations = new Set();
-    for (const set of Object.values(cIdx.discountBuyNations || {})) {
-      for (const n of set) discountNations.add(n);
-    }
-    const curSlot = baseCtx.run.viTri || '';
-    const shelfScanCities = cities.filter(
-      (c) =>
-        !c.isTribe &&
-        (c.kind === 'kinh_do' ||
-          c.slot === curSlot ||
-          (c.kind === 'phuong_thi' && discountNations.has(c.nation))),
-    );
-    const seenShelfKey = new Set();
-    for (const c of shelfScanCities) {
-      const encs = wIdx.shopsBySlot.get(c.slot) || [];
-      for (const enc of encs) {
-        let shelf = null;
-        try { shelf = market.shelfStock(baseCtx, enc.id, c.slot); } catch { shelf = null; }
-        if (!Array.isArray(shelf)) continue;
-        for (const s of shelf) {
-          if (!s?.itemId) continue;
-          const it = content.items?.get?.(s.itemId);
-          if (!it || !it.gia || it.pham_cap === 8) continue;
-          const discSet = cIdx.discountBuyNations[it.loai];
-          const keep =
-            it.loai === 'dac_san' ||
-            it.loai === 'yeu_tai' ||
-            (discSet && discSet.has(c.nation)) ||
-            (s.priceFactor !== undefined && s.priceFactor < 0.9);
-          if (!keep) continue;
-          const dk = `${s.itemId}|${c.slot}|${enc.id}`;
-          if (seenShelfKey.has(dk)) continue;
-          seenShelfKey.add(dk);
-          let arr = sellersByItem.get(s.itemId);
-          if (!arr) {
-            arr = [];
-            sellersByItem.set(s.itemId, arr);
-          }
-          arr.push({
-            cityIdx: cities.indexOf(c),
-            slot: c.slot,
-            enc,
-            factor: s.priceFactor ?? 1,
-            ton: s.ton,
-            choice: null,
-            fixed: false,
-          });
-        }
+  if (shelfMap) {
+    for (const [itemId, arr] of shelfMap.entries()) {
+      let dest = sellersByItem.get(itemId);
+      if (!dest) {
+        dest = [];
+        sellersByItem.set(itemId, dest);
       }
+      for (const entry of arr) dest.push(entry);
     }
   }
-
-  // Đảm bảo mọi đặc sản thương mại đều có mặt ngay cả khi đang ở mock test tối giản
-  const hubByNation = new Map(hubs.map((h) => [h.nation, h]));
-  for (const sp of cIdx.tradeSpecialties) {
+  const hubByNation = new Map(sc.hubs.map((h) => [h.nation, h]));
+  for (const sp of sc.cIdx.tradeSpecialties) {
     if (sellersByItem.has(sp.id)) continue;
-    const h = (sp.xuat_xu && hubByNation.get(sp.xuat_xu)) || hubs[0];
+    const h = (sp.xuat_xu && hubByNation.get(sp.xuat_xu)) || sc.hubs[0];
     if (!h) continue;
-    const encs = wIdx.shopsBySlot.get(h.slot) || [];
+    const encs = sc.wIdx.shopsBySlot.get(h.slot) || [];
     sellersByItem.set(sp.id, [
-      { cityIdx: cities.indexOf(h), slot: h.slot, enc: encs[0] || { id: 'shop', ten: '' }, factor: 1, choice: null, fixed: false },
+      { cityIdx: sc.cityIndexBySlot.get(h.slot) ?? 0, slot: h.slot, enc: encs[0] || { id: 'shop', ten: '' }, factor: 1, choice: null, fixed: false },
     ]);
   }
+  return sellersByItem;
+}
 
-  const humanAll = [];
-  const humanOpen = [];
-  const anyAll = [];
-  const anyOpen = [];
+function scanOneItemForRoutes(sc, itemId, rawSellers) {
+  const item = sc.content.items?.get?.(itemId);
+  if (!item || !item.gia || item.pham_cap === 8) return;
 
-  const buyAt = (slot, itemId, factor, baseGia) => {
+  const { cities, phongTho, rules, ctxScratch } = sc;
+  const buyAt = (slot, factor, baseGia) => {
     ctxScratch.noi = slot;
     const raw = phongTho?.giaMua ? safeCall(() => phongTho.giaMua(ctxScratch, itemId), baseGia) : baseGia;
     return Math.round(raw * (factor ?? 1));
   };
-  const sellAt = (slot, itemId, baseGia) => {
+  const sellAt = (slot, baseGia) => {
     ctxScratch.noi = slot;
     return phongTho?.giaBan ? safeCall(() => phongTho.giaBan(ctxScratch, itemId), Math.round(baseGia * 0.5)) : Math.round(baseGia * 0.5);
   };
 
-  for (const [itemId, rawSellers] of sellersByItem.entries()) {
-    const item = content.items?.get?.(itemId);
-    if (!item || !item.gia || item.pham_cap === 8) continue;
+  const candBuyHumanAll = [];
+  const candBuyHumanOpen = [];
+  const candBuyAnyAll = [];
+  const candBuyAnyOpen = [];
 
-    // 1. Tìm top ứng viên mua rẻ nhất cho 4 nhóm (humanAll, humanOpen, anyAll, anyOpen)
-    const candBuyHumanAll = [];
-    const candBuyHumanOpen = [];
-    const candBuyAnyAll = [];
-    const candBuyAnyOpen = [];
+  let minBuyHumanAll = Infinity;
+  let minBuyHumanOpen = Infinity;
+  let minBuyAnyAll = Infinity;
+  let minBuyAnyOpen = Infinity;
 
-    let minBuyHumanAll = Infinity;
-    let minBuyHumanOpen = Infinity;
-    let minBuyAnyAll = Infinity;
-    let minBuyAnyOpen = Infinity;
+  for (const s of rawSellers) {
+    const city = cities[s.cityIdx];
+    if (!city) continue;
+    const bp = buyAt(city.slot, s.factor, item.gia);
+    if (bp <= 0) continue;
 
-    for (const s of rawSellers) {
-      const city = cities[s.cityIdx];
-      if (!city) continue;
-      const bp = buyAt(city.slot, itemId, s.factor, item.gia);
-      if (bp <= 0) continue;
-
-      if (bp <= minBuyAnyAll * 1.05) {
-        if (bp < minBuyAnyAll) minBuyAnyAll = bp;
-        candBuyAnyAll.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
-      }
-      if (city.reachable && bp <= minBuyAnyOpen * 1.05) {
-        if (bp < minBuyAnyOpen) minBuyAnyOpen = bp;
-        candBuyAnyOpen.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
-      }
-      if (!city.isTribe) {
-        if (bp <= minBuyHumanAll * 1.05) {
-          if (bp < minBuyHumanAll) minBuyHumanAll = bp;
-          candBuyHumanAll.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
-        }
-        if (city.reachable && bp <= minBuyHumanOpen * 1.05) {
-          if (bp < minBuyHumanOpen) minBuyHumanOpen = bp;
-          candBuyHumanOpen.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
-        }
-      }
+    if (bp <= minBuyAnyAll * 1.05) {
+      if (bp < minBuyAnyAll) minBuyAnyAll = bp;
+      candBuyAnyAll.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
     }
-
-    if (!Number.isFinite(minBuyAnyAll)) continue;
-
-    // 2. Quét 22 sào huyệt yêu tộc (rẻ: chỉ 22 lần gọi!) để có giá bán yêu tộc chính xác 100%
-    let maxSellTribeAll = 0;
-    let bestSellTribeAll = null;
-    let maxSellTribeOpen = 0;
-    let bestSellTribeOpen = null;
-    for (const sl of tribeCities) {
-      const sp = sellAt(sl.slot, itemId, item.gia);
-      if (sp > maxSellTribeAll || (sp === maxSellTribeAll && sl.reachable && !bestSellTribeAll?.reachable)) {
-        maxSellTribeAll = sp;
-        bestSellTribeAll = sl;
-      }
-      if (sl.reachable && sp > maxSellTribeOpen) {
-        maxSellTribeOpen = sp;
-        bestSellTribeOpen = sl;
-      }
+    if (city.reachable && bp <= minBuyAnyOpen * 1.05) {
+      if (bp < minBuyAnyOpen) minBuyAnyOpen = bp;
+      candBuyAnyOpen.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
     }
-
-    // 3. Tỉa nhánh chính xác cho Nhân tộc dựa vào trần lý thuyết & hệ số quốc gia
-    const natSpec = cIdx.nationSellMax[item.loai];
-    const maxHumanFactor = item.loai === 'dac_san' ? 4.8 : (0.50 * (natSpec?.mult ?? 1) * 1.22 * 1.16);
-    const humanCeiling = item.gia * maxHumanFactor;
-
-    let maxSellHumanAll = 0;
-    let bestSellHumanAll = null;
-    let maxSellHumanOpen = 0;
-    let bestSellHumanOpen = null;
-
-    if (humanCeiling > Math.min(minBuyAnyAll, minBuyHumanAll)) {
-      const hasStrictBonusNation = Boolean(natSpec && natSpec.mult > 1.05 && humanByNation.size > 1);
-      const scanPool = hasStrictBonusNation
-        ? [...new Set([...natSpec.nations.flatMap((n) => humanByNation.get(n) || []), ...openHumanCities])]
-        : humanCities;
-
-      for (const sl of scanPool) {
-        const sp = sellAt(sl.slot, itemId, item.gia);
-        if (sp > maxSellHumanAll || (sp === maxSellHumanAll && sl.reachable && !bestSellHumanAll?.reachable)) {
-          maxSellHumanAll = sp;
-          bestSellHumanAll = sl;
-        }
-        if (sl.reachable && sp > maxSellHumanOpen) {
-          maxSellHumanOpen = sp;
-          bestSellHumanOpen = sl;
-        }
+    if (!city.isTribe) {
+      if (bp <= minBuyHumanAll * 1.05) {
+        if (bp < minBuyHumanAll) minBuyHumanAll = bp;
+        candBuyHumanAll.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
       }
-    }
-
-    // 4. Dựng tuyến cho từng chế độ (chỉ gọi evaluateOfferStock cho người bán thắng cuộc -> siêu nhanh!)
-    if (bestSellHumanAll && maxSellHumanAll > minBuyHumanAll && candBuyHumanAll.length) {
-      const buyPick = pickBestSellerWithStock(candBuyHumanAll, baseCtx, rules, phongTho, item);
-      if (buyPick && buyPick.city.slot !== bestSellHumanAll.slot && maxSellHumanAll > buyPick.buyPrice) {
-        const r = buildRouteObject({
-          tt,
-          baseCtx,
-          world,
-          item,
-          buyCity: buyPick.city,
-          buyPrice: buyPick.buyPrice,
-          buyListing: buyPick.listing,
-          sellCity: bestSellHumanAll,
-          sellPrice: maxSellHumanAll,
-          altOpenCity: bestSellHumanOpen,
-          altOpenSellPrice: maxSellHumanOpen,
-        });
-        if (r) humanAll.push(r);
-      }
-    }
-
-    if (bestSellHumanOpen && maxSellHumanOpen > minBuyHumanOpen && candBuyHumanOpen.length) {
-      const buyPick = pickBestSellerWithStock(candBuyHumanOpen, baseCtx, rules, phongTho, item);
-      if (buyPick && buyPick.city.slot !== bestSellHumanOpen.slot && maxSellHumanOpen > buyPick.buyPrice) {
-        const r = buildRouteObject({
-          tt,
-          baseCtx,
-          world,
-          item,
-          buyCity: buyPick.city,
-          buyPrice: buyPick.buyPrice,
-          buyListing: buyPick.listing,
-          sellCity: bestSellHumanOpen,
-          sellPrice: maxSellHumanOpen,
-          altOpenCity: null,
-          altOpenSellPrice: 0,
-        });
-        if (r) humanOpen.push(r);
-      }
-    }
-
-    const bestSellAnyAll = maxSellTribeAll > maxSellHumanAll ? bestSellTribeAll : bestSellHumanAll;
-    const maxSellAnyAll = Math.max(maxSellTribeAll, maxSellHumanAll);
-    const bestSellAnyOpen = maxSellTribeOpen > maxSellHumanOpen ? bestSellTribeOpen : bestSellHumanOpen;
-    const maxSellAnyOpen = Math.max(maxSellTribeOpen, maxSellHumanOpen);
-
-    if (bestSellAnyAll && maxSellAnyAll > minBuyAnyAll && candBuyAnyAll.length) {
-      const buyPick = pickBestSellerWithStock(candBuyAnyAll, baseCtx, rules, phongTho, item);
-      if (buyPick && buyPick.city.slot !== bestSellAnyAll.slot && maxSellAnyAll > buyPick.buyPrice) {
-        const r = buildRouteObject({
-          tt,
-          baseCtx,
-          world,
-          item,
-          buyCity: buyPick.city,
-          buyPrice: buyPick.buyPrice,
-          buyListing: buyPick.listing,
-          sellCity: bestSellAnyAll,
-          sellPrice: maxSellAnyAll,
-          altOpenCity: bestSellAnyOpen,
-          altOpenSellPrice: maxSellAnyOpen,
-        });
-        if (r) anyAll.push(r);
-      }
-    }
-
-    if (bestSellAnyOpen && maxSellAnyOpen > minBuyAnyOpen && candBuyAnyOpen.length) {
-      const buyPick = pickBestSellerWithStock(candBuyAnyOpen, baseCtx, rules, phongTho, item);
-      if (buyPick && buyPick.city.slot !== bestSellAnyOpen.slot && maxSellAnyOpen > buyPick.buyPrice) {
-        const r = buildRouteObject({
-          tt,
-          baseCtx,
-          world,
-          item,
-          buyCity: buyPick.city,
-          buyPrice: buyPick.buyPrice,
-          buyListing: buyPick.listing,
-          sellCity: bestSellAnyOpen,
-          sellPrice: maxSellAnyOpen,
-          altOpenCity: null,
-          altOpenSellPrice: 0,
-        });
-        if (r) anyOpen.push(r);
+      if (city.reachable && bp <= minBuyHumanOpen * 1.05) {
+        if (bp < minBuyHumanOpen) minBuyHumanOpen = bp;
+        candBuyHumanOpen.push({ city, enc: s.enc, factor: s.factor, choice: s.choice, ton: s.ton, buyPrice: bp });
       }
     }
   }
 
-  const byProfit = (a, b) => b.profitPerUnit - a.profitPerUnit || b.marginPct - a.marginPct;
-  humanAll.sort(byProfit);
-  humanOpen.sort(byProfit);
-  anyAll.sort(byProfit);
-  anyOpen.sort(byProfit);
+  if (!Number.isFinite(minBuyAnyAll)) return;
 
+  let maxSellTribeAll = 0;
+  let bestSellTribeAll = null;
+  let maxSellTribeOpen = 0;
+  let bestSellTribeOpen = null;
+  for (const sl of sc.tribeCities) {
+    const sp = sellAt(sl.slot, item.gia);
+    if (sp > maxSellTribeAll || (sp === maxSellTribeAll && sl.reachable && !bestSellTribeAll?.reachable)) {
+      maxSellTribeAll = sp;
+      bestSellTribeAll = sl;
+    }
+    if (sl.reachable && sp > maxSellTribeOpen) {
+      maxSellTribeOpen = sp;
+      bestSellTribeOpen = sl;
+    }
+  }
+
+  const natSpec = sc.cIdx.nationSellMax[item.loai];
+  const maxHumanFactor = item.loai === 'dac_san' ? 4.8 : (0.50 * (natSpec?.mult ?? 1) * 1.22 * 1.16);
+  const humanCeiling = item.gia * maxHumanFactor;
+
+  let maxSellHumanAll = 0;
+  let bestSellHumanAll = null;
+  let maxSellHumanOpen = 0;
+  let bestSellHumanOpen = null;
+
+  if (humanCeiling > Math.min(minBuyAnyAll, minBuyHumanAll)) {
+    const hasStrictBonusNation = Boolean(natSpec && natSpec.mult > 1.05 && sc.humanByNation.size > 1);
+    const scanPool = hasStrictBonusNation
+      ? [...new Set([...natSpec.nations.flatMap((n) => sc.humanByNation.get(n) || []), ...sc.openHumanCities])]
+      : sc.humanCities;
+
+    for (const sl of scanPool) {
+      const sp = sellAt(sl.slot, item.gia);
+      if (sp > maxSellHumanAll || (sp === maxSellHumanAll && sl.reachable && !bestSellHumanAll?.reachable)) {
+        maxSellHumanAll = sp;
+        bestSellHumanAll = sl;
+      }
+      if (sl.reachable && sp > maxSellHumanOpen) {
+        maxSellHumanOpen = sp;
+        bestSellHumanOpen = sl;
+      }
+    }
+  }
+
+  if (bestSellHumanAll && maxSellHumanAll > minBuyHumanAll && candBuyHumanAll.length) {
+    const buyPick = pickBestSellerWithStock(candBuyHumanAll, sc.baseCtx, rules, phongTho, item);
+    if (buyPick && buyPick.city.slot !== bestSellHumanAll.slot && maxSellHumanAll > buyPick.buyPrice) {
+      const r = buildRouteObject({
+        tt: sc.tt,
+        baseCtx: sc.baseCtx,
+        world: sc.world,
+        item,
+        buyCity: buyPick.city,
+        buyPrice: buyPick.buyPrice,
+        buyListing: buyPick.listing,
+        sellCity: bestSellHumanAll,
+        sellPrice: maxSellHumanAll,
+        altOpenCity: bestSellHumanOpen,
+        altOpenSellPrice: maxSellHumanOpen,
+      });
+      if (r) sc.humanAll.push(r);
+    }
+  }
+
+  if (bestSellHumanOpen && maxSellHumanOpen > minBuyHumanOpen && candBuyHumanOpen.length) {
+    const buyPick = pickBestSellerWithStock(candBuyHumanOpen, sc.baseCtx, rules, phongTho, item);
+    if (buyPick && buyPick.city.slot !== bestSellHumanOpen.slot && maxSellHumanOpen > buyPick.buyPrice) {
+      const r = buildRouteObject({
+        tt: sc.tt,
+        baseCtx: sc.baseCtx,
+        world: sc.world,
+        item,
+        buyCity: buyPick.city,
+        buyPrice: buyPick.buyPrice,
+        buyListing: buyPick.listing,
+        sellCity: bestSellHumanOpen,
+        sellPrice: maxSellHumanOpen,
+        altOpenCity: null,
+        altOpenSellPrice: 0,
+      });
+      if (r) sc.humanOpen.push(r);
+    }
+  }
+
+  const bestSellAnyAll = maxSellTribeAll > maxSellHumanAll ? bestSellTribeAll : bestSellHumanAll;
+  const maxSellAnyAll = Math.max(maxSellTribeAll, maxSellHumanAll);
+  const bestSellAnyOpen = maxSellTribeOpen > maxSellHumanOpen ? bestSellTribeOpen : bestSellHumanOpen;
+  const maxSellAnyOpen = Math.max(maxSellTribeOpen, maxSellHumanOpen);
+
+  if (bestSellAnyAll && maxSellAnyAll > minBuyAnyAll && candBuyAnyAll.length) {
+    const buyPick = pickBestSellerWithStock(candBuyAnyAll, sc.baseCtx, rules, phongTho, item);
+    if (buyPick && buyPick.city.slot !== bestSellAnyAll.slot && maxSellAnyAll > buyPick.buyPrice) {
+      const r = buildRouteObject({
+        tt: sc.tt,
+        baseCtx: sc.baseCtx,
+        world: sc.world,
+        item,
+        buyCity: buyPick.city,
+        buyPrice: buyPick.buyPrice,
+        buyListing: buyPick.listing,
+        sellCity: bestSellAnyAll,
+        sellPrice: maxSellAnyAll,
+        altOpenCity: bestSellAnyOpen,
+        altOpenSellPrice: maxSellAnyOpen,
+      });
+      if (r) sc.anyAll.push(r);
+    }
+  }
+
+  if (bestSellAnyOpen && maxSellAnyOpen > minBuyAnyOpen && candBuyAnyOpen.length) {
+    const buyPick = pickBestSellerWithStock(candBuyAnyOpen, sc.baseCtx, rules, phongTho, item);
+    if (buyPick && buyPick.city.slot !== bestSellAnyOpen.slot && maxSellAnyOpen > buyPick.buyPrice) {
+      const r = buildRouteObject({
+        tt: sc.tt,
+        baseCtx: sc.baseCtx,
+        world: sc.world,
+        item,
+        buyCity: buyPick.city,
+        buyPrice: buyPick.buyPrice,
+        buyListing: buyPick.listing,
+        sellCity: bestSellAnyOpen,
+        sellPrice: maxSellAnyOpen,
+        altOpenCity: null,
+        altOpenSellPrice: 0,
+      });
+      if (r) sc.anyOpen.push(r);
+    }
+  }
+}
+
+function finalizeFullScanResult(sc, scannedItems) {
+  const byProfit = (a, b) => b.profitPerUnit - a.profitPerUnit || b.marginPct - a.marginPct;
+  sc.humanAll.sort(byProfit);
+  sc.humanOpen.sort(byProfit);
+  sc.anyAll.sort(byProfit);
+  sc.anyOpen.sort(byProfit);
   return {
     routesByMode: {
-      humanAll: humanAll.slice(0, 80),
-      humanOpen: humanOpen.slice(0, 80),
-      anyAll: anyAll.slice(0, 80),
-      anyOpen: anyOpen.slice(0, 80),
+      humanAll: sc.humanAll.slice(0, 80),
+      humanOpen: sc.humanOpen.slice(0, 80),
+      anyAll: sc.anyAll.slice(0, 80),
+      anyOpen: sc.anyOpen.slice(0, 80),
     },
-    scannedItems: sellersByItem.size,
+    scannedItems,
   };
 }
 
 /**
- * Giao diện công khai duy nhất (seam) để phân tích thị trường dựa trên bản sao chỉ đọc của ctx.
- * - fullScan = false (mặc định): siêu nhẹ (< 8ms) dùng cho Dock & placeInfo (không bao giờ gây giật game).
- * - fullScan = true: quét toàn bộ 572 điểm (Nhân tộc + Yêu tộc) & mọi nhóm hàng cố định + kệ trọng điểm cho bảng Sổ Thương Hội.
+ * Quét đồng bộ toàn bản đồ (giữ tương thích cho TDD & gọi tức thời khi cache đã sẵn).
  */
-export function analyzeMarkets(tt, opts = {}) {
-  const fullScan = !!opts.fullScan;
-  const empty = {
-    cities: [],
-    routes: [],
-    routesByMode: { humanAll: [], humanOpen: [], anyAll: [], anyOpen: [] },
-    bagOpportunities: [],
-    glutAlerts: [],
-    activeNews: [],
-    currentCity: null,
-    stats: { totalCities: 0, humanCities: 0, tribeCities: 0, scannedItems: 0 },
-  };
+function buildFullRoutesByMode(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs) {
+  const routeKey = buildRouteMemoKey(baseCtx.run);
+  if (routeKey && lastRouteCache.key === routeKey && lastRouteCache.world === world && lastRouteCache.value) {
+    return lastRouteCache.value;
+  }
+
+  const sc = createFullScanContext(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs);
+  const yearKey = buildYearKey(baseCtx.run);
+  let shelfMap = (yearKey && lastShelfCache.key === yearKey && lastShelfCache.world === world) ? lastShelfCache.map : null;
+  if (!shelfMap) {
+    shelfMap = new Map();
+    const seenShelfKey = new Set();
+    for (const c of sc.shelfScanCities) {
+      collectShelfListingsForCity(sc, c, shelfMap, seenShelfKey);
+    }
+    if (yearKey) lastShelfCache = { key: yearKey, world, map: shelfMap };
+  }
+
+  const sellersByItem = mergeSellersWithShelfCache(sc, shelfMap);
+  for (const [itemId, rawSellers] of sellersByItem.entries()) {
+    scanOneItemForRoutes(sc, itemId, rawSellers);
+  }
+  const out = finalizeFullScanResult(sc, sellersByItem.size);
+  if (routeKey) lastRouteCache = { key: routeKey, world, value: out };
+  return out;
+}
+
+/**
+ * Kiểm tra tức thì (< 0.05ms) xem cache 572 điểm của năm hiện tại đã sẵn sàng chưa.
+ */
+export function getCachedFullRoutes(tt) {
   const world = tt?.game?.env?.world;
-  const content = tt?.content;
-  const baseCtx = tt?.game?.readCtx?.();
-  if (!world || !content || !baseCtx?.run) return empty;
-
-  const memoKey = buildMarketMemoKey(baseCtx.run);
-  if (fullScan && memoKey && lastFullMemo.key === memoKey && lastFullMemo.world === world && lastFullMemo.value) {
-    return lastFullMemo.value;
+  const run = tt?.state?.()?.run;
+  if (!world || !run) return null;
+  const routeKey = buildRouteMemoKey(run);
+  if (routeKey && lastRouteCache.key === routeKey && lastRouteCache.world === world && lastRouteCache.value) {
+    return lastRouteCache.value;
   }
-  if (!fullScan && memoKey && lastFastMemo.key === memoKey && lastFastMemo.world === world && lastFastMemo.value) {
-    return lastFastMemo.value;
-  }
+  return null;
+}
 
-  const cIdx = getContentIndex(content);
-  const wIdx = getWorldIndex(tt, baseCtx, world, content);
-  const phongTho = tt.core?.['world/phong_tho'];
+/**
+ * Kiểm tra tức thì (< 0.05ms) xem cache tuyến đặc sản nhanh (từ Dock) đã sẵn sàng chưa.
+ */
+export function getCachedFastRoutes(tt) {
+  const world = tt?.game?.env?.world;
+  const run = tt?.state?.()?.run;
+  if (!world || !run) return null;
+  const key = `${buildRouteMemoKey(run)}|nobag`;
+  if (key && lastFastMemo.key === key && lastFastMemo.world === world && lastFastMemo.value) {
+    return lastFastMemo.value.routesByMode;
+  }
+  return null;
+}
+
+function collectGlutAndNews(tt, baseCtx, world, hubs) {
   const tradePrice = tt.core?.['world/trade_price'];
-  const cities = collectTradingCities(tt, baseCtx, world, content);
-  if (!cities.length) return empty;
-
-  const humanCities = cities.filter((c) => !c.isTribe);
-  const tribeCities = cities.filter((c) => c.isTribe);
-  const currentSlot = baseCtx.run.viTri || baseCtx.noi || '';
-  const currentCity = cities.find((c) => c.slot === currentSlot) || null;
-  const ctxScratch = { ...baseCtx, noi: currentSlot };
-
-  const buyAt = (slot, itemId, baseGia) => {
-    ctxScratch.noi = slot;
-    if (phongTho?.giaMua) return safeCall(() => phongTho.giaMua(ctxScratch, itemId), baseGia || 0);
-    return baseGia || 0;
-  };
-  const sellAt = (slot, itemId, baseGia) => {
-    ctxScratch.noi = slot;
-    if (phongTho?.giaBan) return safeCall(() => phongTho.giaBan(ctxScratch, itemId), Math.round((baseGia || 0) * 0.5));
-    return Math.round((baseGia || 0) * 0.5);
-  };
-
-  // Đại diện 1 kinh đô/thành tốt nhất mỗi quốc gia Nhân tộc
-  const hubByNation = new Map();
-  const rankKind = { kinh_do: 3, thanh: 2, tran: 1, phuong_thi: 1, thon: 0 };
-  for (const c of humanCities) {
-    const prev = hubByNation.get(c.nation);
-    if (!prev) {
-      hubByNation.set(c.nation, c);
-      continue;
-    }
-    const rNew = rankKind[c.kind] || 0;
-    const rOld = rankKind[prev.kind] || 0;
-    if (rNew > rOld || (rNew === rOld && c.reachable && !prev.reachable)) {
-      hubByNation.set(c.nation, c);
-    }
-  }
-  const hubs = [...hubByNation.values()];
-
-  // 1. Tuyến buôn
-  let routes = [];
-  let routesByMode = { humanAll: [], humanOpen: [], anyAll: [], anyOpen: [] };
-  let scannedItems = cIdx.tradeSpecialties.length;
-
-  if (fullScan) {
-    const fullRes = buildFullRoutesByMode(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs, ctxScratch);
-    routesByMode = fullRes.routesByMode;
-    routes = routesByMode.humanAll;
-    scannedItems = fullRes.scannedItems;
-  } else {
-    // Chế độ siêu nhẹ cho Dock & placeInfo: quét đặc sản thương mại (chạy < 5ms)
-    const shopCache = new Map();
-    for (const item of cIdx.tradeSpecialties) {
-      const candidateBuyCities = item.xuat_xu
-        ? humanCities.filter((c) => c.nation === item.xuat_xu)
-        : humanCities;
-
-      let buyHub = null;
-      let buyListing = null;
-      let buyPrice = Infinity;
-
-      for (const c of candidateBuyCities) {
-        const lst = findFixedOfferAtCity(tt, baseCtx, wIdx, cIdx, c, item);
-        if (!lst) continue;
-        const p = lst.buyPrice > 0 ? lst.buyPrice : buyAt(c.slot, item.id, item.gia);
-        if (p <= 0) continue;
-        if (p < buyPrice || (p === buyPrice && (lst.stockLeft > 0) && !(buyListing?.stockLeft > 0))) {
-          buyHub = c;
-          buyListing = lst;
-          buyPrice = p;
-        }
-      }
-
-      if (!buyHub) {
-        buyHub = item.xuat_xu ? hubByNation.get(item.xuat_xu) : null;
-        buyPrice = buyHub ? buyAt(buyHub.slot, item.id, item.gia) : Infinity;
-        if (!buyHub || buyPrice <= 0) {
-          for (const h of hubs) {
-            const p = buyAt(h.slot, item.id, item.gia);
-            if (p > 0 && p < buyPrice) {
-              buyPrice = p;
-              buyHub = h;
-            }
-          }
-        }
-        if (buyHub) {
-          buyListing = findItemShopListingFallback(tt, baseCtx, buyHub.slot, item.id, shopCache);
-        }
-      }
-      if (!buyHub || !Number.isFinite(buyPrice) || buyPrice <= 0) continue;
-
-      let bestSellHub = null;
-      let bestSellPrice = 0;
-      let bestOpenSellHub = null;
-      let bestOpenSellPrice = 0;
-
-      for (const c of humanCities) {
-        if (c.slot === buyHub.slot) continue;
-        const sp = sellAt(c.slot, item.id, item.gia);
-        if (sp > bestSellPrice || (sp === bestSellPrice && c.reachable && !bestSellHub?.reachable)) {
-          bestSellPrice = sp;
-          bestSellHub = c;
-        }
-        if (c.reachable && sp > bestOpenSellPrice) {
-          bestOpenSellPrice = sp;
-          bestOpenSellHub = c;
-        }
-      }
-
-      if (bestSellHub && bestSellPrice > buyPrice) {
-        const r = buildRouteObject({
-          tt,
-          baseCtx,
-          world,
-          item,
-          buyCity: buyHub,
-          buyPrice,
-          buyListing,
-          sellCity: bestSellHub,
-          sellPrice: bestSellPrice,
-          altOpenCity: bestOpenSellHub,
-          altOpenSellPrice: bestOpenSellPrice,
-        });
-        if (r) routes.push(r);
-      }
-    }
-    routes.sort((a, b) => b.profitPerUnit - a.profitPerUnit || b.profitPer100Dist - a.profitPer100Dist);
-    routesByMode = {
-      humanAll: routes,
-      humanOpen: routes.filter((r) => r.fromReachable && r.toReachable),
-      anyAll: routes,
-      anyOpen: routes.filter((r) => r.fromReachable && r.toReachable),
-    };
-  }
-
-  // 2. Gợi ý nơi bán đồ trong túi:
-  // fullScan -> quét TOÀN BỘ 572 điểm (tách rõ Nhân tộc vs Yêu tộc, toàn bản đồ vs đã mở)
-  // fast -> quét mẫu gọn để giữ Dock/placeInfo < 8ms
-  const bag = baseCtx.run.nhanVat?.tuiDo || {};
-  const bagOpportunities = [];
-  const bagHumanPool = fullScan
-    ? humanCities
-    : [...new Map([...hubs, ...humanCities.filter((c) => c.reachable).slice(0, 12)].map((c) => [c.slot, c])).values()];
-  const bagTribePool = fullScan ? tribeCities : [];
-
-  for (const [id, qty] of Object.entries(bag)) {
-    const count = Number(qty) || 0;
-    if (count <= 0) continue;
-    const item = content.items?.get?.(id);
-    if (!item || !item.gia || item.pham_cap === 8) continue;
-    const localSell = currentSlot ? sellAt(currentSlot, id, item.gia) : 0;
-
-    let bestHuman = null;
-    let bestHumanPrice = 0;
-    let openHuman = null;
-    let openHumanPrice = 0;
-    for (const c of bagHumanPool) {
-      const sp = sellAt(c.slot, id, item.gia);
-      if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
-        bestHumanPrice = sp;
-        bestHuman = c;
-      }
-      if (c.reachable && sp > openHumanPrice) {
-        openHumanPrice = sp;
-        openHuman = c;
-      }
-    }
-
-    let bestTribe = null;
-    let bestTribePrice = 0;
-    let openTribe = null;
-    let openTribePrice = 0;
-    for (const c of bagTribePool) {
-      const sp = sellAt(c.slot, id, item.gia);
-      if (sp > bestTribePrice || (sp === bestTribePrice && c.reachable && !bestTribe?.reachable)) {
-        bestTribePrice = sp;
-        bestTribe = c;
-      }
-      if (c.reachable && sp > openTribePrice) {
-        openTribePrice = sp;
-        openTribe = c;
-      }
-    }
-
-    const topPrice = Math.max(bestHumanPrice, bestTribePrice);
-    if (bestHuman && topPrice > 0) {
-      const extraTotal = Math.round((bestHumanPrice - localSell) * count);
-      const tribeExtraTotal = bestTribe ? Math.round((bestTribePrice - localSell) * count) : 0;
-      if (item.loai === 'dac_san' || Math.max(extraTotal, tribeExtraTotal) >= 20 || topPrice >= 100) {
-        bagOpportunities.push({
-          itemId: id,
-          itemName: item.ten || id,
-          kind: item.loai,
-          kindLabel: ITEM_KIND_LABELS[item.loai] || 'Vật phẩm',
-          qty: count,
-          localSell: Math.round(localSell),
-          bestCitySlot: bestHuman.slot,
-          bestCityName: bestHuman.name,
-          bestCityUnlocked: bestHuman.unlocked,
-          bestCitySeaBlock: bestHuman.seaBlock,
-          bestCityReachable: bestHuman.reachable,
-          bestPrice: Math.round(bestHumanPrice),
-          extraPerUnit: Math.round(bestHumanPrice - localSell),
-          extraTotal,
-          openCitySlot: openHuman ? openHuman.slot : '',
-          openCityName: openHuman ? openHuman.name : '',
-          openPrice: Math.round(openHumanPrice),
-          openExtraTotal: openHuman ? Math.round((openHumanPrice - localSell) * count) : 0,
-          tribeCitySlot: bestTribe && bestTribePrice > bestHumanPrice ? bestTribe.slot : '',
-          tribeCityName: bestTribe && bestTribePrice > bestHumanPrice ? bestTribe.name : '',
-          tribeCityUnlocked: bestTribe ? bestTribe.unlocked : false,
-          tribeCitySeaBlock: bestTribe ? bestTribe.seaBlock : '',
-          tribeCityReachable: bestTribe ? bestTribe.reachable : false,
-          tribePrice: bestTribe && bestTribePrice > bestHumanPrice ? Math.round(bestTribePrice) : 0,
-          tribeExtraTotal: bestTribe && bestTribePrice > bestHumanPrice ? tribeExtraTotal : 0,
-          openTribeSlot: openTribe && openTribePrice > openHumanPrice ? openTribe.slot : '',
-          openTribeName: openTribe && openTribePrice > openHumanPrice ? openTribe.name : '',
-          openTribePrice: openTribe && openTribePrice > openHumanPrice ? Math.round(openTribePrice) : 0,
-          openTribeExtraTotal: openTribe && openTribePrice > openHumanPrice ? Math.round((openTribePrice - localSell) * count) : 0,
-        });
-      }
-    }
-  }
-  bagOpportunities.sort(
-    (a, b) =>
-      Math.max(b.extraTotal, b.tribeExtraTotal) - Math.max(a.extraTotal, a.tribeExtraTotal) ||
-      Math.max(b.bestPrice, b.tribePrice) - Math.max(a.bestPrice, a.tribePrice),
-  );
-
-  // 3. Điểm bão hòa thị trường (run.tradeGlut)
   const now = baseCtx.run.nam || 0;
   const glutAlerts = [];
   for (const [slotId, groups] of Object.entries(baseCtx.run.tradeGlut || {})) {
@@ -1311,47 +1211,719 @@ export function analyzeMarkets(tt, opts = {}) {
       const yr = Number(rec?.year) || now;
       const decayed = raw * (GLUT_DECAY_BASE ** Math.max(0, now - yr));
       if (decayed >= 0.35) {
-        glutAlerts.push({
-          slot: slotId,
-          placeName,
-          groupKey,
-          level: Number(decayed.toFixed(2)),
-        });
+        glutAlerts.push({ slot: slotId, placeName, groupKey, level: Number(decayed.toFixed(2)) });
       }
     }
   }
   glutAlerts.sort((a, b) => b.level - a.level);
 
-  // 4. Tin tức biến động giá do thế cục ở các quốc gia
-  const activeNews = [];
-  const seenNews = new Set();
-  if (tradePrice?.priceNews) {
-    for (const h of hubs) {
-      if (!h.nation) continue;
-      try {
-        const list = tradePrice.priceNews(baseCtx, h.nation) || [];
-        for (const ev of list) {
-          const key = `${h.nation}|${ev.id || ev.text}`;
-          if (seenNews.has(key)) continue;
-          seenNews.add(key);
-          activeNews.push({
-            nation: h.nationName,
-            slot: ev.slot || h.slot,
-            unlocked: isSlotUnlocked(tt, baseCtx, ev.slot || h.slot),
-            text: ev.text || '',
-          });
-        }
-      } catch {}
+  const newsKey = `${buildYearKey(baseCtx.run)}|${baseCtx.run.vungDaMo?.length ?? 0}|${baseCtx.run.daKhamPha?.length ?? 0}`;
+  let activeNews;
+  if (newsKey && lastNewsCache.key === newsKey && lastNewsCache.world === world && lastNewsCache.list) {
+    activeNews = lastNewsCache.list;
+  } else {
+    activeNews = [];
+    const seenNews = new Set();
+    if (tradePrice?.priceNews) {
+      for (const h of hubs) {
+        if (!h.nation) continue;
+        try {
+          const list = tradePrice.priceNews(baseCtx, h.nation) || [];
+          for (const ev of list) {
+            const key = `${h.nation}|${ev.id || ev.text}`;
+            if (seenNews.has(key)) continue;
+            seenNews.add(key);
+            activeNews.push({
+              nation: h.nationName,
+              slot: ev.slot || h.slot,
+              unlocked: isSlotUnlocked(tt, baseCtx, ev.slot || h.slot),
+              text: ev.text || '',
+            });
+          }
+        } catch {}
+      }
+    }
+    if (newsKey) lastNewsCache = { key: newsKey, world, list: activeNews };
+  }
+  return { glutAlerts: glutAlerts.slice(0, 20), activeNews: activeNews.slice(0, 20) };
+}
+
+function pickNationHubs(humanCities) {
+  const hubByNation = new Map();
+  const rankKind = { kinh_do: 3, thanh: 2, tran: 1, phuong_thi: 1, thon: 0 };
+  for (const c of humanCities) {
+    const prev = hubByNation.get(c.nation);
+    if (!prev) {
+      hubByNation.set(c.nation, c);
+      continue;
+    }
+    const rNew = rankKind[c.kind] || 0;
+    const rOld = rankKind[prev.kind] || 0;
+    if (rNew > rOld || (rNew === rOld && c.reachable && !prev.reachable)) {
+      hubByNation.set(c.nation, c);
     }
   }
+  return [...hubByNation.values()];
+}
+
+/**
+ * Lấy khung dữ liệu siêu nhẹ (< 1ms) cho bảng Sổ Thương Hội mà KHÔNG chạy bất kỳ vòng quét tuyến hay túi nào.
+ * Nhờ đó mở bảng, di chuyển, nhặt đồ đều mở khung tức thì < 25ms!
+ */
+export function getMarketShell(tt) {
+  const empty = {
+    cities: [],
+    routes: [],
+    routesByMode: { humanAll: [], humanOpen: [], anyAll: [], anyOpen: [] },
+    bagOpportunities: [],
+    glutAlerts: [],
+    activeNews: [],
+    currentCity: null,
+    stats: { totalCities: 0, humanCities: 0, tribeCities: 0, scannedItems: 0 },
+  };
+  const world = tt?.game?.env?.world;
+  const content = tt?.content;
+  const baseCtx = tt?.game?.readCtx?.();
+  if (!world || !content || !baseCtx?.run) return empty;
+
+  const cities = collectTradingCities(tt, baseCtx, world, content);
+  if (!cities.length) return empty;
+  const humanCities = cities.filter((c) => !c.isTribe);
+  const tribeCities = cities.filter((c) => c.isTribe);
+  const hubs = pickNationHubs(humanCities);
+  const currentSlot = baseCtx.run.viTri || baseCtx.noi || '';
+  const currentCity = cities.find((c) => c.slot === currentSlot) || null;
+  const { glutAlerts, activeNews } = collectGlutAndNews(tt, baseCtx, world, hubs);
+
+  return {
+    ...empty,
+    cities,
+    glutAlerts,
+    activeNews,
+    currentCity,
+    stats: {
+      totalCities: cities.length,
+      humanCities: humanCities.length,
+      tribeCities: tribeCities.length,
+      scannedItems: 0,
+    },
+  };
+}
+
+/**
+ * Quét toàn bộ 572 điểm theo lát cắt 6ms/lượt, tự động trì hoãn sau khi bảng đã vẽ xong khung hình đầu tiên,
+ * và lưu tiến độ giữa chừng để đóng-mở lại không bao giờ phải quét lại từ 0%!
+ */
+export function startFullRouteScan(tt, onProgress, onDone) {
+  const cached = getCachedFullRoutes(tt);
+  if (cached) {
+    try { onDone(cached); } catch {}
+    return () => {};
+  }
+
+  const world = tt?.game?.env?.world;
+  const content = tt?.content;
+  const baseCtx = tt?.game?.readCtx?.();
+  if (!world || !content || !baseCtx?.run) return () => {};
+
+  const routeKey = buildRouteMemoKey(baseCtx.run);
+  const yearKey = buildYearKey(baseCtx.run);
+
+  let cancelled = false;
+  let timer = null;
+  let cancelDefer = null;
+  let lastPctSent = -1;
+
+  const emitProgress = (pct) => {
+    const p = Math.max(0, Math.min(99, Math.round(pct)));
+    if (p !== lastPctSent) {
+      lastPctSent = p;
+      try { onProgress?.(p); } catch {}
+    }
+  };
+
+  let job = activeRouteScan && activeRouteScan.key === routeKey && activeRouteScan.world === world
+    ? activeRouteScan
+    : null;
+
+  const ensureJob = () => {
+    if (job) return job;
+    const cIdx = getContentIndex(content);
+    const wIdx = getWorldIndex(tt, baseCtx, world, content);
+    const cities = collectTradingCities(tt, baseCtx, world, content);
+    const humanCities = cities.filter((c) => !c.isTribe);
+    const hubs = pickNationHubs(humanCities);
+    const sc = createFullScanContext(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs);
+
+    const cachedShelf = (yearKey && lastShelfCache.key === yearKey && lastShelfCache.world === world)
+      ? lastShelfCache.map
+      : null;
+    const shelfTasks = [];
+    if (!cachedShelf) {
+      for (const c of sc.shelfScanCities) {
+        for (const enc of sc.wIdx.shopsBySlot.get(c.slot) || []) {
+          shelfTasks.push({ city: c, enc });
+        }
+      }
+    }
+    job = {
+      key: routeKey,
+      yearKey,
+      world,
+      sc,
+      shelfMap: cachedShelf || new Map(),
+      buildShelfList: !cachedShelf,
+      shelfTasks,
+      shelfIdx: 0,
+      seenShelfKey: new Set(),
+      itemEntries: null,
+      itemIdx: 0,
+    };
+    activeRouteScan = job;
+    return job;
+  };
+
+  const SLICE_MS = 6;
+  const step = () => {
+    timer = null;
+    if (cancelled) return;
+    const curJob = ensureJob();
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsed = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+
+    // Pha 1: quét kệ động từng tiệm một (mỗi lát <= 6ms, không bao giờ khựng 48ms như gom cả kinh đô!)
+    if (curJob.buildShelfList && curJob.shelfIdx < curJob.shelfTasks.length) {
+      while (curJob.shelfIdx < curJob.shelfTasks.length && elapsed() < SLICE_MS) {
+        const task = curJob.shelfTasks[curJob.shelfIdx];
+        collectShelfListingsForShop(curJob.sc, task.city, task.enc, curJob.shelfMap, curJob.seenShelfKey);
+        curJob.shelfIdx += 1;
+      }
+      if (curJob.shelfIdx >= curJob.shelfTasks.length) {
+        curJob.buildShelfList = false;
+        if (curJob.yearKey) lastShelfCache = { key: curJob.yearKey, world: curJob.world, map: curJob.shelfMap };
+      }
+      emitProgress((curJob.shelfIdx / Math.max(1, curJob.shelfTasks.length)) * 24);
+      timer = setTimeout(step, 0);
+      return;
+    }
+
+    if (!curJob.itemEntries) {
+      const sellersByItem = mergeSellersWithShelfCache(curJob.sc, curJob.shelfMap);
+      curJob.itemEntries = [...sellersByItem.entries()];
+    }
+
+    // Pha 2: quét giá đáy/đỉnh từng món trong khung 6ms
+    while (curJob.itemIdx < curJob.itemEntries.length && elapsed() < SLICE_MS) {
+      const [itemId, rawSellers] = curJob.itemEntries[curJob.itemIdx];
+      scanOneItemForRoutes(curJob.sc, itemId, rawSellers);
+      curJob.itemIdx += 1;
+    }
+
+    if (curJob.itemIdx < curJob.itemEntries.length) {
+      emitProgress(24 + (curJob.itemIdx / Math.max(1, curJob.itemEntries.length)) * 74);
+      timer = setTimeout(step, 0);
+      return;
+    }
+
+    const result = finalizeFullScanResult(curJob.sc, curJob.itemEntries.length);
+    if (curJob.key) lastRouteCache = { key: curJob.key, world: curJob.world, value: result };
+    if (activeRouteScan === curJob) activeRouteScan = null;
+    try { onDone(result); } catch {}
+  };
+
+  // Trì hoãn tới sau 2 khung hình vẽ để mở bảng hiển thị tức thì không bao giờ bị chen ngang!
+  cancelDefer = deferAfterPaint(() => {
+    cancelDefer = null;
+    if (!cancelled) step();
+  });
+
+  return () => {
+    cancelled = true;
+    try { cancelDefer?.(); } catch {}
+    cancelDefer = null;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+}
+
+function getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item) {
+  const sellKey = buildItemSellKey(baseCtx.run);
+  if (lastItemSellCache.key !== sellKey || lastItemSellCache.world !== world) {
+    lastItemSellCache = { key: sellKey, world, map: new Map() };
+  }
+  const hit = lastItemSellCache.map.get(item.id);
+  if (hit) return hit;
+
+  const ctxScratch = { ...baseCtx, noi: '' };
+  const sellAt = (slot) => {
+    ctxScratch.noi = slot;
+    return phongTho?.giaBan ? safeCall(() => phongTho.giaBan(ctxScratch, item.id), Math.round(item.gia * 0.5)) : Math.round(item.gia * 0.5);
+  };
+
+  let bestHuman = null;
+  let bestHumanPrice = 0;
+  let minHumanSell = Infinity;
+  let openHuman = null;
+  let openHumanPrice = 0;
+  for (const c of humanCities) {
+    const sp = sellAt(c.slot);
+    if (sp > 0 && sp < minHumanSell) minHumanSell = sp;
+    if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
+      bestHumanPrice = sp;
+      bestHuman = c;
+    }
+    if (c.reachable && sp > openHumanPrice) {
+      openHumanPrice = sp;
+      openHuman = c;
+    }
+  }
+
+  let bestTribe = null;
+  let bestTribePrice = 0;
+  let openTribe = null;
+  let openTribePrice = 0;
+  for (const c of tribeCities) {
+    const sp = sellAt(c.slot);
+    if (sp > bestTribePrice || (sp === bestTribePrice && c.reachable && !bestTribe?.reachable)) {
+      bestTribePrice = sp;
+      bestTribe = c;
+    }
+    if (c.reachable && sp > openTribePrice) {
+      openTribePrice = sp;
+      openTribe = c;
+    }
+  }
+
+  const rec = {
+    bestHuman,
+    bestHumanPrice,
+    minHumanSell,
+    openHuman,
+    openHumanPrice,
+    bestTribe,
+    bestTribePrice,
+    openTribe,
+    openTribePrice,
+  };
+  lastItemSellCache.map.set(item.id, rec);
+  return rec;
+}
+
+/**
+ * Quét giá bán đồ trong túi theo lát cắt 6ms dùng chung itemSellCache (nếu đã cache -> trả về ngay trong 0ms!).
+ */
+export function startBagScan(tt, onDone, onProgress = null) {
+  const world = tt?.game?.env?.world;
+  const content = tt?.content;
+  const baseCtx = tt?.game?.readCtx?.();
+  if (!world || !content || !baseCtx?.run) {
+    try { onDone([]); } catch {}
+    return () => {};
+  }
+
+  const phongTho = tt.core?.['world/phong_tho'];
+  const cities = collectTradingCities(tt, baseCtx, world, content);
+  const humanCities = cities.filter((c) => !c.isTribe);
+  const tribeCities = cities.filter((c) => c.isTribe);
+  const currentSlot = baseCtx.run.viTri || baseCtx.noi || '';
+  const ctxScratch = { ...baseCtx, noi: currentSlot };
+  const sellAtLocal = (item) => {
+    if (!currentSlot) return 0;
+    ctxScratch.noi = currentSlot;
+    return phongTho?.giaBan ? safeCall(() => phongTho.giaBan(ctxScratch, item.id), Math.round(item.gia * 0.5)) : Math.round(item.gia * 0.5);
+  };
+
+  const bagEntries = [];
+  for (const [id, qty] of Object.entries(baseCtx.run.nhanVat?.tuiDo || {})) {
+    const count = Number(qty) || 0;
+    if (count <= 0) continue;
+    const item = content.items?.get?.(id);
+    if (!item || !item.gia || item.pham_cap === 8) continue;
+    bagEntries.push({ id, count, item });
+  }
+
+  const sellKey = buildItemSellKey(baseCtx.run);
+  const allCached = lastItemSellCache.key === sellKey && lastItemSellCache.world === world
+    && bagEntries.every((e) => lastItemSellCache.map.has(e.id));
+
+  const bagOpportunities = [];
+  const pushEntry = ({ id, count, item }) => {
+    const rec = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item);
+    const localSell = sellAtLocal(item);
+    const topPrice = Math.max(rec.bestHumanPrice, rec.bestTribePrice);
+    if (!rec.bestHuman || topPrice <= 0) return;
+    const extraTotal = Math.round((rec.bestHumanPrice - localSell) * count);
+    const tribeExtraTotal = rec.bestTribe ? Math.round((rec.bestTribePrice - localSell) * count) : 0;
+    if (item.loai === 'dac_san' || Math.max(extraTotal, tribeExtraTotal) >= 20 || topPrice >= 100) {
+      bagOpportunities.push({
+        itemId: id,
+        itemName: item.ten || id,
+        kind: item.loai,
+        kindLabel: ITEM_KIND_LABELS[item.loai] || 'Vật phẩm',
+        qty: count,
+        localSell: Math.round(localSell),
+        bestCitySlot: rec.bestHuman.slot,
+        bestCityName: rec.bestHuman.name,
+        bestCityUnlocked: rec.bestHuman.unlocked,
+        bestCitySeaBlock: rec.bestHuman.seaBlock,
+        bestCityReachable: rec.bestHuman.reachable,
+        bestPrice: Math.round(rec.bestHumanPrice),
+        extraPerUnit: Math.round(rec.bestHumanPrice - localSell),
+        extraTotal,
+        openCitySlot: rec.openHuman ? rec.openHuman.slot : '',
+        openCityName: rec.openHuman ? rec.openHuman.name : '',
+        openPrice: Math.round(rec.openHumanPrice),
+        openExtraTotal: rec.openHuman ? Math.round((rec.openHumanPrice - localSell) * count) : 0,
+        tribeCitySlot: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? rec.bestTribe.slot : '',
+        tribeCityName: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? rec.bestTribe.name : '',
+        tribeCityUnlocked: rec.bestTribe ? rec.bestTribe.unlocked : false,
+        tribeCitySeaBlock: rec.bestTribe ? rec.bestTribe.seaBlock : '',
+        tribeCityReachable: rec.bestTribe ? rec.bestTribe.reachable : false,
+        tribePrice: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? Math.round(rec.bestTribePrice) : 0,
+        tribeExtraTotal: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? tribeExtraTotal : 0,
+        openTribeSlot: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? rec.openTribe.slot : '',
+        openTribeName: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? rec.openTribe.name : '',
+        openTribePrice: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? Math.round(rec.openTribePrice) : 0,
+        openTribeExtraTotal: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? Math.round((rec.openTribePrice - localSell) * count) : 0,
+      });
+    }
+  };
+
+  const finish = () => {
+    bagOpportunities.sort(
+      (a, b) =>
+        Math.max(b.extraTotal, b.tribeExtraTotal) - Math.max(a.extraTotal, a.tribeExtraTotal) ||
+        Math.max(b.bestPrice, b.tribePrice) - Math.max(a.bestPrice, a.tribePrice),
+    );
+    try { onDone(bagOpportunities.slice(0, 40)); } catch {}
+  };
+
+  if (allCached || bagEntries.length <= 4) {
+    for (const e of bagEntries) pushEntry(e);
+    const t = setTimeout(finish, 0);
+    return () => clearTimeout(t);
+  }
+
+  let cancelled = false;
+  let timer = null;
+  let cancelDefer = null;
+  let idx = 0;
+  let lastPct = -1;
+  const step = () => {
+    timer = null;
+    if (cancelled) return;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsed = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+    while (idx < bagEntries.length && elapsed() < 6) {
+      pushEntry(bagEntries[idx]);
+      idx += 1;
+    }
+    if (idx < bagEntries.length) {
+      const pct = Math.min(99, Math.round((idx / bagEntries.length) * 100));
+      if (pct !== lastPct) {
+        lastPct = pct;
+        try { onProgress?.(pct); } catch {}
+      }
+      timer = setTimeout(step, 0);
+      return;
+    }
+    finish();
+  };
+  cancelDefer = deferAfterPaint(() => {
+    cancelDefer = null;
+    if (!cancelled) step();
+  });
+  return () => {
+    cancelled = true;
+    try { cancelDefer?.(); } catch {}
+    cancelDefer = null;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+}
+
+/**
+ * Giao diện công khai duy nhất (seam) để phân tích thị trường dựa trên bản sao chỉ đọc của ctx.
+ * - fullScan = false (mặc định): siêu nhẹ (< 8ms) dùng cho Dock & placeInfo (không bao giờ gây giật game).
+ * - fullScan = true: quét toàn bộ 572 điểm (Nhân tộc + Yêu tộc) & mọi nhóm hàng cố định + kệ trọng điểm cho bảng Sổ Thương Hội.
+ */
+export function analyzeMarkets(tt, opts = {}) {
+  const fullScan = !!opts.fullScan;
+  const skipBag = !!opts.skipBag;
+  const empty = {
+    cities: [],
+    routes: [],
+    routesByMode: { humanAll: [], humanOpen: [], anyAll: [], anyOpen: [] },
+    bagOpportunities: [],
+    glutAlerts: [],
+    activeNews: [],
+    currentCity: null,
+    stats: { totalCities: 0, humanCities: 0, tribeCities: 0, scannedItems: 0 },
+  };
+  const world = tt?.game?.env?.world;
+  const content = tt?.content;
+  const baseCtx = tt?.game?.readCtx?.();
+  if (!world || !content || !baseCtx?.run) return empty;
+
+  const memoKey = skipBag ? `${buildRouteMemoKey(baseCtx.run)}|nobag` : buildMarketMemoKey(baseCtx.run);
+  const currentSlot = baseCtx.run.viTri || baseCtx.noi || '';
+  if (fullScan && memoKey && lastFullMemo.key === memoKey && lastFullMemo.world === world && lastFullMemo.value) {
+    const v = lastFullMemo.value;
+    return v.currentCity?.slot === currentSlot ? v : { ...v, currentCity: v.cities.find((c) => c.slot === currentSlot) || null };
+  }
+  if (!fullScan && memoKey && lastFastMemo.key === memoKey && lastFastMemo.world === world && lastFastMemo.value) {
+    const v = lastFastMemo.value;
+    return v.currentCity?.slot === currentSlot ? v : { ...v, currentCity: v.cities.find((c) => c.slot === currentSlot) || null };
+  }
+
+  const cIdx = getContentIndex(content);
+  const wIdx = getWorldIndex(tt, baseCtx, world, content);
+  const phongTho = tt.core?.['world/phong_tho'];
+  const cities = collectTradingCities(tt, baseCtx, world, content);
+  if (!cities.length) return empty;
+
+  const humanCities = cities.filter((c) => !c.isTribe);
+  const tribeCities = cities.filter((c) => c.isTribe);
+  const currentCity = cities.find((c) => c.slot === currentSlot) || null;
+  const ctxScratch = { ...baseCtx, noi: currentSlot };
+
+  const buyAt = (slot, itemId, baseGia) => {
+    ctxScratch.noi = slot;
+    if (phongTho?.giaMua) return safeCall(() => phongTho.giaMua(ctxScratch, itemId), baseGia || 0);
+    return baseGia || 0;
+  };
+  const sellAt = (slot, itemId, baseGia) => {
+    ctxScratch.noi = slot;
+    if (phongTho?.giaBan) return safeCall(() => phongTho.giaBan(ctxScratch, itemId), Math.round((baseGia || 0) * 0.5));
+    return Math.round((baseGia || 0) * 0.5);
+  };
+
+  // Đại diện 1 kinh đô/thành tốt nhất mỗi quốc gia Nhân tộc
+  const hubs = pickNationHubs(humanCities);
+  const hubByNation = new Map(hubs.map((h) => [h.nation, h]));
+
+  // 1. Tuyến buôn
+  let routes = [];
+  let routesByMode = { humanAll: [], humanOpen: [], anyAll: [], anyOpen: [] };
+  let scannedItems = cIdx.tradeSpecialties.length;
+
+  if (fullScan) {
+    const fullRes = buildFullRoutesByMode(tt, baseCtx, world, content, wIdx, cIdx, cities, hubs);
+    routesByMode = fullRes.routesByMode;
+    routes = routesByMode.humanAll;
+    scannedItems = fullRes.scannedItems;
+  } else {
+    // Chế độ siêu nhẹ cho Dock & placeInfo (< 5ms): ưu tiên dùng ngay cache 572 điểm nếu đã sẵn;
+    // nếu chưa thì chỉ quét trên 5 kinh đô + tối đa 6 thành đã mở thay vì duyệt cả 550 điểm!
+    const cachedFull = getCachedFullRoutes(tt);
+    if (cachedFull) {
+      routesByMode = cachedFull.routesByMode;
+      routes = cachedFull.routesByMode.humanAll;
+      scannedItems = cachedFull.scannedItems;
+    } else {
+      const fastPool = [...new Map([
+        ...hubs,
+        ...(currentCity && !currentCity.isTribe ? [currentCity] : []),
+        ...humanCities.filter((c) => c.reachable).slice(0, 6),
+      ].map((c) => [c.slot, c])).values()];
+      const shopCache = new Map();
+      for (const item of cIdx.tradeSpecialties) {
+        const candidateBuyCities = item.xuat_xu
+          ? fastPool.filter((c) => c.nation === item.xuat_xu)
+          : fastPool;
+
+        let buyHub = null;
+        let buyListing = null;
+        let buyPrice = Infinity;
+
+        for (const c of candidateBuyCities) {
+          const lst = findFixedOfferAtCity(tt, baseCtx, wIdx, cIdx, c, item);
+          if (!lst) continue;
+          const p = lst.buyPrice > 0 ? lst.buyPrice : buyAt(c.slot, item.id, item.gia);
+          if (p <= 0) continue;
+          if (p < buyPrice || (p === buyPrice && (lst.stockLeft > 0) && !(buyListing?.stockLeft > 0))) {
+            buyHub = c;
+            buyListing = lst;
+            buyPrice = p;
+          }
+        }
+
+        if (!buyHub) {
+          buyHub = item.xuat_xu ? hubByNation.get(item.xuat_xu) : null;
+          buyPrice = buyHub ? buyAt(buyHub.slot, item.id, item.gia) : Infinity;
+          if (!buyHub || buyPrice <= 0) {
+            for (const h of hubs) {
+              const p = buyAt(h.slot, item.id, item.gia);
+              if (p > 0 && p < buyPrice) {
+                buyPrice = p;
+                buyHub = h;
+              }
+            }
+          }
+          if (buyHub) {
+            buyListing = findItemShopListingFallback(tt, baseCtx, buyHub.slot, item.id, shopCache);
+          }
+        }
+        if (!buyHub || !Number.isFinite(buyPrice) || buyPrice <= 0) continue;
+
+        let bestSellHub = null;
+        let bestSellPrice = 0;
+        let bestOpenSellHub = null;
+        let bestOpenSellPrice = 0;
+
+        for (const c of fastPool) {
+          if (c.slot === buyHub.slot) continue;
+          const sp = sellAt(c.slot, item.id, item.gia);
+          if (sp > bestSellPrice || (sp === bestSellPrice && c.reachable && !bestSellHub?.reachable)) {
+            bestSellPrice = sp;
+            bestSellHub = c;
+          }
+          if (c.reachable && sp > bestOpenSellPrice) {
+            bestOpenSellPrice = sp;
+            bestOpenSellHub = c;
+          }
+        }
+
+        if (bestSellHub && bestSellPrice > buyPrice) {
+          const r = buildRouteObject({
+            tt,
+            baseCtx,
+            world,
+            item,
+            buyCity: buyHub,
+            buyPrice,
+            buyListing,
+            sellCity: bestSellHub,
+            sellPrice: bestSellPrice,
+            altOpenCity: bestOpenSellHub,
+            altOpenSellPrice: bestOpenSellPrice,
+          });
+          if (r) routes.push(r);
+        }
+      }
+      routes.sort((a, b) => b.profitPerUnit - a.profitPerUnit || b.profitPer100Dist - a.profitPer100Dist);
+      routesByMode = {
+        humanAll: routes,
+        humanOpen: routes.filter((r) => r.fromReachable && r.toReachable),
+        anyAll: routes,
+        anyOpen: routes.filter((r) => r.fromReachable && r.toReachable),
+      };
+    }
+  }
+
+  // 2. Gợi ý nơi bán đồ trong túi (bỏ qua khi skipBag=true để mở bảng tức thì, tính lười theo từng món bằng itemSellCache!)
+  const bagOpportunities = [];
+  if (!skipBag) {
+    const bag = baseCtx.run.nhanVat?.tuiDo || {};
+    const bagHumanPool = fullScan
+      ? humanCities
+      : [...new Map([...hubs, ...humanCities.filter((c) => c.reachable).slice(0, 12)].map((c) => [c.slot, c])).values()];
+    const bagTribePool = fullScan ? tribeCities : [];
+
+    for (const [id, qty] of Object.entries(bag)) {
+      const count = Number(qty) || 0;
+      if (count <= 0) continue;
+      const item = content.items?.get?.(id);
+      if (!item || !item.gia || item.pham_cap === 8) continue;
+      const localSell = currentSlot ? sellAt(currentSlot, id, item.gia) : 0;
+
+      let bestHuman = null;
+      let bestHumanPrice = 0;
+      let openHuman = null;
+      let openHumanPrice = 0;
+      let bestTribe = null;
+      let bestTribePrice = 0;
+      let openTribe = null;
+      let openTribePrice = 0;
+
+      if (fullScan) {
+        const rec = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item);
+        ({ bestHuman, bestHumanPrice, openHuman, openHumanPrice, bestTribe, bestTribePrice, openTribe, openTribePrice } = rec);
+      } else {
+        for (const c of bagHumanPool) {
+          const sp = sellAt(c.slot, id, item.gia);
+          if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
+            bestHumanPrice = sp;
+            bestHuman = c;
+          }
+          if (c.reachable && sp > openHumanPrice) {
+            openHumanPrice = sp;
+            openHuman = c;
+          }
+        }
+        for (const c of bagTribePool) {
+          const sp = sellAt(c.slot, id, item.gia);
+          if (sp > bestTribePrice || (sp === bestTribePrice && c.reachable && !bestTribe?.reachable)) {
+            bestTribePrice = sp;
+            bestTribe = c;
+          }
+          if (c.reachable && sp > openTribePrice) {
+            openTribePrice = sp;
+            openTribe = c;
+          }
+        }
+      }
+
+      const topPrice = Math.max(bestHumanPrice, bestTribePrice);
+      if (bestHuman && topPrice > 0) {
+        const extraTotal = Math.round((bestHumanPrice - localSell) * count);
+        const tribeExtraTotal = bestTribe ? Math.round((bestTribePrice - localSell) * count) : 0;
+        if (item.loai === 'dac_san' || Math.max(extraTotal, tribeExtraTotal) >= 20 || topPrice >= 100) {
+          bagOpportunities.push({
+            itemId: id,
+            itemName: item.ten || id,
+            kind: item.loai,
+            kindLabel: ITEM_KIND_LABELS[item.loai] || 'Vật phẩm',
+            qty: count,
+            localSell: Math.round(localSell),
+            bestCitySlot: bestHuman.slot,
+            bestCityName: bestHuman.name,
+            bestCityUnlocked: bestHuman.unlocked,
+            bestCitySeaBlock: bestHuman.seaBlock,
+            bestCityReachable: bestHuman.reachable,
+            bestPrice: Math.round(bestHumanPrice),
+            extraPerUnit: Math.round(bestHumanPrice - localSell),
+            extraTotal,
+            openCitySlot: openHuman ? openHuman.slot : '',
+            openCityName: openHuman ? openHuman.name : '',
+            openPrice: Math.round(openHumanPrice),
+            openExtraTotal: openHuman ? Math.round((openHumanPrice - localSell) * count) : 0,
+            tribeCitySlot: bestTribe && bestTribePrice > bestHumanPrice ? bestTribe.slot : '',
+            tribeCityName: bestTribe && bestTribePrice > bestHumanPrice ? bestTribe.name : '',
+            tribeCityUnlocked: bestTribe ? bestTribe.unlocked : false,
+            tribeCitySeaBlock: bestTribe ? bestTribe.seaBlock : '',
+            tribeCityReachable: bestTribe ? bestTribe.reachable : false,
+            tribePrice: bestTribe && bestTribePrice > bestHumanPrice ? Math.round(bestTribePrice) : 0,
+            tribeExtraTotal: bestTribe && bestTribePrice > bestHumanPrice ? tribeExtraTotal : 0,
+            openTribeSlot: openTribe && openTribePrice > openHumanPrice ? openTribe.slot : '',
+            openTribeName: openTribe && openTribePrice > openHumanPrice ? openTribe.name : '',
+            openTribePrice: openTribe && openTribePrice > openHumanPrice ? Math.round(openTribePrice) : 0,
+            openTribeExtraTotal: openTribe && openTribePrice > openHumanPrice ? Math.round((openTribePrice - localSell) * count) : 0,
+          });
+        }
+      }
+    }
+    bagOpportunities.sort(
+      (a, b) =>
+        Math.max(b.extraTotal, b.tribeExtraTotal) - Math.max(a.extraTotal, a.tribeExtraTotal) ||
+        Math.max(b.bestPrice, b.tribePrice) - Math.max(a.bestPrice, a.tribePrice),
+    );
+  }
+
+  // 3 & 4. Điểm bão hòa thị trường (run.tradeGlut) và tin biến động giá theo thế cục
+  const { glutAlerts, activeNews } = collectGlutAndNews(tt, baseCtx, world, hubs);
 
   const result = {
     cities,
     routes: routes.slice(0, 60),
     routesByMode,
     bagOpportunities: bagOpportunities.slice(0, 40),
-    glutAlerts: glutAlerts.slice(0, 20),
-    activeNews: activeNews.slice(0, 20),
+    glutAlerts,
+    activeNews,
     currentCity,
     stats: {
       totalCities: cities.length,
@@ -1413,33 +1985,17 @@ export function inspectSingleItemPrice(tt, itemId) {
 
   const localSell = curSlot ? Math.round(sellAt(curSlot)) : 0;
   const localBuy = curSlot ? Math.round(buyAt(curSlot, 1)) : 0;
-  let bestHuman = null;
-  let bestHumanPrice = 0;
-  let minHumanSell = Infinity;
-  let openHuman = null;
-  let openHumanPrice = 0;
-  let bestTribe = null;
-  let bestTribePrice = 0;
-
-  for (const c of cities) {
-    const sp = sellAt(c.slot);
-    if (c.isTribe) {
-      if (sp > bestTribePrice || (sp === bestTribePrice && c.reachable && !bestTribe?.reachable)) {
-        bestTribePrice = sp;
-        bestTribe = c;
-      }
-    } else {
-      if (sp > 0 && sp < minHumanSell) minHumanSell = sp;
-      if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
-        bestHumanPrice = sp;
-        bestHuman = c;
-      }
-      if (c.reachable && sp > openHumanPrice) {
-        openHumanPrice = sp;
-        openHuman = c;
-      }
-    }
-  }
+  const humanCities = cities.filter((c) => !c.isTribe);
+  const tribeCities = cities.filter((c) => c.isTribe);
+  const {
+    bestHuman,
+    bestHumanPrice,
+    minHumanSell,
+    openHuman,
+    openHumanPrice,
+    bestTribe,
+    bestTribePrice,
+  } = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item);
 
   const primary = bestHuman || bestTribe;
   const primaryPrice = bestHuman ? bestHumanPrice : bestTribePrice;
