@@ -496,13 +496,35 @@ let cfg = readOpts({});
       },
     });
 
-    mod.ui.addSlot('characterTab', {
-      id: 'thai_hu_tab',
-      title: 'Đăng tiên',
-      mount(el, ttApi) {
-        return mountPanel(el, ttApi);
-      },
-    });
+    // Đăng ký thẻ Đăng tiên vào Vạn Kiếp Cẩm Nang nếu có cài; chỉ giữ fallback ở Nhân vật -> Mod khi không cài Cẩm nang
+    if (typeof window !== 'undefined') {
+      const reg = (window.__vkCamNangExtraTabs ??= []);
+      const idx = reg.findIndex((t) => t?.id === 'dang_tien');
+      const tabDef = {
+        id: 'dang_tien',
+        title: 'Đăng tiên',
+        mount(el, ttApi) {
+          return mountPanel(el, ttApi);
+        },
+      };
+      if (idx >= 0) reg[idx] = tabDef;
+      else reg.push(tabDef);
+    }
+
+    const hasHandbook =
+      (typeof window !== 'undefined' && Boolean(window.__vkCamNangActive)) ||
+      (typeof window !== 'undefined' && Array.isArray(window.tuTienMods) && window.tuTienMods.some((m) => m?.id === 'van_kiep_cam_nang')) ||
+      (Array.isArray(tt?.mods) && tt.mods.some((m) => (m?.id || m) === 'van_kiep_cam_nang'));
+
+    if (!hasHandbook) {
+      mod.ui.addSlot('characterTab', {
+        id: 'thai_hu_tab',
+        title: 'Đăng tiên',
+        mount(el, ttApi) {
+          return mountPanel(el, ttApi);
+        },
+      });
+    }
 
     // Nhắc hiểm địa tầng 6–8 hoặc lối mở Mật cảnh ngay trong khung Vào Nơi Chốn (placeInfo)
     mod.ui.addSlot('placeInfo', {

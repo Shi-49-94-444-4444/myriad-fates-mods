@@ -91,6 +91,125 @@ const TONG_CAP = [
   { value: '4', label: 'Trưởng lão' },
 ];
 
+const ICON_SLIDERS_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="var(--nen-hud, #f4ecda)"/>' +
+  '<line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="var(--nen-hud, #f4ecda)"/>' +
+  '<line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2.2" fill="var(--nen-hud, #f4ecda)"/>' +
+  '</svg>';
+
+function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = false, onClick }) {
+  if (typeof document === 'undefined' || !document.body) return;
+
+  const findMainTopBar = () => {
+    const hudPhai = document.querySelector('#hud .hud-phai');
+    if (!hudPhai) return null;
+    const bar = [...hudPhai.children].find(
+      (el) => el.classList?.contains('hud-cong-cu') && !el.classList.contains('hud-status-nut'),
+    );
+    if (!bar) return null;
+    const hasNv = [...bar.querySelectorAll('button')].some((b) =>
+      (b.textContent || '').includes('Nhân vật'),
+    );
+    if (!hasNv) return null;
+    return { hudPhai, bar };
+  };
+
+  const syncLayout = (hudPhai, bar, group) => {
+    if (!hudPhai || !bar || !group) return;
+    if (getComputedStyle(bar).position === 'fixed') {
+      group.classList.remove('is-inline');
+      group.classList.add('is-mobile-hidden');
+      return;
+    }
+    group.classList.remove('is-mobile-hidden');
+
+    const br = bar.getBoundingClientRect();
+    const leftCol = document.querySelector('#hud .hud-trai');
+    const lr = leftCol ? leftCol.getBoundingClientRect() : { right: 0, width: 0 };
+    const prevInline = group.classList.contains('is-inline');
+    group.classList.remove('is-inline');
+    const gw = group.getBoundingClientRect().width || group.scrollWidth;
+    const canInline = br.width > 0 && br.left - gw - 10 >= (lr.width > 0 ? lr.right : 0) + 14;
+    if (canInline) {
+      group.style.setProperty('--hud-native-w', `${Math.ceil(br.width)}px`);
+      group.classList.add('is-inline');
+    } else if (prevInline) {
+      group.style.removeProperty('--hud-native-w');
+    }
+  };
+
+  const inject = () => {
+    const found = findMainTopBar();
+    if (!found) {
+      document.querySelectorAll('.hud-mod-nav-group').forEach((g) => g.remove());
+      return;
+    }
+    const { hudPhai, bar } = found;
+
+    let group = hudPhai.querySelector(':scope > .hud-mod-nav-group');
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'hud-mod-nav-group';
+      bar.insertAdjacentElement('afterend', group);
+    }
+
+    let btn = group.querySelector(`button[data-nav-id="${id}"]`);
+    let added = false;
+    if (!btn) {
+      added = true;
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-mod-nav-btn' + (isPrimary ? ' is-primary-nav' : '');
+      btn.dataset.navId = id;
+      btn.dataset.navOrder = String(order);
+      btn.title = tip || label;
+      btn.setAttribute('aria-label', label);
+
+      const icon = document.createElement('span');
+      icon.className = 'icon';
+      icon.innerHTML = iconSvg;
+      const txt = document.createElement('span');
+      txt.className = 'hud-mod-nav-lbl';
+      txt.textContent = label;
+      btn.append(icon, txt);
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        onClick(btn);
+      };
+
+      const siblings = [...group.querySelectorAll('button[data-nav-order]')];
+      const before = siblings.find((s) => Number(s.dataset.navOrder) > order);
+      if (before) group.insertBefore(btn, before);
+      else group.append(btn);
+    }
+    if (typeof ResizeObserver === 'function' && !bar.dataset.modNavRo) {
+      bar.dataset.modNavRo = '1';
+      const onResize = () => syncLayout(hudPhai, bar, group);
+      const ro = new ResizeObserver(onResize);
+      ro.observe(bar);
+      const leftCol = document.querySelector('#hud .hud-trai');
+      if (leftCol) ro.observe(leftCol);
+      window.addEventListener('resize', onResize);
+    }
+    if (added) syncLayout(hudPhai, bar, group);
+  };
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      inject();
+    });
+  };
+
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.body, { childList: true, subtree: true });
+  inject();
+}
+
 let lastSeed = null;
 
 (window.tuTienMods ??= []).push({
@@ -134,20 +253,51 @@ let lastSeed = null;
       });
     };
 
+    let tienIchModal = null;
+    const setTienIchNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="thien_dao_tien_ich"]').forEach((b) => {
+        b.classList.toggle('dang-mo', !!on);
+      });
+    };
+    const openTienIchModal = () => {
+      if (tienIchModal) {
+        try { tienIchModal.close(); } catch {}
+        tienIchModal = null;
+        setTienIchNavActive(false);
+        return;
+      }
+      const handle = mod.ui.kit.modal({
+        title: 'Tiện ích',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          return renderTabTienIch(el, tt);
+        },
+      });
+      tienIchModal = handle;
+      setTienIchNavActive(true);
+      handle?.closed?.then?.(() => {
+        if (tienIchModal === handle) {
+          tienIchModal = null;
+          setTienIchNavActive(false);
+        }
+      });
+    };
+
+    mountTopHudNavButton({
+      id: 'thien_dao_tien_ich',
+      order: 30,
+      label: 'Tiện ích',
+      tip: 'Tiện ích: tốc độ đi đường, sức chứa túi/kho, hàng tiệm và đồ rơi',
+      iconSvg: ICON_SLIDERS_SVG,
+      onClick: openTienIchModal,
+    });
+
     mod.ui.addPanel({
       id: 'chinh_sua',
       title: 'Thiên Đạo Chỉnh Sửa',
       mount(el) {
         return mountPanel(el, tt, { inModal: false, openWideModal });
-      },
-    });
-
-    // Chỉ đưa tab Tiện ích (tốc độ đi đường, sức chứa túi, đồ rơi) vào Nhân vật -> Mod, không đưa phần cheat thêm đồ
-    mod.ui.addSlot('characterTab', {
-      id: 'thien_dao_tien_ich',
-      title: 'Tiện ích',
-      mount(el, ttApi) {
-        return renderTabTienIch(el, ttApi);
       },
     });
 
@@ -307,7 +457,14 @@ function renderTabTienIch(box, tt) {
   const draw = () => {
     wrap.replaceChildren();
     const run = tt.state()?.run;
-    if (!run) return;
+    if (!run) {
+      wrap.append(
+        kit.empty({
+          text: 'Chưa có kiếp nào đang mở. Vào kiếp để tùy chỉnh tốc độ đi đường, sức chứa túi/kho, hàng tiệm và đồ rơi.',
+        }),
+      );
+      return;
+    }
     const cfg = runtime.cfg;
 
     // Thanh chọn phạm vi lưu

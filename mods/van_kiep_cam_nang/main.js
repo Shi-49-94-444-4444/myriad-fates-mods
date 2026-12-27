@@ -19,6 +19,10 @@ let alertCfg = loadAlertCfg();
 let pendingArticleId = null;
 let pendingTab = null;
 
+if (typeof window !== 'undefined') {
+  window.__vkCamNangActive = true;
+}
+
 const ICON_BOOK_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5z"/>' +
@@ -194,9 +198,9 @@ function stripVi(s) {
 
     mountTopHudNavButton({
       id: 'van_kiep_cam_nang',
-      order: 30,
+      order: 20,
       label: 'Cẩm nang',
-      tip: 'Vạn Kiếp Cẩm Nang: sổ tay tra nhanh, nhắc hớ và tính % đột phá, luyện chế',
+      tip: 'Vạn Kiếp Cẩm Nang: sổ tay tra nhanh, nhắc hớ, tính % đột phá & luyện chế',
       iconSvg: ICON_BOOK_SVG,
       onClick: () => openHandbookModal(null, null, true),
     });
@@ -206,14 +210,6 @@ function stripVi(s) {
       title: 'Vạn Kiếp Cẩm Nang',
       mount(el) {
         return mountHandbookPanel(el, tt);
-      },
-    });
-
-    mod.ui.addSlot('characterTab', {
-      id: 'cam_nang_tab',
-      title: 'Cẩm nang',
-      mount(el, ttApi) {
-        return mountHandbookPanel(el, ttApi);
       },
     });
 
@@ -326,6 +322,11 @@ function mountHandbookPanel(el, tt) {
 
   const render = () => {
     root.replaceChildren();
+    const extraTabs = (typeof window !== 'undefined' && Array.isArray(window.__vkCamNangExtraTabs))
+      ? window.__vkCamNangExtraTabs
+          .filter((t) => t && t.id && typeof t.mount === 'function')
+          .map((t) => ({ id: t.id, title: t.title || t.id, mount: (b) => t.mount(b, tt) }))
+      : [];
     root.append(
       kit.tabs({
         value: activeTab,
@@ -336,6 +337,7 @@ function mountHandbookPanel(el, tt) {
           { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
           { id: 'tra_nhanh', title: 'Tra nhanh', mount: (b) => renderTraNhanh(b, tt) },
           { id: 'bang_meo', title: 'Bảng mẹo', mount: (b) => renderBangMeo(b, tt) },
+          ...extraTabs,
         ],
       }),
     );

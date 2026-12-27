@@ -246,14 +246,6 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       },
     });
 
-    mod.ui.addSlot('characterTab', {
-      id: 'tong_mon_tab',
-      title: 'Tông môn',
-      mount(el, ttApi) {
-        return mountMain(el, ttApi);
-      },
-    });
-
     // Gắn nút Lôi Đài ngay cạnh thanh công cụ Kinh mạch để xếp xong là thử trận ngay
     if (typeof document !== 'undefined' && document.body) {
       const inject = () => {

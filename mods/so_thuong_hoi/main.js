@@ -239,14 +239,6 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       },
     });
 
-    mod.ui.addSlot('characterTab', {
-      id: 'so_thuong_hoi_tab',
-      title: 'Thương hội',
-      mount(el, ttApi) {
-        return mountMain(el, ttApi);
-      },
-    });
-
     // Nút Giá bán chuẩn cạnh Dọn túi
     if (typeof document !== 'undefined' && document.body) {
       const injectBagBtn = () => {

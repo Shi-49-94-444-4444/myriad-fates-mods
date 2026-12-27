@@ -1,12 +1,12 @@
 id: tong_mon_tong_quan
 name: Tông Môn Tổng Quản & Lôi Đài
-version: 1.2.1
+version: 1.3.0
 api_version: 1
 game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Theo dõi ngân khố, nghị sự, oán khí đệ tử, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất khí huyết hay thời gian. Mở từ thanh Kinh mạch hoặc khi vào Tông môn. Không khóa Tỉ thí.
+  Theo dõi ngân khố, nghị sự, oán khí đệ tử, vây sơn và đấu thử Lôi Đài 1 / 5 / 10 trận không mất khí huyết hay thời gian. Mở từ nút Tông môn trên thanh chính, nút Lôi Đài trên thanh Kinh mạch hoặc khi vào Tông môn. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js
