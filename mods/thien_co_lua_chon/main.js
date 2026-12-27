@@ -1,8 +1,9 @@
-// Thiên Cơ Lựa Chọn — Dùng slot chuẩn encounterHeader & encounterChoice (không khóa Tỉ thí, hỗ trợ rê chuột xem chi tiết vật phẩm / chỉ số)
+// Thiên Cơ Lựa Chọn — Dùng slot chuẩn encounterHeader & encounterChoice + rê chuột xem hình ảnh & tỉ lệ % rơi đồ của quái (không khóa Tỉ thí)
 import { MOD_ID, loadCfg, saveCfg, analyzeChoice } from './lib/analyzer.js';
 import {
   resolveSummaryToken,
   buildStatCheckTooltip,
+  buildEnemyTooltip,
   resolveOpponent,
   stripRichMarkers,
 } from './lib/glossary.js';
@@ -28,6 +29,7 @@ function isMeoRevealActive() {
 // HỘP XEM CHI TIẾT NỔI KHI RÊ CHUỘT (VỊ TRÍ CỐ ĐỊNH — 0 PX GIẬT LAYOUT)
 // =========================================================================
 let floatTipEl = null;
+let activeHoverBtn = null;
 
 function ensureFloatTip() {
   if (typeof document === 'undefined' || !document.body) return null;
@@ -41,32 +43,195 @@ function ensureFloatTip() {
 }
 
 function hideFloatTip() {
+  activeHoverBtn = null;
   if (floatTipEl) floatTipEl.hidden = true;
 }
 
-function showFloatTip(anchorEl, tip) {
+function makeItemArtThumb(art, size = 22, fallbackColor = '#7a1f1a') {
+  const wrap = document.createElement('span');
+  wrap.className = 'tclc-thumb';
+  wrap.style.width = `${size}px`;
+  wrap.style.height = `${size}px`;
+  if (art?.src) {
+    const img = document.createElement('img');
+    img.src = art.src;
+    img.alt = '';
+    img.decoding = 'async';
+    img.className = 'tclc-thumb-main';
+    wrap.append(img);
+    if (art.goc) {
+      const sub = document.createElement('img');
+      sub.src = art.goc;
+      sub.alt = '';
+      sub.decoding = 'async';
+      sub.className = 'tclc-thumb-corner';
+      wrap.append(sub);
+    } else if (art.glyphUrl) {
+      const sub = document.createElement('img');
+      sub.src = art.glyphUrl;
+      sub.alt = '';
+      sub.decoding = 'async';
+      sub.className = 'tclc-thumb-corner';
+      wrap.append(sub);
+    }
+  } else {
+    const dot = document.createElement('span');
+    dot.className = 'tclc-thumb-dot';
+    dot.style.background = fallbackColor;
+    wrap.append(dot);
+  }
+  return wrap;
+}
+
+function appendDropListSection(parent, drops, compact = false) {
+  if (!drops) return;
+  const hasAny = drops.primaryDrops.length || drops.tableExtras.length || drops.jackpotPct > 0 || drops.stonesText;
+  if (!hasAny) return;
+
+  const sec = document.createElement('div');
+  sec.className = compact ? 'tclc-drop-sec is-compact' : 'tclc-drop-sec';
+
+  const hd = document.createElement('div');
+  hd.className = 'tclc-drop-head';
+  const hdTitle = document.createElement('span');
+  hdTitle.textContent = `Vật phẩm có thể rơi (${drops.rankLabel})`;
+  hd.append(hdTitle);
+  if (drops.stonesText) {
+    const st = document.createElement('span');
+    st.className = 'tclc-drop-stones';
+    st.textContent = drops.stonesText;
+    hd.append(st);
+  }
+  sec.append(hd);
+
+  const renderRows = (items, limit = 8) => {
+    const grid = document.createElement('div');
+    grid.className = 'tclc-drop-list';
+    for (const d of items.slice(0, limit)) {
+      const row = document.createElement('div');
+      row.className = 'tclc-drop-row';
+      row.append(makeItemArtThumb(d.art, compact ? 18 : 22, d.color));
+
+      const nm = document.createElement('span');
+      nm.className = 'tclc-drop-name';
+      nm.style.color = d.color;
+      nm.textContent = d.ten + (d.qtyText ? ` ${d.qtyText}` : '');
+
+      const pct = document.createElement('span');
+      const pctTone = d.source === 'egg' || d.source === 'rare'
+        ? 'is-rare'
+        : d.chance >= 0.5
+          ? 'is-high'
+          : 'is-mid';
+      pct.className = `tclc-drop-pct ${pctTone}`;
+      pct.textContent = d.chanceText;
+
+      row.append(nm, pct);
+      grid.append(row);
+    }
+    return grid;
+  };
+
+  if (drops.primaryDrops.length) {
+    sec.append(renderRows(drops.primaryDrops, compact ? 4 : 8));
+    if (!compact && drops.morePrimaryCount > 0) {
+      const more = document.createElement('div');
+      more.className = 'tclc-drop-foot';
+      more.textContent = `+${drops.morePrimaryCount} món yêu tài khác`;
+      sec.append(more);
+    }
+  }
+
+  if (!compact && drops.tableExtras.length) {
+    const subHd = document.createElement('div');
+    subHd.className = 'tclc-drop-subhead';
+    subHd.textContent = 'Rơi thêm theo bảng chiến lợi phẩm';
+    sec.append(subHd, renderRows(drops.tableExtras, 4));
+  }
+
+  if (drops.jackpotPct > 0) {
+    const jp = document.createElement('div');
+    jp.className = 'tclc-drop-foot';
+    jp.textContent = `Cơ hội rơi đồ hiếm cùng bậc/vượt bậc: ~${String(drops.jackpotPct).replace('.', ',')}%`;
+    sec.append(jp);
+  }
+
+  parent.append(sec);
+}
+
+function showFloatTip(anchorEl, tip, opts = {}) {
   if (!anchorEl || !tip) return;
   const box = ensureFloatTip();
   if (!box) return;
   box.replaceChildren();
+  box.classList.toggle('is-rich-enemy', Boolean(tip.drops));
 
-  const h = document.createElement('div');
-  h.className = 'tclc-tip-title';
-  h.textContent = tip.title || '';
-  box.append(h);
+  // Tiêu đề (có kèm chân dung quái hoặc biểu tượng vật phẩm nếu có)
+  const hasVisual = Boolean(tip.portraitUrl || tip.art?.src);
+  if (hasVisual) {
+    const hdr = document.createElement('div');
+    hdr.className = 'tclc-tip-hdr';
+    if (tip.portraitUrl) {
+      const pWrap = document.createElement('span');
+      pWrap.className = 'tclc-portrait';
+      const img = document.createElement('img');
+      img.src = tip.portraitUrl;
+      img.alt = '';
+      img.decoding = 'async';
+      pWrap.append(img);
+      hdr.append(pWrap);
+    } else if (tip.art?.src) {
+      hdr.append(makeItemArtThumb(tip.art, 34));
+    }
 
-  if (tip.meta) {
-    const m = document.createElement('div');
-    m.className = 'tclc-tip-meta';
-    m.textContent = tip.meta;
-    box.append(m);
+    const txtCol = document.createElement('div');
+    txtCol.className = 'tclc-tip-hdr-txt';
+    const h = document.createElement('div');
+    h.className = 'tclc-tip-title';
+    h.textContent = tip.title || '';
+    txtCol.append(h);
+    if (tip.meta) {
+      const m = document.createElement('div');
+      m.className = 'tclc-tip-meta';
+      m.textContent = tip.meta;
+      txtCol.append(m);
+    }
+    hdr.append(txtCol);
+    box.append(hdr);
+  } else {
+    const h = document.createElement('div');
+    h.className = 'tclc-tip-title';
+    h.textContent = tip.title || '';
+    box.append(h);
+
+    if (tip.meta) {
+      const m = document.createElement('div');
+      m.className = 'tclc-tip-meta';
+      m.textContent = tip.meta;
+      box.append(m);
+    }
   }
+
+  // Nhãn đánh giá thực lực giao đấu (nếu có)
+  if (tip.risk?.label) {
+    const pill = document.createElement('div');
+    pill.className = `tclc-risk-pill is-${tip.risk.tone || 'warn'}`;
+    pill.textContent = `Giao chiến: ${tip.risk.label}`;
+    box.append(pill);
+  }
+
   if (tip.desc) {
     const d = document.createElement('div');
     d.className = 'tclc-tip-desc';
     d.textContent = tip.desc;
     box.append(d);
   }
+
+  // Bảng tỉ lệ % rơi đồ + ảnh vật phẩm (nếu là quái / địch thủ)
+  if (tip.drops) {
+    appendDropListSection(box, tip.drops, false);
+  }
+
   if (tip.extra) {
     const ex = document.createElement('div');
     ex.className = 'tclc-tip-extra';
@@ -79,12 +244,31 @@ function showFloatTip(anchorEl, tip) {
   const br = box.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const gap = 8;
+  const gap = 10;
 
-  let top = ar.top - br.height - gap;
-  if (top < 8) top = Math.min(vh - br.height - 8, ar.bottom + gap);
-  let left = ar.left + ar.width / 2 - br.width / 2;
-  left = Math.max(8, Math.min(vw - br.width - 8, left));
+  let top;
+  let left;
+  if (opts.preferSide) {
+    // Khi rê trực tiếp vào nút quái (Săn yêu thú / lựa chọn đánh trận), ưu tiên đặt sang phải hoặc trái để không đè tooltip gốc của game
+    const spaceRight = vw - ar.right - gap - 8;
+    const spaceLeft = ar.left - gap - 8;
+    if (spaceRight >= br.width) {
+      left = ar.right + gap;
+      top = Math.max(8, Math.min(vh - br.height - 8, ar.top - 6));
+    } else if (spaceLeft >= br.width) {
+      left = ar.left - br.width - gap;
+      top = Math.max(8, Math.min(vh - br.height - 8, ar.top - 6));
+    } else {
+      left = Math.max(8, Math.min(vw - br.width - 8, ar.left + ar.width / 2 - br.width / 2));
+      top = ar.bottom + gap;
+      if (top + br.height > vh - 8) top = Math.max(8, ar.top - br.height - gap);
+    }
+  } else {
+    top = ar.top - br.height - gap;
+    if (top < 8) top = Math.min(vh - br.height - 8, ar.bottom + gap);
+    left = ar.left + ar.width / 2 - br.width / 2;
+    left = Math.max(8, Math.min(vw - br.width - 8, left));
+  }
 
   box.style.top = `${Math.round(top)}px`;
   box.style.left = `${Math.round(left)}px`;
@@ -112,12 +296,98 @@ function appendSep(parent, sepText) {
   parent.append(s);
 }
 
+/**
+ * Rê chuột trực tiếp lên các nút quái (Săn yêu thú: danh sách loài / Truy tìm / Lùng đầu đàn)
+ * và nút lựa chọn sự kiện có giao chiến để hiện ngay hình ảnh & tỉ lệ % rơi đồ cụ thể (100% chỉ đọc DOM, không mod.patch).
+ */
+function attachEnemyButtonHover(tt) {
+  if (typeof document === 'undefined' || !document.body) return;
+
+  const resolveButtonEnemyTip = (btn) => {
+    if (!btn || !tt?.state?.()?.run) return null;
+
+    // 1. Khớp nút Săn yêu thú (HuntTargets: <b>Tên loài</b> + Truy tìm / Lùng đầu đàn)
+    const boldText = btn.querySelector('b')?.textContent?.trim() || '';
+    if (boldText) {
+      let enemyDef = null;
+      if (typeof tt.game?.huntTargets === 'function') {
+        try {
+          const targets = tt.game.huntTargets() || [];
+          const hit = targets.find((t) => t?.ten === boldText);
+          if (hit?.id) enemyDef = tt.content?.enemies?.get?.(hit.id) || null;
+        } catch {}
+      }
+      // Fallback tra theo tên nếu huntTargets vừa rỗng hoặc đang ở danh sách loài cố định
+      if (!enemyDef && tt.content?.enemies?.values) {
+        for (const e of tt.content.enemies.values()) {
+          if (e?.ten === boldText) { enemyDef = e; break; }
+        }
+      }
+      if (enemyDef) {
+        const fullTxt = btn.textContent || '';
+        const isApex = /lùng đầu đàn/i.test(fullTxt);
+        const muc = isApex ? 'tinh_anh' : (enemyDef.muc || 'thuong');
+        return buildEnemyTooltip(tt, enemyDef, { muc });
+      }
+    }
+
+    // 2. Khớp nút lựa chọn sự kiện có giao chiến (ChoiceButton)
+    const li = btn.closest('li');
+    const ol = li?.parentElement;
+    if (li && ol && typeof tt.game?.previewChoice === 'function') {
+      const valAttr = Number(li.getAttribute('value'));
+      const idx = Number.isInteger(valAttr) && valAttr >= 1
+        ? valAttr - 1
+        : [...ol.children].indexOf(li);
+      if (idx >= 0) {
+        try {
+          const preview = tt.game.previewChoice(idx);
+          const analyzed = analyzeChoice(preview, tt);
+          const first = analyzed?.combatEntries?.[0];
+          if (first?.id) {
+            const foe = tt.content?.enemies?.get?.(first.id);
+            if (foe) return buildEnemyTooltip(tt, foe, first);
+            const opp = resolveOpponent(tt, first.id, first);
+            if (opp?.tip) return opp.tip;
+          }
+        } catch {}
+      }
+    }
+
+    return null;
+  };
+
+  const handleEnter = (ev) => {
+    if (!cfg.enabled || !cfg.showEnemyDropsOnHover) return;
+    const btn = ev.target?.closest?.('.lua-chon-nut > button.co-hiem');
+    if (!btn) return;
+    if (btn === activeHoverBtn && floatTipEl && !floatTipEl.hidden) return;
+    const tip = resolveButtonEnemyTip(btn);
+    if (tip) {
+      activeHoverBtn = btn;
+      showFloatTip(btn, tip, { preferSide: true });
+    }
+  };
+
+  const handleLeave = (ev) => {
+    if (!activeHoverBtn) return;
+    const related = ev.relatedTarget;
+    if (related && activeHoverBtn.contains(related)) return;
+    hideFloatTip();
+  };
+
+  document.body.addEventListener('mouseover', handleEnter, true);
+  document.body.addEventListener('mouseout', handleLeave, true);
+  document.body.addEventListener('keydown', hideFloatTip);
+}
+
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
     if (typeof window !== 'undefined') {
       window.addEventListener('scroll', hideFloatTip, true);
       window.addEventListener('mousedown', hideFloatTip, true);
+      attachEnemyButtonHover(tt);
     }
 
     const mountSettings = (el, ttApi) => {
@@ -126,7 +396,7 @@ function appendSep(parent, sepText) {
       box.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:calc(13px * var(--co-chu, 1))';
       box.append(
         kit.text({
-          text: 'Gắn thẻ màu theo mức rủi ro dưới mỗi lựa chọn. Rê chuột lên chữ có gạch chấm để xem nhanh giải thích chỉ số, vật phẩm hoặc thương thế.',
+          text: 'Gắn thẻ màu theo mức rủi ro dưới mỗi lựa chọn. Rê chuột vào nút quái (Săn yêu thú, sự kiện) hoặc chữ gạch chấm để xem hình ảnh, tỉ lệ % rơi đồ và giải thích.',
           variant: 'muted',
           size: 'sm',
           block: true,
@@ -135,6 +405,11 @@ function appendSep(parent, sepText) {
           label: 'Hiện dòng xem nhanh dưới lựa chọn',
           checked: cfg.enabled,
           onChange: (on) => { cfg.enabled = on; saveCfg(cfg); },
+        }),
+        kit.toggle({
+          label: 'Hiện hình ảnh & tỉ lệ % rơi đồ khi rê chuột vào quái',
+          checked: cfg.showEnemyDropsOnHover,
+          onChange: (on) => { cfg.showEnemyDropsOnHover = on; saveCfg(cfg); },
         }),
         kit.toggle({
           label: 'Hiện dấu hiệu chuỗi sự kiện',
@@ -185,7 +460,7 @@ function appendSep(parent, sepText) {
         if (meoOn && cfg.autoHideWhenMeoReveal) {
           right.textContent = 'Trợ Lý Mèo đang bật Hé lộ · Thiên Cơ tạm nhường';
         } else {
-          right.textContent = 'Rê chuột vào chữ gạch chấm để xem giải thích';
+          right.textContent = 'Rê chuột vào quái hoặc chữ gạch chấm để xem ảnh & tỉ lệ rơi đồ';
         }
         bar.append(left, right);
         el.append(bar);
@@ -233,7 +508,7 @@ function appendSep(parent, sepText) {
           hasPart = true;
         }
 
-        // 2. Đối thủ giao đấu (giải mã sạch cả NPC ảo @ao|..., NPC sống lẫn yêu thú!)
+        // 2. Đối thủ giao đấu (giải mã sạch cả NPC ảo @ao|..., NPC sống lẫn yêu thú + hover xem ảnh & % rơi đồ!)
         if (res.combatEntries?.length) {
           const first = res.combatEntries[0];
           const opp = resolveOpponent(ttApi, first.id, first);
@@ -248,7 +523,7 @@ function appendSep(parent, sepText) {
           }
         }
 
-        // 3. Mục thưởng / hiệu ứng chính (lọc sạch ô vuông PUA, rê chuột xem mô tả vật phẩm & chỉ số)
+        // 3. Mục thưởng / hiệu ứng chính (lọc sạch ô vuông PUA, rê chuột xem mô tả & ảnh vật phẩm)
         const shownRewards = (res.rawRewards || []).slice(0, 3);
         if (shownRewards.length) {
           if (hasPart) appendSep(main, ' | ');
@@ -308,8 +583,8 @@ function appendSep(parent, sepText) {
           ev.stopPropagation();
           hideFloatTip();
           ttApi.ui.kit.popup(moreBtn, {
-            width: 350,
-            maxHeight: 380,
+            width: 370,
+            maxHeight: 420,
             mount: (popEl) => renderChoiceDetail(popEl, ttApi, res),
           });
         };
@@ -394,10 +669,14 @@ function renderChoiceDetail(popEl, ttApi, res) {
         if (ruleTag) {
           d.append(document.createTextNode(` (${ruleTag})`));
         }
+        s.append(d);
+        if (opp.tip?.drops) {
+          appendDropListSection(s, opp.tip.drops, true);
+        }
       } else {
         d.append(document.createTextNode('Đối thủ sự kiện'));
+        s.append(d);
       }
-      s.append(d);
     }
     wrap.append(s);
   }

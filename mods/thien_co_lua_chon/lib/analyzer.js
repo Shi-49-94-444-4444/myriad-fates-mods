@@ -10,10 +10,11 @@ export function loadCfg() {
     return {
       enabled: raw?.enabled !== false,
       showChainHint: raw?.showChainHint !== false,
+      showEnemyDropsOnHover: raw?.showEnemyDropsOnHover !== false,
       autoHideWhenMeoReveal: raw?.autoHideWhenMeoReveal !== false,
     };
   } catch {
-    return { enabled: true, showChainHint: true, autoHideWhenMeoReveal: true };
+    return { enabled: true, showChainHint: true, showEnemyDropsOnHover: true, autoHideWhenMeoReveal: true };
   }
 }
 
@@ -81,8 +82,20 @@ function pushUnique(arr, line) {
   if (!arr.includes(line)) arr.push(line);
 }
 
+function resolveTemplateRef(tt, raw) {
+  const s = typeof raw === 'string' ? raw : raw?.id;
+  if (!s || typeof s !== 'string') return '';
+  if (!s.includes('{')) return s;
+  const vars = tt?.state?.()?.run?.active?.vars;
+  if (!vars || typeof vars !== 'object') return s;
+  return s.replace(/\{([^}]+)\}/g, (m, k) => {
+    const v = vars[k.trim()];
+    return v !== undefined && v !== null ? String(v) : m;
+  });
+}
+
 function resolveItemName(tt, raw) {
-  const id = typeof raw === 'string' ? raw : raw?.id;
+  const id = resolveTemplateRef(tt, raw);
   if (!id || typeof id !== 'string') return { id: '', name: '' };
   const it = tt?.content?.items?.get?.(id);
   return { id, name: it?.ten || '' };
@@ -133,7 +146,7 @@ function inspectEffects(effects = [], tt = null) {
     // 1. Chiến đấu & luật trận
     if (ef.combat) {
       flags.combat = true;
-      const eid = typeof ef.combat === 'string' ? ef.combat : ef.combat?.id;
+      const eid = resolveTemplateRef(tt, ef.combat);
       if (eid) flags.enemyIds.push(eid);
       if (ef.muc === 'boss') flags.bossCombat = true;
       else if (ef.muc === 'tinh_anh') flags.eliteCombat = true;
@@ -143,7 +156,7 @@ function inspectEffects(effects = [], tt = null) {
       }
       flags.combatEntries.push({
         id: eid || '',
-        ten: typeof ef.ten === 'string' ? ef.ten : '',
+        ten: resolveTemplateRef(tt, ef.ten || ''),
         muc: ef.muc || '',
         coLuat: !!ef.co_luat,
         khongGayThu: !!ef.khong_gay_thu,

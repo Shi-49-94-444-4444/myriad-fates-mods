@@ -1,4 +1,5 @@
 // Xử lý ký tự mã hóa phẩm cấp của game (\uE000-\uE01F) và tra cứu giải thích trực tiếp khi rê chuột
+import { resolveItemArt, computeEnemyDropProfile, assessEnemyRisk } from './enemy_loot.js';
 
 const PUA_RE = /[\uE000-\uE01F]/g;
 const RICH_ITEM_RE = /\uE000([\uE010-\uE01F])([^\uE001]+)\uE001/g;
@@ -409,6 +410,7 @@ export function buildItemTooltip(tt, item) {
     meta: metaParts.join(' · '),
     desc: (item.mo_ta || '').trim() || 'Vật phẩm dùng trong tu luyện hoặc trao đổi.',
     extra: extras.join(' · '),
+    art: resolveItemArt(tt, item),
   };
 }
 
@@ -460,16 +462,21 @@ export function buildEnemyTooltip(tt, enemy, meta = {}) {
   if (!enemy) return null;
   const realms = tt?.core?.['kernel/realms']?.CANH_GIOI || [];
   const rName = realms[enemy.canh_gioi]?.ten || DEFAULT_REALM_NAMES[enemy.canh_gioi] || `Cảnh giới ${enemy.canh_gioi ?? 0}`;
-  const mucVal = meta.muc || enemy.muc;
+  const mucVal = meta.muc || enemy.muc || 'thuong';
   const mucLabel = mucVal === 'boss' ? 'Thủ lĩnh' : mucVal === 'tinh_anh' ? 'Tinh anh' : 'Thường';
   const he = Array.isArray(enemy.he) && enemy.he.length
     ? ` · Hệ ${enemy.he.map((h) => ELEM_LABEL[h] || h).join('/')}`
     : '';
+  const drops = computeEnemyDropProfile(tt, enemy.id, { rank: mucVal });
+  const risk = meta.risk || assessEnemyRisk(tt, enemy.id, mucVal);
   return {
     title: enemy.ten || enemy.id,
-    meta: `Đối thủ giao đấu · ${rName} · ${mucLabel}${he}`,
-    desc: (enemy.mo_ta || '').trim() || 'Chuẩn bị khí huyết và công pháp trước khi chạm trán.',
+    meta: `${rName} · ${mucLabel}${he}`,
+    desc: (enemy.mo_ta || '').trim() || '',
     extra: buildCombatRuleSummary(meta),
+    portraitUrl: drops?.portraitUrl || '',
+    risk,
+    drops,
   };
 }
 

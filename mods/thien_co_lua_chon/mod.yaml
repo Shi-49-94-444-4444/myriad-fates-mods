@@ -1,12 +1,12 @@
 id: thien_co_lua_chon
 name: Thiên Cơ Lựa Chọn
-version: 1.3.0
+version: 1.4.0
 api_version: 1
 game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Hiện mức rủi ro và tóm tắt kết quả dưới mỗi lựa chọn sự kiện. Rê chuột vào chỉ số, vật phẩm, thương thế hay đối thủ để xem giải thích ngay, bấm Chi tiết để xem đủ các nhánh. Không khóa Tỉ thí.
+  Hiện mức rủi ro và tóm tắt kết quả dưới mỗi lựa chọn sự kiện. Rê chuột vào quái (ở Săn yêu thú và sự kiện) để xem đánh giá giao chiến, hình ảnh vật phẩm và tỉ lệ % rơi đồ cụ thể. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js
