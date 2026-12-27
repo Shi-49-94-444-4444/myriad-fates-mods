@@ -55,13 +55,60 @@
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  width: 82px;
+  width: 98px;
 }
 
 .sth-acts > button {
   width: 100%;
   white-space: nowrap;
   justify-content: center;
+}
+
+.sth-travel-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.18;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.sth-travel-lbl {
+  font-weight: 600;
+}
+
+.sth-travel-time {
+  font-size: 0.86em;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.sth-travel-time.is-med {
+  color: #8a4b00;
+  opacity: 1;
+  font-weight: 600;
+}
+
+.sth-travel-time.is-long {
+  color: #9f1239;
+  opacity: 1;
+  font-weight: 700;
+}
+
+.sth-badge.is-funds {
+  background: rgba(25, 94, 54, 0.12);
+  border: 1px solid rgba(25, 94, 54, 0.25);
+  color: #165934;
+  font-variant-numeric: tabular-nums;
+}
+
+.sth-badge.is-funds-low {
+  background: rgba(146, 86, 8, 0.14);
+  border: 1px solid rgba(146, 86, 8, 0.28);
+  color: #6e4103;
+  font-variant-numeric: tabular-nums;
 }
 
 .sth-inline-box {
@@ -480,6 +527,28 @@
   box-sizing: border-box;
 }
 
+.ui-modal.mod-kit-modal:has(.sth-confirm-body) {
+  width: min(440px, 92vw);
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 85vh;
+  background: var(--giay, #f7f1e1) !important;
+  box-sizing: border-box;
+}
+
+.ui-modal.mod-kit-modal:has(.sth-confirm-body) .ui-modal-body,
+.ui-modal.mod-kit-modal:has(.sth-confirm-body) > div {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+}
+
+.sth-confirm-body {
+  color: var(--ui-ink, #2b2b2b);
+  font-size: calc(13.5px * var(--co-chu, 1));
+  line-height: 1.55;
+  padding: 6px 2px 10px;
+}
+
 /* Kế thừa hoàn toàn kiểu nút chuẩn .btn-act.btn-flat.btn-xs.bnv-don-nut cạnh Dọn túi */
 .sth-bag-btn {
   white-space: nowrap;
@@ -501,33 +570,55 @@
 /* =========================================================================
    VIỀN LẤP LÁNH GỢI Ý MUA / BÁN TRONG TIỆM (.ui-trade) & TÚI ĐỒ (.bnv-tui)
    5 màu ngữ nghĩa: Đỏ (Giá rẻ), Xanh lá (Bán lời), Vàng kim (Đột phá/Nâng cấp),
-   Xanh lam (Hợp hệ tu), Tím lưu ly (Luyện chế cần). Không che icon hay số lượng.
+   Xanh lam (Hợp hệ tu), Tím lưu ly (Luyện chế cần).
+   Chạy hoàn toàn trên GPU (opacity + transform) với nhịp chậm mượt, nối vòng liền mạch.
    ========================================================================= */
-@keyframes sth-glow-pulse {
-  0%, 100% {
-    box-shadow:
-      0 0 0 2px var(--sth-hl-b),
-      0 0 7px 1px var(--sth-hl-g1),
-      inset 0 0 5px var(--sth-hl-in);
-  }
-  50% {
-    box-shadow:
-      0 0 0 2.5px var(--sth-hl-b2),
-      0 0 13px 2px var(--sth-hl-g2),
-      inset 0 0 8px var(--sth-hl-in2);
-  }
+@keyframes sth-halo-breathe {
+  0%, 100% { opacity: 0.24; }
+  50% { opacity: 0.86; }
 }
 
-@keyframes sth-tile-sheen {
-  0% { background-position: 180% 0%; }
-  45%, 100% { background-position: -80% 0%; }
+@keyframes sth-sheen-glide {
+  0% {
+    opacity: 0;
+    transform: translate3d(-135%, 0, 0) skewX(-24deg);
+  }
+  12% {
+    opacity: 0.72;
+  }
+  34% {
+    opacity: 0.72;
+  }
+  46% {
+    opacity: 0;
+    transform: translate3d(145%, 0, 0) skewX(-24deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(145%, 0, 0) skewX(-24deg);
+  }
 }
 
 [data-ui="item_tile"][data-sth-hl] {
   position: relative;
   border-color: var(--sth-hl-b) !important;
-  animation: sth-glow-pulse 2.2s ease-in-out infinite;
+  box-shadow:
+    0 0 0 2px var(--sth-hl-b),
+    inset 0 0 5px var(--sth-hl-in);
   z-index: 1;
+}
+
+[data-ui="item_tile"][data-sth-hl]::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px var(--sth-hl-b2),
+    0 0 11px 2px var(--sth-hl-g2);
+  will-change: opacity;
+  animation: sth-halo-breathe 5.8s ease-in-out infinite;
 }
 
 [data-ui="item_tile"][data-sth-hl]::after {
@@ -536,14 +627,15 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  clip-path: inset(0 round 2px);
   background: linear-gradient(
-    125deg,
-    transparent 30%,
-    var(--sth-hl-sheen, rgba(255, 255, 255, 0.42)) 48%,
-    transparent 66%
+    90deg,
+    transparent 0%,
+    var(--sth-hl-sheen, rgba(255, 255, 255, 0.42)) 50%,
+    transparent 100%
   );
-  background-size: 260% 100%;
-  animation: sth-tile-sheen 3.1s ease-in-out infinite;
+  will-change: transform, opacity;
+  animation: sth-sheen-glide 7.4s ease-in-out infinite;
 }
 
 [data-ui="item_tile"][data-sth-hl="buy_cheap"] {
@@ -597,9 +689,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-ui="item_tile"][data-sth-hl] {
+  [data-ui="item_tile"][data-sth-hl]::before {
     animation: none;
-    box-shadow: 0 0 0 2px var(--sth-hl-b), 0 0 6px var(--sth-hl-g1);
+    opacity: 0.55;
   }
   [data-ui="item_tile"][data-sth-hl]::after {
     display: none;

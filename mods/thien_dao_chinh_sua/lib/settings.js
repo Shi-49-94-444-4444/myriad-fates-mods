@@ -5,6 +5,16 @@ const KEY_GLOBAL = `mod:${MOD_ID}:global`;
 const KEY_SCOPE = `mod:${MOD_ID}:scope`; // 'run' | 'global'
 
 export const MULT_STEPS = [1, 2, 3, 4, 5, 10];
+export const FUNDS_MULT_STEPS = [
+  { value: 1, label: '×1' },
+  { value: 2, label: '×2' },
+  { value: 5, label: '×5' },
+  { value: 10, label: '×10' },
+  { value: 25, label: '×25' },
+  { value: 50, label: '×50' },
+  { value: 100, label: '×100' },
+  { value: 10000, label: 'Vô hạn' },
+];
 
 export function createDefaultSettings() {
   return {
@@ -16,11 +26,12 @@ export function createDefaultSettings() {
     bagVehicleMult: 1,
     caveStorageMult: 1,
     familiarBagMult: 1,
-    // 3. Rơi đồ tách 2 trục + hàng bán tại tiệm
+    // 3. Rơi đồ tách 2 trục + hàng bán & vốn thu mua tại tiệm
     lootQtyMult: 1,
     lootQualMult: 1,
     shopStockMult: 1,
     shopStockStack: false,
+    shopFundsMult: 1,
     // 4. Công tắc Đạo Luật
     breakthrough100: false,
     craftTop100: false,

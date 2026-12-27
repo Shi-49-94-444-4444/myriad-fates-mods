@@ -11,6 +11,7 @@ import {
   isSafeDropScaleItem,
   computeStackedPool,
   scaleEffectList,
+  scaleShopFundsBase,
 } from './economy_hooks.js';
 
 export function installBoot(tt, mod) {
@@ -210,6 +211,16 @@ export function installBoot(tt, mod) {
     });
   } catch (e) {
     mod.log('Không patch được tồn kho tiệm:', e?.message);
+  }
+
+  // Nhân vốn thu mua của mọi cửa hàng (trấn/thành/phường thị/kinh đô) theo cấu hình shopFundsMult
+  try {
+    mod.patch('core/encounter/shop/funds', 'shopFundsBase', (goc) => (ctx, slot, enc) => {
+      const orig = goc(ctx, slot, enc);
+      return scaleShopFundsBase(orig, runtime.cfg.shopFundsMult || 1);
+    });
+  } catch (e) {
+    mod.log('Không patch được vốn tiệm:', e?.message);
   }
 
   // =========================================================================

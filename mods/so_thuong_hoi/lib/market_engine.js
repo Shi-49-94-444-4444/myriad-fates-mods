@@ -5,6 +5,87 @@ const CORE_TRADE_KINDS = new Set(['kinh_do', 'thanh', 'tran', 'phuong_thi']);
 const EXTRA_TRADE_KINDS = new Set(['thon']);
 const TRIBE_TRADE_KINDS = new Set(['sao_huyet']);
 const GLUT_DECAY_BASE = 0.85;
+const DEFAULT_FUNDS_BY_KIND = { thon: 200, tran: 1000, thanh: 6000, kinh_do: 20000, phuong_thi: 6000 };
+const DEFAULT_FUNDS_OTHER = 1000;
+const VAN_BAO_FUNDS_MULT = 1.5;
+
+function scheduleMicroYield(fn) {
+  let cancelled = false;
+  if (typeof MessageChannel === 'function') {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => {
+      ch.port1.onmessage = null;
+      if (!cancelled) fn();
+    };
+    ch.port2.postMessage(null);
+    return () => {
+      cancelled = true;
+      try { ch.port1.onmessage = null; } catch {}
+    };
+  }
+  const t = setTimeout(() => {
+    if (!cancelled) fn();
+  }, 0);
+  return () => {
+    cancelled = true;
+    clearTimeout(t);
+  };
+}
+
+/**
+ * Tính chính xác thời gian di chuyển (đơn vị: năm) bằng đúng công thức core/world/travel.travelYears của game
+ * (tự tính đủ tọa kỵ/phương tiện, tốc độ cảnh giới, thân pháp, qua biển và bội số cước lực).
+ */
+export function estimateTravelYears(tt, toSlot, fromSlot = null) {
+  const baseCtx = tt?.game?.readCtx?.();
+  const world = tt?.game?.env?.world || baseCtx?.world;
+  if (!baseCtx?.run || !toSlot) return 0;
+  const src = fromSlot || baseCtx.run.viTri || baseCtx.noi || '';
+  if (!src || src === toSlot) return 0;
+
+  const travelMod = tt?.core?.['world/travel'];
+  if (travelMod?.travelYears) {
+    try {
+      const ctx = src === baseCtx.run.viTri
+        ? baseCtx
+        : { ...baseCtx, noi: src, run: { ...baseCtx.run, viTri: src } };
+      const yr = Number(travelMod.travelYears(ctx, toSlot));
+      if (Number.isFinite(yr) && yr >= 0) return yr;
+    } catch {}
+  }
+  if (world?.distance) {
+    try {
+      const dist = Math.max(0, Number(world.distance(src, toSlot)) || 0);
+      return dist > 0 ? Math.max(0.02, dist / 600) : 0;
+    } catch {}
+  }
+  return 0;
+}
+
+/**
+ * Định dạng thời gian đi đường dễ đọc tiếng Việt (bản gọn cho nút bấm và bản đầy đủ cho hộp xác nhận).
+ */
+export function formatTravelTime(years, { compact = false } = {}) {
+  const y = Number(years) || 0;
+  if (y <= 0) return 'Tại chỗ';
+  if (y < 1 / 12) {
+    const days = Math.max(1, Math.round(y * 360));
+    return compact ? `${days} ngày` : `khoảng ${days} ngày`;
+  }
+  const totalMonths = Math.max(1, Math.round(y * 12));
+  if (totalMonths < 12) {
+    return compact ? `${totalMonths} tháng` : `khoảng ${totalMonths} tháng`;
+  }
+  const fullYears = Math.floor(totalMonths / 12);
+  const remMonths = totalMonths % 12;
+  if (compact) {
+    if (remMonths === 0) return `${fullYears} năm`;
+    const dec = Number((totalMonths / 12).toFixed(1)).toString().replace('.', ',');
+    return `${dec} năm`;
+  }
+  if (remMonths === 0) return `khoảng ${fullYears} năm`;
+  return `khoảng ${fullYears} năm ${remMonths} tháng`;
+}
 
 const NATION_NAMES = {
   ung: 'Đại Ung',
@@ -142,9 +223,66 @@ function readFixedShopOffers(enc) {
   return list;
 }
 
+function readShopPolicy(enc, content) {
+  const choices = Array.isArray(enc?.choices) ? enc.choices : [];
+  let hasMua = false;
+  let hasDoi = false;
+  for (const ch of choices) {
+    for (const eff of ch?.effects || []) {
+      if (eff?.mua !== undefined) hasMua = true;
+      if (eff?.doi !== undefined) hasDoi = true;
+    }
+  }
+  const currency = enc?.don_vi || (!hasMua && hasDoi ? 'cong_hien' : 'linh_thach');
+  const tm = enc?.thu_mua;
+  const kind = tm === false || currency === 'cong_hien'
+    ? false
+    : (tm?.kieu ?? (enc?.tien_ich ? 'chuyen' : false));
+  const specialty = new Set(Array.isArray(tm?.loai) ? tm.loai : []);
+
+  if (kind === 'chuyen') {
+    for (const k of enc?.ke_hang || []) {
+      if (k?.loai) specialty.add(k.loai);
+    }
+    for (const ch of choices) {
+      for (const eff of ch?.effects || []) {
+        if (!eff || eff.if !== undefined) continue;
+        if (eff.mua !== undefined) {
+          const id = typeof eff.mua === 'string' ? eff.mua : eff.mua?.id;
+          const it = id ? content?.items?.get?.(id) : null;
+          if (it?.loai) specialty.add(it.loai);
+        }
+        if (eff.ban !== undefined) {
+          const id = typeof eff.ban === 'string' ? eff.ban : eff.ban?.id;
+          const it = id ? content?.items?.get?.(id) : null;
+          if (it?.loai) specialty.add(it.loai);
+        }
+        if (eff.ban_dac_san !== undefined) specialty.add('dac_san');
+        if (eff.ban_loai !== undefined) {
+          const bl = eff.ban_loai;
+          for (const l of [bl.loai ?? []].flat()) if (l) specialty.add(l);
+          for (const id of [bl.id ?? []].flat()) {
+            const it = id ? content?.items?.get?.(id) : null;
+            if (it?.loai) specialty.add(it.loai);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    kind,
+    currency,
+    specialty,
+    offRate: Number(tm?.he_so_trai_nghe) || 0.8,
+    explicit: tm !== undefined || Array.isArray(enc?.ke_hang),
+    isVanBao: String(enc?.id || '').startsWith('ev.van_bao_phan_hoi'),
+  };
+}
+
 /**
  * Dựng chỉ mục tĩnh cho toàn bộ content 1 lần duy nhất:
- * lọc ~30 tiệm thật (kể cả chợ yêu tộc), lập bảng hàng cố định, danh sách đặc sản và bảng hệ số quốc gia.
+ * lọc ~30 tiệm thật (kể cả chợ yêu tộc), lập bảng hàng cố định, chính sách thu mua, danh sách đặc sản và bảng hệ số quốc gia.
  */
 function getContentIndex(content) {
   if (!content || typeof content !== 'object') {
@@ -152,6 +290,7 @@ function getContentIndex(content) {
       shopEncs: [],
       fixedOffersByEnc: new Map(),
       encIdsByFixedItem: new Map(),
+      shopPolicyByEnc: new Map(),
       tradeSpecialties: [],
       nationSellMax: {},
       discountBuyNations: {},
@@ -167,12 +306,14 @@ function getContentIndex(content) {
   const shopEncs = [];
   const fixedOffersByEnc = new Map();
   const encIdsByFixedItem = new Map();
+  const shopPolicyByEnc = new Map();
 
   for (const d of rawEncs) {
     if (!d || d.kind !== 'cua_hang' || !d.tien_ich || d.an || d.mat_bi || d.bien_co || d.qua_cua || d.quy_thi) continue;
     if (d.phu_de !== undefined || d.noi_con !== undefined || d.dia_diem === false || d.id === 'ev.manor_specialties') continue;
     if (d.giao_dien === 'dau_gia' || d.giao_dien === 'lua_chon') continue;
     shopEncs.push(d);
+    shopPolicyByEnc.set(d.id, readShopPolicy(d, content));
 
     const offers = readFixedShopOffers(d);
     fixedOffersByEnc.set(d.id, offers);
@@ -223,7 +364,7 @@ function getContentIndex(content) {
     }
   }
 
-  const idx = { shopEncs, fixedOffersByEnc, encIdsByFixedItem, tradeSpecialties, nationSellMax, discountBuyNations };
+  const idx = { shopEncs, fixedOffersByEnc, encIdsByFixedItem, shopPolicyByEnc, tradeSpecialties, nationSellMax, discountBuyNations };
   contentIndexCache.set(content, idx);
   return idx;
 }
@@ -350,14 +491,123 @@ export function getSeaBlockReason(tt, baseCtx, fromSlot, toSlot) {
   return '';
 }
 
+function buildShopFundsSig(run) {
+  if (!run) return '';
+  let sum = 0;
+  let cnt = 0;
+  for (const rec of Object.values(run.shopFunds || {})) {
+    cnt += 1;
+    sum += Math.round(Number(rec?.value) || 0);
+  }
+  const tdcs = run.modData?.thien_dao_chinh_sua?.cfg || run.modData?.thien_dao_chinh_sua || {};
+  const liveFundsMult = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('mod:thien_dao_chinh_sua:global') || 'null');
+      return Number(tdcs.shopFundsMult ?? raw?.shopFundsMult ?? 1) || 1;
+    } catch {
+      return Number(tdcs.shopFundsMult ?? 1) || 1;
+    }
+  })();
+  return `${Math.floor((Number(run.nam) || 1000) * 4)}|${cnt}|${sum}|${liveFundsMult}`;
+}
+
+function getShopFundsAt(tt, baseCtx, slotId, encId, placeKind) {
+  const fundsMod = tt?.core?.['encounter/shop/funds'];
+  if (fundsMod?.shopFundsAt) {
+    try {
+      const v = Number(fundsMod.shopFundsAt(baseCtx, slotId, encId));
+      if (Number.isFinite(v) && v >= 0) return Math.round(v);
+    } catch {}
+  }
+  const base = DEFAULT_FUNDS_BY_KIND[placeKind] ?? DEFAULT_FUNDS_OTHER;
+  return Math.round(base * (String(encId || '').startsWith('ev.van_bao_phan_hoi') ? VAN_BAO_FUNDS_MULT : 1));
+}
+
+function pickBestBuyerAtCity(city, itemKind, rawPrice, enforceStrictPolicy = true) {
+  if (!city || rawPrice <= 0) return null;
+  const buyers = city.buyerShops;
+  if (!buyers || !buyers.length) {
+    // Fallback an toàn cho môi trường giả lập đơn giản không có danh sách tiệm
+    if (city.hasShops) return null;
+    const funds = city.maxFunds || DEFAULT_FUNDS_BY_KIND[city.kind] || DEFAULT_FUNDS_OTHER;
+    return {
+      encId: '',
+      shopName: city.name,
+      funds,
+      rate: 1,
+      offTrade: false,
+      effectivePrice: Math.round(rawPrice),
+      affordable: funds >= Math.round(rawPrice),
+      maxUnits: Math.floor(funds / Math.max(1, Math.round(rawPrice))),
+    };
+  }
+
+  let bestAff = null;
+  let bestAny = null;
+  for (const sh of buyers) {
+    const pol = sh.policy;
+    if (!pol || !pol.kind) continue;
+    const useStrict = enforceStrictPolicy || pol.explicit;
+    if (pol.kind === 'dung_nghe' && !pol.specialty.has(itemKind)) continue;
+    const offTrade = useStrict && pol.kind === 'chuyen' && !pol.specialty.has(itemKind);
+    const rate = offTrade ? pol.offRate : 1;
+    const effectivePrice = Math.max(1, Math.round(rawPrice * rate));
+    const affordable = sh.funds >= effectivePrice;
+    const cand = {
+      encId: sh.encId,
+      shopName: sh.shopName,
+      funds: sh.funds,
+      rate,
+      offTrade,
+      effectivePrice,
+      affordable,
+      maxUnits: affordable ? Math.floor(sh.funds / effectivePrice) : 0,
+    };
+    if (
+      !bestAny ||
+      cand.effectivePrice > bestAny.effectivePrice ||
+      (cand.effectivePrice === bestAny.effectivePrice && cand.funds > bestAny.funds)
+    ) {
+      bestAny = cand;
+    }
+    if (
+      affordable &&
+      (!bestAff ||
+        cand.effectivePrice > bestAff.effectivePrice ||
+        (cand.effectivePrice === bestAff.effectivePrice && cand.funds > bestAff.funds))
+    ) {
+      bestAff = cand;
+    }
+  }
+  return bestAff || bestAny;
+}
+
+/**
+ * Seam công khai kiểm tra cửa hàng thu mua tốt nhất, vốn còn lại và sức mua tối đa cho 1 vật phẩm tại 1 điểm.
+ */
+export function getCityBuyerForItem(tt, baseCtx, slotId, itemId, rawUnitPrice) {
+  const world = tt?.game?.env?.world || baseCtx?.world;
+  const content = tt?.content || baseCtx?.content;
+  if (!world || !content || !baseCtx?.run || !slotId || !itemId) return null;
+  const item = content.items?.get?.(itemId);
+  if (!item) return null;
+  const cities = collectTradingCities(tt, baseCtx, world, content);
+  const city = cities.find((c) => c.slot === slotId);
+  if (!city) return null;
+  const enforceStrict = Boolean(tt?.core?.['encounter/shop/funds']);
+  return pickBestBuyerAtCity(city, item.loai, rawUnitPrice, enforceStrict);
+}
+
 function collectTradingCities(tt, baseCtx, world, content) {
   const wIdx = getWorldIndex(tt, baseCtx, world, content);
+  const cIdx = getContentIndex(content);
   const run = baseCtx?.run;
   const curSlot = run?.viTri || baseCtx?.noi || '';
   const curLand = typeof world?.tho === 'function' && curSlot ? world.tho(curSlot) : '';
   const curRealm = run?.nhanVat?.canhGioi ?? 0;
+  const fundsSig = buildShopFundsSig(run);
   const citiesKey = run
-    ? `${curLand}|${curRealm >= 2 ? 1 : 0}|${run.vungDaMo?.length ?? 0}|${run.daKhamPha?.length ?? 0}`
+    ? `${curLand}|${curRealm >= 2 ? 1 : 0}|${run.vungDaMo?.length ?? 0}|${run.daKhamPha?.length ?? 0}|${fundsSig}`
     : '';
 
   if (citiesKey && lastCitiesCache.key === citiesKey && lastCitiesCache.world === world && lastCitiesCache.list) {
@@ -379,11 +629,34 @@ function collectTradingCities(tt, baseCtx, world, content) {
   const list = wIdx.staticCities.map((c) => {
     const unlocked = isSlotUnlocked(tt, baseCtx, c.slot);
     const seaBlock = seaFor(c);
+    const encs = wIdx.shopsBySlot.get(c.slot) || [];
+    const buyerShops = [];
+    let maxFunds = 0;
+    let richestShopName = '';
+    for (const enc of encs) {
+      const pol = cIdx.shopPolicyByEnc.get(enc.id);
+      if (!pol || !pol.kind) continue;
+      const funds = getShopFundsAt(tt, baseCtx, c.slot, enc.id, c.kind);
+      const shopName = formatShopTitle(enc, c.name);
+      buyerShops.push({ encId: enc.id, shopName, funds, policy: pol });
+      if (funds > maxFunds) {
+        maxFunds = funds;
+        richestShopName = shopName;
+      }
+    }
+    buyerShops.sort((a, b) => b.funds - a.funds);
+    if (!buyerShops.length && !encs.length) {
+      maxFunds = DEFAULT_FUNDS_BY_KIND[c.kind] ?? DEFAULT_FUNDS_OTHER;
+    }
     return {
       ...c,
       unlocked,
       seaBlock,
       reachable: unlocked && !seaBlock,
+      hasShops: encs.length > 0,
+      buyerShops,
+      maxFunds,
+      richestShopName,
     };
   });
   if (citiesKey) {
@@ -448,10 +721,10 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
     try { return world.info?.(slotId)?.ten || slotId; } catch { return slotId; }
   })();
 
+  let placeKind = '';
+  try { placeKind = world.info?.(slotId)?.diaDanh?.loai || ''; } catch {}
   let shopEncs = wIdx.shopsBySlot.get(slotId);
   if (!shopEncs) {
-    let placeKind = '';
-    try { placeKind = world.info?.(slotId)?.diaDanh?.loai || ''; } catch {}
     shopEncs = matchShopEncsForSlot(tt, baseCtx, world, slotId, placeKind, cIdx.shopEncs);
   }
 
@@ -514,11 +787,15 @@ export function inspectCityShops(tt, slotId, externalCtx = null) {
           b.grade - a.grade ||
           a.itemName.localeCompare(b.itemName, 'vi'),
       );
+      const pol = cIdx.shopPolicyByEnc.get(enc.id);
+      const shopFunds = pol?.kind ? getShopFundsAt(tt, baseCtx, slotId, enc.id, placeKind) : 0;
       shops.push({
         encId: enc.id,
         shopName,
         slot: slotId,
         cityName,
+        shopFunds,
+        policyKind: pol?.kind || false,
         items,
       });
     }
@@ -647,6 +924,7 @@ function buildItemSellKey(run) {
     (run.nhanVat?.canhGioi ?? 0) >= 2 ? 1 : 0,
     run.vungDaMo?.length ?? 0,
     run.daKhamPha?.length ?? 0,
+    buildShopFundsSig(run),
   ].join('|');
 }
 
@@ -665,7 +943,7 @@ export function buildRouteMemoKey(run) {
       for (const v of Object.values(nc.daMuaStack)) boughtSig += Number(v) || 0;
     }
   }
-  const tdcs = run.modData?.thien_dao_chinh_sua || {};
+  const tdcs = run.modData?.thien_dao_chinh_sua?.cfg || run.modData?.thien_dao_chinh_sua || {};
   const glutCount = Object.keys(run.tradeGlut || {}).length;
   return [
     run.seed ?? 0,
@@ -677,6 +955,7 @@ export function buildRouteMemoKey(run) {
     glutCount,
     tdcs.shopStockMult ?? 1,
     tdcs.shopStockStack ? 1 : 0,
+    buildShopFundsSig(run),
   ].join('|');
 }
 
@@ -705,8 +984,10 @@ function buildRouteObject({
   buyListing,
   sellCity,
   sellPrice,
+  sellBuyer = null,
   altOpenCity,
   altOpenSellPrice,
+  altOpenBuyer = null,
 }) {
   const profitPerUnit = Math.round(sellPrice - buyPrice);
   if (profitPerUnit <= 0) return null;
@@ -715,6 +996,8 @@ function buildRouteObject({
   const profitPer100Dist = Number(((profitPerUnit / dist) * 100).toFixed(1));
   const seaBetween = buyCity.land !== sellCity.land ? getSeaBlockReason(tt, baseCtx, buyCity.slot, sellCity.slot) : '';
   const hasAlt = Boolean(altOpenCity && altOpenCity.slot !== sellCity.slot && altOpenSellPrice > buyPrice);
+  const sellShopFunds = sellBuyer ? sellBuyer.funds : (sellCity.maxFunds || 0);
+  const sellMaxUnits = sellShopFunds > 0 ? Math.floor(sellShopFunds / Math.max(1, Math.round(sellPrice))) : 0;
 
   return {
     itemId: item.id,
@@ -739,9 +1022,15 @@ function buildRouteObject({
     toUnlocked: sellCity.unlocked,
     toSeaBlock: sellCity.seaBlock || seaBetween,
     toReachable: sellCity.reachable && !seaBetween,
+    sellShopName: sellBuyer?.shopName || sellCity.richestShopName || '',
+    sellShopFunds,
+    sellMaxUnits,
+    sellOffTrade: !!sellBuyer?.offTrade,
     altOpenToSlot: hasAlt ? altOpenCity.slot : '',
     altOpenToName: hasAlt ? altOpenCity.name : '',
     altOpenSellPrice: hasAlt ? Math.round(altOpenSellPrice) : 0,
+    altOpenShopName: hasAlt ? (altOpenBuyer?.shopName || altOpenCity.richestShopName || '') : '',
+    altOpenShopFunds: hasAlt ? (altOpenBuyer?.funds ?? altOpenCity.maxFunds ?? 0) : 0,
     buyPrice: Math.round(buyPrice),
     sellPrice: Math.round(sellPrice),
     profitPerUnit,
@@ -987,19 +1276,35 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
 
   if (!Number.isFinite(minBuyAnyAll)) return;
 
-  let maxSellTribeAll = 0;
-  let bestSellTribeAll = null;
-  let maxSellTribeOpen = 0;
-  let bestSellTribeOpen = null;
+  const enforceStrict = Boolean(sc.tt?.core?.['encounter/shop/funds']);
+  const minAffordableBuy = Math.min(minBuyAnyAll, minBuyHumanAll);
+  const evalSellAtCity = (city) => {
+    // Tỉa sớm nếu tổng vốn lớn nhất tại thành nhỏ hơn hẳn giá mua (không thể bán có lời!)
+    if (city.maxFunds > 0 && city.maxFunds < minAffordableBuy) return null;
+    const raw = sellAt(city.slot, item.gia);
+    if (raw <= 0) return null;
+    const buyer = pickBestBuyerAtCity(city, item.loai, raw, enforceStrict);
+    if (!buyer || !buyer.affordable) return null;
+    return { city, price: buyer.effectivePrice, buyer };
+  };
+
+  let bestTribeAll = null;
+  let bestTribeOpen = null;
   for (const sl of sc.tribeCities) {
-    const sp = sellAt(sl.slot, item.gia);
-    if (sp > maxSellTribeAll || (sp === maxSellTribeAll && sl.reachable && !bestSellTribeAll?.reachable)) {
-      maxSellTribeAll = sp;
-      bestSellTribeAll = sl;
+    const hit = evalSellAtCity(sl);
+    if (!hit) continue;
+    if (
+      !bestTribeAll ||
+      hit.price > bestTribeAll.price ||
+      (hit.price === bestTribeAll.price && (hit.buyer.funds > bestTribeAll.buyer.funds || (sl.reachable && !bestTribeAll.city.reachable)))
+    ) {
+      bestTribeAll = hit;
     }
-    if (sl.reachable && sp > maxSellTribeOpen) {
-      maxSellTribeOpen = sp;
-      bestSellTribeOpen = sl;
+    if (
+      sl.reachable &&
+      (!bestTribeOpen || hit.price > bestTribeOpen.price || (hit.price === bestTribeOpen.price && hit.buyer.funds > bestTribeOpen.buyer.funds))
+    ) {
+      bestTribeOpen = hit;
     }
   }
 
@@ -1007,33 +1312,42 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
   const maxHumanFactor = item.loai === 'dac_san' ? 4.8 : (0.50 * (natSpec?.mult ?? 1) * 1.22 * 1.16);
   const humanCeiling = item.gia * maxHumanFactor;
 
-  let maxSellHumanAll = 0;
-  let bestSellHumanAll = null;
-  let maxSellHumanOpen = 0;
-  let bestSellHumanOpen = null;
+  let bestHumanAll = null;
+  let bestHumanOpen = null;
 
-  if (humanCeiling > Math.min(minBuyAnyAll, minBuyHumanAll)) {
+  if (humanCeiling > minAffordableBuy) {
     const hasStrictBonusNation = Boolean(natSpec && natSpec.mult > 1.05 && sc.humanByNation.size > 1);
     const scanPool = hasStrictBonusNation
       ? [...new Set([...natSpec.nations.flatMap((n) => sc.humanByNation.get(n) || []), ...sc.openHumanCities])]
       : sc.humanCities;
 
     for (const sl of scanPool) {
-      const sp = sellAt(sl.slot, item.gia);
-      if (sp > maxSellHumanAll || (sp === maxSellHumanAll && sl.reachable && !bestSellHumanAll?.reachable)) {
-        maxSellHumanAll = sp;
-        bestSellHumanAll = sl;
+      const hit = evalSellAtCity(sl);
+      if (!hit) continue;
+      if (
+        !bestHumanAll ||
+        hit.price > bestHumanAll.price ||
+        (hit.price === bestHumanAll.price && (hit.buyer.funds > bestHumanAll.buyer.funds || (sl.reachable && !bestHumanAll.city.reachable)))
+      ) {
+        bestHumanAll = hit;
       }
-      if (sl.reachable && sp > maxSellHumanOpen) {
-        maxSellHumanOpen = sp;
-        bestSellHumanOpen = sl;
+      if (
+        sl.reachable &&
+        (!bestHumanOpen || hit.price > bestHumanOpen.price || (hit.price === bestHumanOpen.price && hit.buyer.funds > bestHumanOpen.buyer.funds))
+      ) {
+        bestHumanOpen = hit;
       }
     }
   }
 
-  if (bestSellHumanAll && maxSellHumanAll > minBuyHumanAll && candBuyHumanAll.length) {
+  const maxSellHumanAll = bestHumanAll?.price || 0;
+  const maxSellHumanOpen = bestHumanOpen?.price || 0;
+  const maxSellTribeAll = bestTribeAll?.price || 0;
+  const maxSellTribeOpen = bestTribeOpen?.price || 0;
+
+  if (bestHumanAll && maxSellHumanAll > minBuyHumanAll && candBuyHumanAll.length) {
     const buyPick = pickBestSellerWithStock(candBuyHumanAll, sc.baseCtx, rules, phongTho, item);
-    if (buyPick && buyPick.city.slot !== bestSellHumanAll.slot && maxSellHumanAll > buyPick.buyPrice) {
+    if (buyPick && buyPick.city.slot !== bestHumanAll.city.slot && maxSellHumanAll > buyPick.buyPrice) {
       const r = buildRouteObject({
         tt: sc.tt,
         baseCtx: sc.baseCtx,
@@ -1042,18 +1356,20 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
         buyCity: buyPick.city,
         buyPrice: buyPick.buyPrice,
         buyListing: buyPick.listing,
-        sellCity: bestSellHumanAll,
+        sellCity: bestHumanAll.city,
         sellPrice: maxSellHumanAll,
-        altOpenCity: bestSellHumanOpen,
+        sellBuyer: bestHumanAll.buyer,
+        altOpenCity: bestHumanOpen?.city || null,
         altOpenSellPrice: maxSellHumanOpen,
+        altOpenBuyer: bestHumanOpen?.buyer || null,
       });
       if (r) sc.humanAll.push(r);
     }
   }
 
-  if (bestSellHumanOpen && maxSellHumanOpen > minBuyHumanOpen && candBuyHumanOpen.length) {
+  if (bestHumanOpen && maxSellHumanOpen > minBuyHumanOpen && candBuyHumanOpen.length) {
     const buyPick = pickBestSellerWithStock(candBuyHumanOpen, sc.baseCtx, rules, phongTho, item);
-    if (buyPick && buyPick.city.slot !== bestSellHumanOpen.slot && maxSellHumanOpen > buyPick.buyPrice) {
+    if (buyPick && buyPick.city.slot !== bestHumanOpen.city.slot && maxSellHumanOpen > buyPick.buyPrice) {
       const r = buildRouteObject({
         tt: sc.tt,
         baseCtx: sc.baseCtx,
@@ -1062,8 +1378,9 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
         buyCity: buyPick.city,
         buyPrice: buyPick.buyPrice,
         buyListing: buyPick.listing,
-        sellCity: bestSellHumanOpen,
+        sellCity: bestHumanOpen.city,
         sellPrice: maxSellHumanOpen,
+        sellBuyer: bestHumanOpen.buyer,
         altOpenCity: null,
         altOpenSellPrice: 0,
       });
@@ -1071,14 +1388,14 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
     }
   }
 
-  const bestSellAnyAll = maxSellTribeAll > maxSellHumanAll ? bestSellTribeAll : bestSellHumanAll;
-  const maxSellAnyAll = Math.max(maxSellTribeAll, maxSellHumanAll);
-  const bestSellAnyOpen = maxSellTribeOpen > maxSellHumanOpen ? bestSellTribeOpen : bestSellHumanOpen;
-  const maxSellAnyOpen = Math.max(maxSellTribeOpen, maxSellHumanOpen);
+  const bestAnyAll = maxSellTribeAll > maxSellHumanAll ? bestTribeAll : bestHumanAll;
+  const maxSellAnyAll = bestAnyAll?.price || 0;
+  const bestAnyOpen = maxSellTribeOpen > maxSellHumanOpen ? bestTribeOpen : bestHumanOpen;
+  const maxSellAnyOpen = bestAnyOpen?.price || 0;
 
-  if (bestSellAnyAll && maxSellAnyAll > minBuyAnyAll && candBuyAnyAll.length) {
+  if (bestAnyAll && maxSellAnyAll > minBuyAnyAll && candBuyAnyAll.length) {
     const buyPick = pickBestSellerWithStock(candBuyAnyAll, sc.baseCtx, rules, phongTho, item);
-    if (buyPick && buyPick.city.slot !== bestSellAnyAll.slot && maxSellAnyAll > buyPick.buyPrice) {
+    if (buyPick && buyPick.city.slot !== bestAnyAll.city.slot && maxSellAnyAll > buyPick.buyPrice) {
       const r = buildRouteObject({
         tt: sc.tt,
         baseCtx: sc.baseCtx,
@@ -1087,18 +1404,20 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
         buyCity: buyPick.city,
         buyPrice: buyPick.buyPrice,
         buyListing: buyPick.listing,
-        sellCity: bestSellAnyAll,
+        sellCity: bestAnyAll.city,
         sellPrice: maxSellAnyAll,
-        altOpenCity: bestSellAnyOpen,
+        sellBuyer: bestAnyAll.buyer,
+        altOpenCity: bestAnyOpen?.city || null,
         altOpenSellPrice: maxSellAnyOpen,
+        altOpenBuyer: bestAnyOpen?.buyer || null,
       });
       if (r) sc.anyAll.push(r);
     }
   }
 
-  if (bestSellAnyOpen && maxSellAnyOpen > minBuyAnyOpen && candBuyAnyOpen.length) {
+  if (bestAnyOpen && maxSellAnyOpen > minBuyAnyOpen && candBuyAnyOpen.length) {
     const buyPick = pickBestSellerWithStock(candBuyAnyOpen, sc.baseCtx, rules, phongTho, item);
-    if (buyPick && buyPick.city.slot !== bestSellAnyOpen.slot && maxSellAnyOpen > buyPick.buyPrice) {
+    if (buyPick && buyPick.city.slot !== bestAnyOpen.city.slot && maxSellAnyOpen > buyPick.buyPrice) {
       const r = buildRouteObject({
         tt: sc.tt,
         baseCtx: sc.baseCtx,
@@ -1107,8 +1426,9 @@ function scanOneItemForRoutes(sc, itemId, rawSellers) {
         buyCity: buyPick.city,
         buyPrice: buyPick.buyPrice,
         buyListing: buyPick.listing,
-        sellCity: bestSellAnyOpen,
+        sellCity: bestAnyOpen.city,
         sellPrice: maxSellAnyOpen,
+        sellBuyer: bestAnyOpen.buyer,
         altOpenCity: null,
         altOpenSellPrice: 0,
       });
@@ -1383,15 +1703,16 @@ export function startFullRouteScan(tt, onProgress, onDone) {
     return job;
   };
 
-  const SLICE_MS = 6;
+  const SLICE_MS = 10;
+  let cancelSlice = null;
   const step = () => {
-    timer = null;
+    cancelSlice = null;
     if (cancelled) return;
     const curJob = ensureJob();
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const elapsed = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
 
-    // Pha 1: quét kệ động từng tiệm một (mỗi lát <= 6ms, không bao giờ khựng 48ms như gom cả kinh đô!)
+    // Pha 1: quét kệ động từng tiệm một (mỗi lát <= 10ms, nhường tức thì bằng MessageChannel không bị kẹp 4ms!)
     if (curJob.buildShelfList && curJob.shelfIdx < curJob.shelfTasks.length) {
       while (curJob.shelfIdx < curJob.shelfTasks.length && elapsed() < SLICE_MS) {
         const task = curJob.shelfTasks[curJob.shelfIdx];
@@ -1403,7 +1724,7 @@ export function startFullRouteScan(tt, onProgress, onDone) {
         if (curJob.yearKey) lastShelfCache = { key: curJob.yearKey, world: curJob.world, map: curJob.shelfMap };
       }
       emitProgress((curJob.shelfIdx / Math.max(1, curJob.shelfTasks.length)) * 24);
-      timer = setTimeout(step, 0);
+      cancelSlice = scheduleMicroYield(step);
       return;
     }
 
@@ -1412,7 +1733,7 @@ export function startFullRouteScan(tt, onProgress, onDone) {
       curJob.itemEntries = [...sellersByItem.entries()];
     }
 
-    // Pha 2: quét giá đáy/đỉnh từng món trong khung 6ms
+    // Pha 2: quét giá đáy/đỉnh từng món trong khung 10ms
     while (curJob.itemIdx < curJob.itemEntries.length && elapsed() < SLICE_MS) {
       const [itemId, rawSellers] = curJob.itemEntries[curJob.itemIdx];
       scanOneItemForRoutes(curJob.sc, itemId, rawSellers);
@@ -1421,7 +1742,7 @@ export function startFullRouteScan(tt, onProgress, onDone) {
 
     if (curJob.itemIdx < curJob.itemEntries.length) {
       emitProgress(24 + (curJob.itemIdx / Math.max(1, curJob.itemEntries.length)) * 74);
-      timer = setTimeout(step, 0);
+      cancelSlice = scheduleMicroYield(step);
       return;
     }
 
@@ -1441,6 +1762,8 @@ export function startFullRouteScan(tt, onProgress, onDone) {
     cancelled = true;
     try { cancelDefer?.(); } catch {}
     cancelDefer = null;
+    try { cancelSlice?.(); } catch {}
+    cancelSlice = null;
     if (timer) {
       clearTimeout(timer);
       timer = null;
@@ -1448,7 +1771,7 @@ export function startFullRouteScan(tt, onProgress, onDone) {
   };
 }
 
-function getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item) {
+function getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCitiesSorted, tribeCities, item, enforceStrict = true) {
   const sellKey = buildItemSellKey(baseCtx.run);
   if (lastItemSellCache.key !== sellKey || lastItemSellCache.world !== world) {
     lastItemSellCache = { key: sellKey, world, map: new Map() };
@@ -1462,70 +1785,314 @@ function getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribe
     return phongTho?.giaBan ? safeCall(() => phongTho.giaBan(ctxScratch, item.id), Math.round(item.gia * 0.5)) : Math.round(item.gia * 0.5);
   };
 
+  // Sàn vốn tối thiểu: nếu thành có maxFunds < 25% giá gốc thì chắc chắn không đủ vốn mua nổi 1 món -> dừng sớm cực nhanh!
+  const minFundsFloor = Math.floor((Number(item.gia) || 0) * 0.25);
+
   let bestHuman = null;
   let bestHumanPrice = 0;
+  let bestHumanBuyer = null;
   let minHumanSell = Infinity;
   let openHuman = null;
   let openHumanPrice = 0;
-  for (const c of humanCities) {
-    const sp = sellAt(c.slot);
+  let openHumanBuyer = null;
+
+  // Lưu thêm ứng viên giàu vốn (>= 6.000 LT và >= 20.000 LT) để tính lời thực khi bán lô lớn (vd x492) & xếp theo vốn cao!
+  let richHuman = null;
+  let richHumanPrice = 0;
+  let richHumanBuyer = null;
+  let openRichHuman = null;
+  let openRichHumanPrice = 0;
+  let openRichHumanBuyer = null;
+
+  let topCapHuman = null;
+  let topCapHumanPrice = 0;
+  let topCapHumanBuyer = null;
+  let openTopCapHuman = null;
+  let openTopCapHumanPrice = 0;
+  let openTopCapHumanBuyer = null;
+
+  const betterPrice = (p, f, c, curP, curF, curC) =>
+    p > curP || (p === curP && (f > curF || (f === curF && c.reachable && !curC?.reachable)));
+
+  const betterRich = (p, f, c, curP, curF, curC) => {
+    if (!curC) return true;
+    // Cùng nhóm vốn lớn (>= 20k hoặc >= 6k) thì chọn giá cao hơn; khác bậc vốn thì chọn vốn lớn hơn
+    const tierNew = f >= 20000 ? 3 : f >= 6000 ? 2 : f >= 1000 ? 1 : 0;
+    const tierOld = curF >= 20000 ? 3 : curF >= 6000 ? 2 : curF >= 1000 ? 1 : 0;
+    if (tierNew !== tierOld) return tierNew > tierOld;
+    return p > curP || (p === curP && f > curF);
+  };
+
+  for (const c of humanCitiesSorted) {
+    if (c.maxFunds > 0 && c.maxFunds < minFundsFloor) break;
+    const raw = sellAt(c.slot);
+    if (raw <= 0) continue;
+    const buyer = pickBestBuyerAtCity(c, item.loai, raw, enforceStrict);
+    if (!buyer || !buyer.affordable) continue;
+
+    const sp = buyer.effectivePrice;
+    const funds = buyer.funds;
     if (sp > 0 && sp < minHumanSell) minHumanSell = sp;
-    if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
+
+    if (betterPrice(sp, funds, c, bestHumanPrice, bestHumanBuyer?.funds || 0, bestHuman)) {
       bestHumanPrice = sp;
       bestHuman = c;
+      bestHumanBuyer = buyer;
     }
-    if (c.reachable && sp > openHumanPrice) {
-      openHumanPrice = sp;
-      openHuman = c;
+    if (betterRich(sp, funds, c, richHumanPrice, richHumanBuyer?.funds || 0, richHuman)) {
+      richHumanPrice = sp;
+      richHuman = c;
+      richHumanBuyer = buyer;
+    }
+    if (funds >= 6000 && (!topCapHuman || funds > (topCapHumanBuyer?.funds || 0) || (funds === (topCapHumanBuyer?.funds || 0) && sp > topCapHumanPrice))) {
+      topCapHuman = c;
+      topCapHumanPrice = sp;
+      topCapHumanBuyer = buyer;
+    }
+
+    if (c.reachable) {
+      if (betterPrice(sp, funds, c, openHumanPrice, openHumanBuyer?.funds || 0, openHuman)) {
+        openHumanPrice = sp;
+        openHuman = c;
+        openHumanBuyer = buyer;
+      }
+      if (betterRich(sp, funds, c, openRichHumanPrice, openRichHumanBuyer?.funds || 0, openRichHuman)) {
+        openRichHumanPrice = sp;
+        openRichHuman = c;
+        openRichHumanBuyer = buyer;
+      }
+      if (funds >= 6000 && (!openTopCapHuman || funds > (openTopCapHumanBuyer?.funds || 0) || (funds === (openTopCapHumanBuyer?.funds || 0) && sp > openTopCapHumanPrice))) {
+        openTopCapHuman = c;
+        openTopCapHumanPrice = sp;
+        openTopCapHumanBuyer = buyer;
+      }
     }
   }
 
   let bestTribe = null;
   let bestTribePrice = 0;
+  let bestTribeBuyer = null;
   let openTribe = null;
   let openTribePrice = 0;
+  let openTribeBuyer = null;
   for (const c of tribeCities) {
-    const sp = sellAt(c.slot);
-    if (sp > bestTribePrice || (sp === bestTribePrice && c.reachable && !bestTribe?.reachable)) {
+    if (c.maxFunds > 0 && c.maxFunds < minFundsFloor) continue;
+    const raw = sellAt(c.slot);
+    if (raw <= 0) continue;
+    const buyer = pickBestBuyerAtCity(c, item.loai, raw, enforceStrict);
+    if (!buyer || !buyer.affordable) continue;
+    const sp = buyer.effectivePrice;
+    const funds = buyer.funds;
+    if (betterPrice(sp, funds, c, bestTribePrice, bestTribeBuyer?.funds || 0, bestTribe)) {
       bestTribePrice = sp;
       bestTribe = c;
+      bestTribeBuyer = buyer;
     }
-    if (c.reachable && sp > openTribePrice) {
+    if (c.reachable && betterPrice(sp, funds, c, openTribePrice, openTribeBuyer?.funds || 0, openTribe)) {
       openTribePrice = sp;
       openTribe = c;
+      openTribeBuyer = buyer;
     }
   }
 
   const rec = {
     bestHuman,
     bestHumanPrice,
+    bestHumanBuyer,
     minHumanSell,
     openHuman,
     openHumanPrice,
+    openHumanBuyer,
+    richHuman: richHuman || bestHuman,
+    richHumanPrice: richHuman ? richHumanPrice : bestHumanPrice,
+    richHumanBuyer: richHuman ? richHumanBuyer : bestHumanBuyer,
+    openRichHuman: openRichHuman || openHuman,
+    openRichHumanPrice: openRichHuman ? openRichHumanPrice : openHumanPrice,
+    openRichHumanBuyer: openRichHuman ? openRichHumanBuyer : openHumanBuyer,
+    topCapHuman: topCapHuman || richHuman || bestHuman,
+    topCapHumanPrice: topCapHuman ? topCapHumanPrice : (richHuman ? richHumanPrice : bestHumanPrice),
+    topCapHumanBuyer: topCapHuman ? topCapHumanBuyer : (richHuman ? richHumanBuyer : bestHumanBuyer),
+    openTopCapHuman: openTopCapHuman || openRichHuman || openHuman,
+    openTopCapHumanPrice: openTopCapHuman ? openTopCapHumanPrice : (openRichHuman ? openRichHumanPrice : openHumanPrice),
+    openTopCapHumanBuyer: openTopCapHuman ? openTopCapHumanBuyer : (openRichHuman ? openRichHumanBuyer : openHumanBuyer),
     bestTribe,
     bestTribePrice,
+    bestTribeBuyer,
     openTribe,
     openTribePrice,
+    openTribeBuyer,
   };
   lastItemSellCache.map.set(item.id, rec);
   return rec;
 }
 
+function chooseBestStackTarget(cands, qty, localSell) {
+  let best = null;
+  for (const c of cands) {
+    if (!c?.city || !c.price || !c.buyer) continue;
+    const funds = c.buyer.funds || 0;
+    const maxUnits = Math.floor(funds / Math.max(1, c.price));
+    if (maxUnits <= 0) continue;
+    const canSellQty = Math.min(qty, maxUnits);
+    const realizableRevenue = canSellQty * c.price;
+    const realizableExtra = Math.round(canSellQty * (c.price - localSell));
+    const entry = {
+      city: c.city,
+      price: Math.round(c.price),
+      buyer: c.buyer,
+      funds,
+      canSellQty,
+      realizableRevenue,
+      realizableExtra,
+    };
+    if (
+      !best ||
+      entry.realizableExtra > best.realizableExtra ||
+      (entry.realizableExtra === best.realizableExtra &&
+        (entry.canSellQty > best.canSellQty || (entry.canSellQty === best.canSellQty && entry.price > best.price)))
+    ) {
+      best = entry;
+    }
+  }
+  return best;
+}
+
+function buildBagOpportunity(item, count, localSell, rec) {
+  const bestAllPick = chooseBestStackTarget(
+    [
+      { city: rec.bestHuman, price: rec.bestHumanPrice, buyer: rec.bestHumanBuyer },
+      { city: rec.richHuman, price: rec.richHumanPrice, buyer: rec.richHumanBuyer },
+      { city: rec.topCapHuman, price: rec.topCapHumanPrice, buyer: rec.topCapHumanBuyer },
+    ],
+    count,
+    localSell,
+  );
+  const openAllPick = chooseBestStackTarget(
+    [
+      { city: rec.openHuman, price: rec.openHumanPrice, buyer: rec.openHumanBuyer },
+      { city: rec.openRichHuman, price: rec.openRichHumanPrice, buyer: rec.openRichHumanBuyer },
+      { city: rec.openTopCapHuman, price: rec.openTopCapHumanPrice, buyer: rec.openTopCapHumanBuyer },
+    ],
+    count,
+    localSell,
+  );
+  const tribePick = chooseBestStackTarget(
+    [{ city: rec.bestTribe, price: rec.bestTribePrice, buyer: rec.bestTribeBuyer }],
+    count,
+    localSell,
+  );
+  const openTribePick = chooseBestStackTarget(
+    [{ city: rec.openTribe, price: rec.openTribePrice, buyer: rec.openTribeBuyer }],
+    count,
+    localSell,
+  );
+
+  const primary = bestAllPick || tribePick;
+  if (!primary) return null;
+
+  const extraTotal = bestAllPick ? bestAllPick.realizableExtra : 0;
+  const tribeExtraTotal = tribePick ? tribePick.realizableExtra : 0;
+  const topPrice = Math.max(bestAllPick?.price || 0, tribePick?.price || 0);
+  if (!(item.loai === 'dac_san' || Math.max(extraTotal, tribeExtraTotal) >= 20 || topPrice >= 100)) {
+    return null;
+  }
+
+  const richCity = rec.topCapHuman || bestAllPick?.city || null;
+  const richBuyer = rec.topCapHumanBuyer || bestAllPick?.buyer || null;
+  const richPrice = Math.round(rec.topCapHumanPrice || bestAllPick?.price || 0);
+  const richFunds = richBuyer?.funds || 0;
+  const richCanSellQty = richPrice > 0 ? Math.min(count, Math.floor(richFunds / richPrice)) : 0;
+
+  const openRichCity = rec.openTopCapHuman || openAllPick?.city || null;
+  const openRichBuyer = rec.openTopCapHumanBuyer || openAllPick?.buyer || null;
+  const openRichPrice = Math.round(rec.openTopCapHumanPrice || openAllPick?.price || 0);
+  const openRichFunds = openRichBuyer?.funds || 0;
+  const openRichCanSellQty = openRichPrice > 0 ? Math.min(count, Math.floor(openRichFunds / openRichPrice)) : 0;
+
+  const useTribeAll = Boolean(tribePick && (!bestAllPick || tribePick.realizableExtra > bestAllPick.realizableExtra || (tribePick.realizableExtra === bestAllPick.realizableExtra && tribePick.price > bestAllPick.price)));
+  const useTribeOpen = Boolean(openTribePick && (!openAllPick || openTribePick.realizableExtra > openAllPick.realizableExtra || (openTribePick.realizableExtra === openAllPick.realizableExtra && openTribePick.price > openAllPick.price)));
+
+  return {
+    itemId: item.id,
+    itemName: item.ten || item.id,
+    kind: item.loai,
+    kindLabel: ITEM_KIND_LABELS[item.loai] || 'Vật phẩm',
+    qty: count,
+    localSell: Math.round(localSell),
+    bestCitySlot: bestAllPick ? bestAllPick.city.slot : primary.city.slot,
+    bestCityName: bestAllPick ? bestAllPick.city.name : primary.city.name,
+    bestCityUnlocked: bestAllPick ? bestAllPick.city.unlocked : primary.city.unlocked,
+    bestCitySeaBlock: bestAllPick ? bestAllPick.city.seaBlock : primary.city.seaBlock,
+    bestCityReachable: bestAllPick ? bestAllPick.city.reachable : primary.city.reachable,
+    bestShopName: bestAllPick ? bestAllPick.buyer.shopName : primary.buyer.shopName,
+    bestShopFunds: bestAllPick ? bestAllPick.funds : primary.funds,
+    bestCanSellQty: bestAllPick ? bestAllPick.canSellQty : primary.canSellQty,
+    bestOffTrade: bestAllPick ? !!bestAllPick.buyer.offTrade : !!primary.buyer.offTrade,
+    bestPrice: bestAllPick ? bestAllPick.price : primary.price,
+    extraPerUnit: Math.round((bestAllPick ? bestAllPick.price : primary.price) - localSell),
+    extraTotal,
+    openCitySlot: openAllPick ? openAllPick.city.slot : '',
+    openCityName: openAllPick ? openAllPick.city.name : '',
+    openShopName: openAllPick ? openAllPick.buyer.shopName : '',
+    openShopFunds: openAllPick ? openAllPick.funds : 0,
+    openCanSellQty: openAllPick ? openAllPick.canSellQty : 0,
+    openPrice: openAllPick ? openAllPick.price : 0,
+    openExtraTotal: openAllPick ? openAllPick.realizableExtra : 0,
+    richCitySlot: richCity ? richCity.slot : '',
+    richCityName: richCity ? richCity.name : '',
+    richCityUnlocked: richCity ? richCity.unlocked : false,
+    richCitySeaBlock: richCity ? richCity.seaBlock : '',
+    richCityReachable: richCity ? richCity.reachable : false,
+    richShopName: richBuyer?.shopName || '',
+    richShopFunds: richFunds,
+    richPrice,
+    richCanSellQty,
+    richExtraTotal: Math.round(richCanSellQty * (richPrice - localSell)),
+    openRichCitySlot: openRichCity ? openRichCity.slot : '',
+    openRichCityName: openRichCity ? openRichCity.name : '',
+    openRichShopName: openRichBuyer?.shopName || '',
+    openRichShopFunds: openRichFunds,
+    openRichPrice,
+    openRichCanSellQty,
+    openRichExtraTotal: Math.round(openRichCanSellQty * (openRichPrice - localSell)),
+    tribeCitySlot: useTribeAll ? tribePick.city.slot : '',
+    tribeCityName: useTribeAll ? tribePick.city.name : '',
+    tribeCityUnlocked: useTribeAll ? tribePick.city.unlocked : false,
+    tribeCitySeaBlock: useTribeAll ? tribePick.city.seaBlock : '',
+    tribeCityReachable: useTribeAll ? tribePick.city.reachable : false,
+    tribeShopName: useTribeAll ? tribePick.buyer.shopName : '',
+    tribeShopFunds: useTribeAll ? tribePick.funds : 0,
+    tribeCanSellQty: useTribeAll ? tribePick.canSellQty : 0,
+    tribePrice: useTribeAll ? tribePick.price : 0,
+    tribeExtraTotal: useTribeAll ? tribePick.realizableExtra : 0,
+    openTribeSlot: useTribeOpen ? openTribePick.city.slot : '',
+    openTribeName: useTribeOpen ? openTribePick.city.name : '',
+    openTribeShopName: useTribeOpen ? openTribePick.buyer.shopName : '',
+    openTribeShopFunds: useTribeOpen ? openTribePick.funds : 0,
+    openTribeCanSellQty: useTribeOpen ? openTribePick.canSellQty : 0,
+    openTribePrice: useTribeOpen ? openTribePick.price : 0,
+    openTribeExtraTotal: useTribeOpen ? openTribePick.realizableExtra : 0,
+  };
+}
+
 /**
- * Quét giá bán đồ trong túi theo lát cắt 6ms dùng chung itemSellCache (nếu đã cache -> trả về ngay trong 0ms!).
+ * Quét giá bán đồ trong túi siêu tốc:
+ * - Tỉa bỏ các thôn/trấn không đủ vốn trước khi tính giá (nhanh hơn 5–8 lần)
+ * - Chạy lượt đầu 14ms ngay lập tức + nhường bằng MessageChannel (không bị kẹp 4ms của setTimeout)
+ * - Dùng chung itemSellCache nên lần mở sau trả về tức thì (< 1ms).
  */
 export function startBagScan(tt, onDone, onProgress = null) {
   const world = tt?.game?.env?.world;
   const content = tt?.content;
   const baseCtx = tt?.game?.readCtx?.();
   if (!world || !content || !baseCtx?.run) {
-    try { onDone([]); } catch {}
-    return () => {};
+    return scheduleMicroYield(() => { try { onDone([]); } catch {} });
   }
 
   const phongTho = tt.core?.['world/phong_tho'];
+  const enforceStrict = Boolean(tt.core?.['encounter/shop/funds']);
   const cities = collectTradingCities(tt, baseCtx, world, content);
-  const humanCities = cities.filter((c) => !c.isTribe);
+  const humanCitiesSorted = cities.filter((c) => !c.isTribe).sort((a, b) => (b.maxFunds || 0) - (a.maxFunds || 0));
   const tribeCities = cities.filter((c) => c.isTribe);
   const currentSlot = baseCtx.run.viTri || baseCtx.noi || '';
   const ctxScratch = { ...baseCtx, noi: currentSlot };
@@ -1543,80 +2110,48 @@ export function startBagScan(tt, onDone, onProgress = null) {
     if (!item || !item.gia || item.pham_cap === 8) continue;
     bagEntries.push({ id, count, item });
   }
-
-  const sellKey = buildItemSellKey(baseCtx.run);
-  const allCached = lastItemSellCache.key === sellKey && lastItemSellCache.world === world
-    && bagEntries.every((e) => lastItemSellCache.map.has(e.id));
+  // Ưu tiên quét các món tổng giá trị cao trước
+  bagEntries.sort((a, b) => (b.item.gia * b.count) - (a.item.gia * a.count));
 
   const bagOpportunities = [];
-  const pushEntry = ({ id, count, item }) => {
-    const rec = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item);
+  const pushEntry = ({ count, item }) => {
+    const rec = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCitiesSorted, tribeCities, item, enforceStrict);
     const localSell = sellAtLocal(item);
-    const topPrice = Math.max(rec.bestHumanPrice, rec.bestTribePrice);
-    if (!rec.bestHuman || topPrice <= 0) return;
-    const extraTotal = Math.round((rec.bestHumanPrice - localSell) * count);
-    const tribeExtraTotal = rec.bestTribe ? Math.round((rec.bestTribePrice - localSell) * count) : 0;
-    if (item.loai === 'dac_san' || Math.max(extraTotal, tribeExtraTotal) >= 20 || topPrice >= 100) {
-      bagOpportunities.push({
-        itemId: id,
-        itemName: item.ten || id,
-        kind: item.loai,
-        kindLabel: ITEM_KIND_LABELS[item.loai] || 'Vật phẩm',
-        qty: count,
-        localSell: Math.round(localSell),
-        bestCitySlot: rec.bestHuman.slot,
-        bestCityName: rec.bestHuman.name,
-        bestCityUnlocked: rec.bestHuman.unlocked,
-        bestCitySeaBlock: rec.bestHuman.seaBlock,
-        bestCityReachable: rec.bestHuman.reachable,
-        bestPrice: Math.round(rec.bestHumanPrice),
-        extraPerUnit: Math.round(rec.bestHumanPrice - localSell),
-        extraTotal,
-        openCitySlot: rec.openHuman ? rec.openHuman.slot : '',
-        openCityName: rec.openHuman ? rec.openHuman.name : '',
-        openPrice: Math.round(rec.openHumanPrice),
-        openExtraTotal: rec.openHuman ? Math.round((rec.openHumanPrice - localSell) * count) : 0,
-        tribeCitySlot: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? rec.bestTribe.slot : '',
-        tribeCityName: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? rec.bestTribe.name : '',
-        tribeCityUnlocked: rec.bestTribe ? rec.bestTribe.unlocked : false,
-        tribeCitySeaBlock: rec.bestTribe ? rec.bestTribe.seaBlock : '',
-        tribeCityReachable: rec.bestTribe ? rec.bestTribe.reachable : false,
-        tribePrice: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? Math.round(rec.bestTribePrice) : 0,
-        tribeExtraTotal: rec.bestTribe && rec.bestTribePrice > rec.bestHumanPrice ? tribeExtraTotal : 0,
-        openTribeSlot: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? rec.openTribe.slot : '',
-        openTribeName: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? rec.openTribe.name : '',
-        openTribePrice: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? Math.round(rec.openTribePrice) : 0,
-        openTribeExtraTotal: rec.openTribe && rec.openTribePrice > rec.openHumanPrice ? Math.round((rec.openTribePrice - localSell) * count) : 0,
-      });
-    }
+    const opp = buildBagOpportunity(item, count, localSell, rec);
+    if (opp) bagOpportunities.push(opp);
   };
 
   const finish = () => {
     bagOpportunities.sort(
       (a, b) =>
         Math.max(b.extraTotal, b.tribeExtraTotal) - Math.max(a.extraTotal, a.tribeExtraTotal) ||
+        Math.max(b.bestShopFunds, b.tribeShopFunds) - Math.max(a.bestShopFunds, a.tribeShopFunds) ||
         Math.max(b.bestPrice, b.tribePrice) - Math.max(a.bestPrice, a.tribePrice),
     );
-    try { onDone(bagOpportunities.slice(0, 40)); } catch {}
+    try { onDone(bagOpportunities.slice(0, 60)); } catch {}
   };
 
-  if (allCached || bagEntries.length <= 4) {
-    for (const e of bagEntries) pushEntry(e);
-    const t = setTimeout(finish, 0);
-    return () => clearTimeout(t);
+  // Chạy ngay lát đầu tiên 14ms -> đa số túi đồ (hoặc đã có cache) xong ngay trong 1 khung hình!
+  let idx = 0;
+  const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  while (idx < bagEntries.length && ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart) < 14) {
+    pushEntry(bagEntries[idx]);
+    idx += 1;
+  }
+
+  if (idx >= bagEntries.length) {
+    return scheduleMicroYield(finish);
   }
 
   let cancelled = false;
-  let timer = null;
-  let cancelDefer = null;
-  let idx = 0;
+  let cancelSlice = null;
   let lastPct = -1;
   const step = () => {
-    timer = null;
+    cancelSlice = null;
     if (cancelled) return;
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const elapsed = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
-    while (idx < bagEntries.length && elapsed() < 6) {
+    while (idx < bagEntries.length && elapsed() < 10) {
       pushEntry(bagEntries[idx]);
       idx += 1;
     }
@@ -1626,23 +2161,16 @@ export function startBagScan(tt, onDone, onProgress = null) {
         lastPct = pct;
         try { onProgress?.(pct); } catch {}
       }
-      timer = setTimeout(step, 0);
+      cancelSlice = scheduleMicroYield(step);
       return;
     }
     finish();
   };
-  cancelDefer = deferAfterPaint(() => {
-    cancelDefer = null;
-    if (!cancelled) step();
-  });
+  cancelSlice = scheduleMicroYield(step);
   return () => {
     cancelled = true;
-    try { cancelDefer?.(); } catch {}
-    cancelDefer = null;
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    try { cancelSlice?.(); } catch {}
+    cancelSlice = null;
   };
 }
 
@@ -1819,9 +2347,12 @@ export function analyzeMarkets(tt, opts = {}) {
   const bagOpportunities = [];
   if (!skipBag) {
     const bag = baseCtx.run.nhanVat?.tuiDo || {};
+    const enforceStrict = Boolean(tt.core?.['encounter/shop/funds']);
+    const humanSorted = humanCities.slice().sort((a, b) => (b.maxFunds || 0) - (a.maxFunds || 0));
     const bagHumanPool = fullScan
-      ? humanCities
-      : [...new Map([...hubs, ...humanCities.filter((c) => c.reachable).slice(0, 12)].map((c) => [c.slot, c])).values()];
+      ? humanSorted
+      : [...new Map([...hubs, ...humanSorted.filter((c) => c.reachable).slice(0, 12)].map((c) => [c.slot, c])).values()]
+          .sort((a, b) => (b.maxFunds || 0) - (a.maxFunds || 0));
     const bagTribePool = fullScan ? tribeCities : [];
 
     for (const [id, qty] of Object.entries(bag)) {
@@ -1831,85 +2362,68 @@ export function analyzeMarkets(tt, opts = {}) {
       if (!item || !item.gia || item.pham_cap === 8) continue;
       const localSell = currentSlot ? sellAt(currentSlot, id, item.gia) : 0;
 
-      let bestHuman = null;
-      let bestHumanPrice = 0;
-      let openHuman = null;
-      let openHumanPrice = 0;
-      let bestTribe = null;
-      let bestTribePrice = 0;
-      let openTribe = null;
-      let openTribePrice = 0;
-
       if (fullScan) {
-        const rec = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item);
-        ({ bestHuman, bestHumanPrice, openHuman, openHumanPrice, bestTribe, bestTribePrice, openTribe, openTribePrice } = rec);
+        const rec = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanSorted, tribeCities, item, enforceStrict);
+        const opp = buildBagOpportunity(item, count, localSell, rec);
+        if (opp) bagOpportunities.push(opp);
       } else {
+        let bestHuman = null;
+        let bestHumanPrice = 0;
+        let bestHumanBuyer = null;
+        let openHuman = null;
+        let openHumanPrice = 0;
+        let openHumanBuyer = null;
         for (const c of bagHumanPool) {
-          const sp = sellAt(c.slot, id, item.gia);
-          if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
+          const raw = sellAt(c.slot, id, item.gia);
+          if (raw <= 0) continue;
+          const buyer = pickBestBuyerAtCity(c, item.loai, raw, enforceStrict);
+          if (!buyer || !buyer.affordable) continue;
+          const sp = buyer.effectivePrice;
+          if (sp > bestHumanPrice || (sp === bestHumanPrice && (buyer.funds > (bestHumanBuyer?.funds || 0) || (c.reachable && !bestHuman?.reachable)))) {
             bestHumanPrice = sp;
             bestHuman = c;
+            bestHumanBuyer = buyer;
           }
-          if (c.reachable && sp > openHumanPrice) {
+          if (c.reachable && (sp > openHumanPrice || (sp === openHumanPrice && buyer.funds > (openHumanBuyer?.funds || 0)))) {
             openHumanPrice = sp;
             openHuman = c;
+            openHumanBuyer = buyer;
           }
         }
-        for (const c of bagTribePool) {
-          const sp = sellAt(c.slot, id, item.gia);
-          if (sp > bestTribePrice || (sp === bestTribePrice && c.reachable && !bestTribe?.reachable)) {
-            bestTribePrice = sp;
-            bestTribe = c;
-          }
-          if (c.reachable && sp > openTribePrice) {
-            openTribePrice = sp;
-            openTribe = c;
-          }
-        }
-      }
-
-      const topPrice = Math.max(bestHumanPrice, bestTribePrice);
-      if (bestHuman && topPrice > 0) {
-        const extraTotal = Math.round((bestHumanPrice - localSell) * count);
-        const tribeExtraTotal = bestTribe ? Math.round((bestTribePrice - localSell) * count) : 0;
-        if (item.loai === 'dac_san' || Math.max(extraTotal, tribeExtraTotal) >= 20 || topPrice >= 100) {
-          bagOpportunities.push({
-            itemId: id,
-            itemName: item.ten || id,
-            kind: item.loai,
-            kindLabel: ITEM_KIND_LABELS[item.loai] || 'Vật phẩm',
-            qty: count,
-            localSell: Math.round(localSell),
-            bestCitySlot: bestHuman.slot,
-            bestCityName: bestHuman.name,
-            bestCityUnlocked: bestHuman.unlocked,
-            bestCitySeaBlock: bestHuman.seaBlock,
-            bestCityReachable: bestHuman.reachable,
-            bestPrice: Math.round(bestHumanPrice),
-            extraPerUnit: Math.round(bestHumanPrice - localSell),
-            extraTotal,
-            openCitySlot: openHuman ? openHuman.slot : '',
-            openCityName: openHuman ? openHuman.name : '',
-            openPrice: Math.round(openHumanPrice),
-            openExtraTotal: openHuman ? Math.round((openHumanPrice - localSell) * count) : 0,
-            tribeCitySlot: bestTribe && bestTribePrice > bestHumanPrice ? bestTribe.slot : '',
-            tribeCityName: bestTribe && bestTribePrice > bestHumanPrice ? bestTribe.name : '',
-            tribeCityUnlocked: bestTribe ? bestTribe.unlocked : false,
-            tribeCitySeaBlock: bestTribe ? bestTribe.seaBlock : '',
-            tribeCityReachable: bestTribe ? bestTribe.reachable : false,
-            tribePrice: bestTribe && bestTribePrice > bestHumanPrice ? Math.round(bestTribePrice) : 0,
-            tribeExtraTotal: bestTribe && bestTribePrice > bestHumanPrice ? tribeExtraTotal : 0,
-            openTribeSlot: openTribe && openTribePrice > openHumanPrice ? openTribe.slot : '',
-            openTribeName: openTribe && openTribePrice > openHumanPrice ? openTribe.name : '',
-            openTribePrice: openTribe && openTribePrice > openHumanPrice ? Math.round(openTribePrice) : 0,
-            openTribeExtraTotal: openTribe && openTribePrice > openHumanPrice ? Math.round((openTribePrice - localSell) * count) : 0,
-          });
-        }
+        const rec = {
+          bestHuman,
+          bestHumanPrice,
+          bestHumanBuyer,
+          openHuman,
+          openHumanPrice,
+          openHumanBuyer,
+          richHuman: bestHuman,
+          richHumanPrice: bestHumanPrice,
+          richHumanBuyer: bestHumanBuyer,
+          openRichHuman: openHuman,
+          openRichHumanPrice: openHumanPrice,
+          openRichHumanBuyer: openHumanBuyer,
+          topCapHuman: bestHuman,
+          topCapHumanPrice: bestHumanPrice,
+          topCapHumanBuyer: bestHumanBuyer,
+          openTopCapHuman: openHuman,
+          openTopCapHumanPrice: openHumanPrice,
+          openTopCapHumanBuyer: openHumanBuyer,
+          bestTribe: null,
+          bestTribePrice: 0,
+          bestTribeBuyer: null,
+          openTribe: null,
+          openTribePrice: 0,
+          openTribeBuyer: null,
+        };
+        const opp = buildBagOpportunity(item, count, localSell, rec);
+        if (opp) bagOpportunities.push(opp);
       }
     }
     bagOpportunities.sort(
       (a, b) =>
         Math.max(b.extraTotal, b.tribeExtraTotal) - Math.max(a.extraTotal, a.tribeExtraTotal) ||
+        Math.max(b.bestShopFunds, b.tribeShopFunds) - Math.max(a.bestShopFunds, a.tribeShopFunds) ||
         Math.max(b.bestPrice, b.tribePrice) - Math.max(a.bestPrice, a.tribePrice),
     );
   }
@@ -1954,7 +2468,7 @@ export function inspectSingleItemPrice(tt, itemId) {
   if (!tradeKinds.has(item.loai)) return null;
 
   const r = baseCtx.run;
-  const tipMemoKey = `${r.seed ?? 0}|${Math.floor((Number(r.nam) || 1000) * 4)}|${r.viTri || ''}|${r.vungDaMo?.length ?? 0}|${r.daKhamPha?.length ?? 0}|${r.nhanVat?.canhGioi ?? 0}`;
+  const tipMemoKey = `${r.seed ?? 0}|${Math.floor((Number(r.nam) || 1000) * 4)}|${r.viTri || ''}|${r.vungDaMo?.length ?? 0}|${r.daKhamPha?.length ?? 0}|${r.nhanVat?.canhGioi ?? 0}|${buildShopFundsSig(r)}`;
   if (lastSingleItemMemo.key === tipMemoKey && lastSingleItemMemo.world === world && lastSingleItemMemo.map.has(itemId)) {
     return lastSingleItemMemo.map.get(itemId);
   }
@@ -1963,6 +2477,7 @@ export function inspectSingleItemPrice(tt, itemId) {
   }
 
   const phongTho = tt.core?.['world/phong_tho'];
+  const enforceStrict = Boolean(tt.core?.['encounter/shop/funds']);
   const wIdx = getWorldIndex(tt, baseCtx, world, content);
   const cities = collectTradingCities(tt, baseCtx, world, content);
   if (!cities.length) return null;
@@ -1983,22 +2498,29 @@ export function inspectSingleItemPrice(tt, itemId) {
     return Math.round(raw * (factor ?? 1));
   };
 
-  const localSell = curSlot ? Math.round(sellAt(curSlot)) : 0;
+  const curCityObj = curSlot ? cities.find((c) => c.slot === curSlot) : null;
+  const rawLocalSell = curSlot ? Math.round(sellAt(curSlot)) : 0;
+  const localBuyer = curCityObj && rawLocalSell > 0 ? pickBestBuyerAtCity(curCityObj, item.loai, rawLocalSell, enforceStrict) : null;
+  const localSell = localBuyer ? localBuyer.effectivePrice : rawLocalSell;
   const localBuy = curSlot ? Math.round(buyAt(curSlot, 1)) : 0;
-  const humanCities = cities.filter((c) => !c.isTribe);
+  const humanCitiesSorted = cities.filter((c) => !c.isTribe).sort((a, b) => (b.maxFunds || 0) - (a.maxFunds || 0));
   const tribeCities = cities.filter((c) => c.isTribe);
   const {
     bestHuman,
     bestHumanPrice,
+    bestHumanBuyer,
     minHumanSell,
     openHuman,
     openHumanPrice,
+    openHumanBuyer,
     bestTribe,
     bestTribePrice,
-  } = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCities, tribeCities, item);
+    bestTribeBuyer,
+  } = getOrComputeItemSellRecord(world, baseCtx, phongTho, humanCitiesSorted, tribeCities, item, enforceStrict);
 
   const primary = bestHuman || bestTribe;
   const primaryPrice = bestHuman ? bestHumanPrice : bestTribePrice;
+  const primaryBuyer = bestHuman ? bestHumanBuyer : bestTribeBuyer;
   if (!primary || primaryPrice <= 0) {
     lastSingleItemMemo.map.set(itemId, null);
     return null;
@@ -2025,7 +2547,8 @@ export function inspectSingleItemPrice(tt, itemId) {
   const tribeBeatsHuman = Boolean(bestHuman && bestTribe && bestTribePrice > bestHumanPrice);
   const tribeExtra = tribeBeatsHuman ? Math.round(bestTribePrice - localSell) : 0;
   const spread = Number.isFinite(minHumanSell) ? Math.round(primaryPrice - minHumanSell) : 0;
-  const isLocalPeak = Boolean(localSell > 0 && extra <= 5 && spread >= 15);
+  const localAffordable = !localBuyer || localBuyer.affordable;
+  const isLocalPeak = Boolean(localSell > 0 && localAffordable && extra <= 5 && spread >= 15);
   const localBuyProfit = localBuy > 0 ? Math.round(primaryPrice - localBuy) : 0;
   const bestBuyProfit = bestBuyCity && bestBuyCity.slot !== primary.slot ? Math.round(primaryPrice - bestBuyPrice) : 0;
 
@@ -2046,14 +2569,19 @@ export function inspectSingleItemPrice(tt, itemId) {
     bestCitySeaBlock: primary.seaBlock,
     bestCityReachable: primary.reachable,
     bestCityIsTribe: !!primary.isTribe,
+    bestShopName: primaryBuyer?.shopName || primary.richestShopName || '',
+    bestShopFunds: primaryBuyer?.funds ?? primary.maxFunds ?? 0,
     bestPrice: Math.round(primaryPrice),
     minHumanSell: Number.isFinite(minHumanSell) ? Math.round(minHumanSell) : 0,
     isLocalPeak,
     openCityName: openHuman && openHuman.slot !== primary.slot ? openHuman.name : '',
+    openShopName: openHuman && openHuman.slot !== primary.slot ? (openHumanBuyer?.shopName || openHuman.richestShopName || '') : '',
+    openShopFunds: openHuman && openHuman.slot !== primary.slot ? (openHumanBuyer?.funds ?? openHuman.maxFunds ?? 0) : 0,
     openPrice: openHuman && openHuman.slot !== primary.slot ? Math.round(openHumanPrice) : 0,
     openExtra: openHuman && openHuman.slot !== primary.slot ? openExtra : 0,
     tribeCityName: tribeBeatsHuman ? bestTribe.name : '',
     tribeCitySlot: tribeBeatsHuman ? bestTribe.slot : '',
+    tribeShopFunds: tribeBeatsHuman ? (bestTribeBuyer?.funds ?? bestTribe.maxFunds ?? 0) : 0,
     tribePrice: tribeBeatsHuman ? Math.round(bestTribePrice) : 0,
     tribeUnlocked: tribeBeatsHuman ? bestTribe.unlocked : false,
     tribeReachable: tribeBeatsHuman ? bestTribe.reachable : false,

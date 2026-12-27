@@ -1,12 +1,12 @@
 id: thien_dao_chinh_sua
 name: Thiên Đạo Chỉnh Sửa
-version: 1.3.1
+version: 1.4.0
 api_version: 1
 game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Chỉnh trực tiếp trong kiếp: tốc độ đi đường, sức chứa túi/kho, hàng tiệm (×1..×10 và cộng dồn), đồ rơi, cảnh giới, vật phẩm, nghề, dị hỏa, ngự linh, tông môn, NPC và dịch chuyển. Mở Tiện ích từ thanh trên, mở bảng chỉnh đầy đủ từ nút Chỉnh nhanh trên màn Nhân vật.
+  Chỉnh trực tiếp trong kiếp: tốc độ đi đường, sức chứa túi/kho, hàng tiệm (×1..×10 và cộng dồn), vốn tiệm thu mua (×1..Vô hạn), đồ rơi, cảnh giới, vật phẩm, nghề, dị hỏa, ngự linh, tông môn, NPC và dịch chuyển. Mở Tiện ích từ thanh trên, mở bảng chỉnh đầy đủ từ nút Chỉnh nhanh trên màn Nhân vật.
 styles:
   - ui/main.css
 script: main.js

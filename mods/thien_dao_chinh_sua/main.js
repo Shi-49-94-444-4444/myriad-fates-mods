@@ -2,6 +2,7 @@
 import {
   MOD_ID,
   MULT_STEPS,
+  FUNDS_MULT_STEPS,
   runtime,
   loadScope,
   saveScope,
@@ -622,16 +623,48 @@ function renderTabTienIch(box, tt) {
     );
     wrap.append(c2);
 
-    // 3. Hàng bán tại tiệm & tồn kho
+    // 3. Hàng bán & vốn thu mua tại tiệm
     const cShop = document.createElement('div');
     cShop.className = 'tdcs-card';
+    const curFundsMult = Math.max(1, Number(cfg.shopFundsMult) || 1);
+    const fundsRow = document.createElement('div');
+    fundsRow.className = 'tdcs-mult-row';
+    const fundsLeft = document.createElement('div');
+    fundsLeft.style.flex = '1';
+    const fundsTitle = document.createElement('div');
+    fundsTitle.style.fontWeight = '600';
+    fundsTitle.textContent = 'Vốn tiệm thu mua';
+    const fundsPreview = document.createElement('div');
+    fundsPreview.className = 'tdcs-usage-tag';
+    fundsPreview.textContent = curFundsMult >= 10000
+      ? 'Mọi tiệm đều đủ vốn thu mua lô lớn (x10.000 vốn gốc)'
+      : `Trấn ${(1000 * curFundsMult).toLocaleString('vi-VN')} · Thành ${(6000 * curFundsMult).toLocaleString('vi-VN')} · Kinh đô ${(20000 * curFundsMult).toLocaleString('vi-VN')} LT`;
+    fundsLeft.append(fundsTitle, fundsPreview);
+    const fundsBtns = document.createElement('div');
+    fundsBtns.className = 'tdcs-mult-btns';
+    for (const opt of FUNDS_MULT_STEPS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tdcs-mbtn' + (curFundsMult === opt.value ? ' is-on' : '');
+      b.textContent = opt.label;
+      b.onclick = () => {
+        const next = { ...runtime.cfg, shopFundsMult: opt.value };
+        persistSettings(tt, next, scope);
+        tt.ui.toast(`Vốn tiệm thu mua: ${opt.label}`);
+        draw();
+      };
+      fundsBtns.append(b);
+    }
+    fundsRow.append(fundsLeft, fundsBtns);
+
     cShop.append(
-      kit.text({ text: 'Hàng bán tại tiệm', variant: 'heading' }),
+      kit.text({ text: 'Hàng bán & Vốn tiệm', variant: 'heading' }),
       makeMultRow({
         label: 'Số lượng hàng mỗi đợt',
         desc: 'Nhân số lượng đặc sản, linh dược, nguyên liệu, yêu tài, đan và phù bán ở tiệm (vũ khí, công pháp, đan đột phá và bảo vật vẫn giữ ×1).',
         field: 'shopStockMult',
       }),
+      fundsRow,
       kit.toggle({
         label: 'Cộng dồn hàng tiệm qua các đợt nhập',
         checked: !!cfg.shopStockStack,

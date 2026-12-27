@@ -155,3 +155,13 @@ export function scaleEffectList(effects, ctx, mult, itemArgFn) {
 
   return { list: scaledAny ? out : effects, scaledAny };
 }
+
+/**
+ * Nhân vốn thu mua gốc của tiệm theo bội số shopFundsMult (an toàn, không làm tràn số).
+ */
+export function scaleShopFundsBase(origFunds, mult = 1) {
+  const base = Math.max(0, Number(origFunds) || 0);
+  const m = Math.max(1, Number(mult) || 1);
+  if (m <= 1 || base <= 0) return base;
+  return Math.min(999_999_999, Math.round(base * m));
+}

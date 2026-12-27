@@ -1,7 +1,7 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
     "gameVersion":  "0.3.5k",
-    "updatedAt":  "2026-12-27 16:52",
+    "updatedAt":  "2026-12-27 17:23",
     "mods":  [
                  {
                      "order":  1,
@@ -64,12 +64,12 @@
                      "id":  "thien_dao_chinh_sua",
                      "slug":  "thien-dao-chinh-sua",
                      "name":  "Thiên Đạo Chỉnh Sửa",
-                     "version":  "1.3.1",
+                     "version":  "1.4.0",
                      "gameVersion":  "0.3.5k",
                      "group":  "rules",
                      "affectsRules":  true,
                      "zip":  "latest/thien-dao-chinh-sua.zip",
-                     "size":  32878,
+                     "size":  33554,
                      "where":  "Nút Tiện ích trên thanh chính · Nút Chỉnh nhanh trên màn Nhân vật · Thẻ NPC",
                      "summary":  "Chỉnh tốc độ đi đường, sức chứa túi/kho, hàng tiệm (×1..×10 và cộng dồn), đồ rơi, cảnh giới, vật phẩm, nghề, dị hỏa, ngự linh và NPC ngay trong kiếp."
                  },
@@ -134,12 +134,12 @@
                      "id":  "so_thuong_hoi",
                      "slug":  "so-thuong-hoi",
                      "name":  "Sổ Thương Hội \u0026 Chênh Lệch Giá Vùng",
-                     "version":  "1.5.0",
+                     "version":  "1.6.0",
                      "gameVersion":  "0.3.5k",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/so-thuong-hoi.zip",
-                     "size":  47112,
+                     "size":  55082,
                      "where":  "Nút Thương hội cạnh Nhân vật · Nút Giá bán cạnh Dọn túi · Vào Thành",
                      "summary":  "Xem tuyến buôn kèm cảnh báo bản đồ chưa mở/chưa vượt biển, tra chi tiết từng tiệm, tìm đồ toàn bản đồ và xem giá bán đồ trong túi."
                  },
