@@ -271,7 +271,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       injectBagBtn();
     }
 
-    // 3. Khung Vào Thành / Trấn (placeInfo): hiển thị luôn tên tiệm, tồn kho và cảnh báo map chưa mở
+    // 3. Khung Vào Thành / Trấn (placeInfo): gạch đầu dòng rõ mũi tên lên (bán lời) / xuống (mua rẻ, ép giá)
     mod.ui.addSlot('placeInfo', {
       id: 'thuong_hoi_place',
       title: 'Thương Hội · Giá vùng & Tiệm tại đây',
@@ -286,56 +286,78 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         const kit = ttApi.ui.kit;
         const box = document.createElement('div');
         box.className = 'sth-inline-box';
+        const list = document.createElement('div');
+        list.className = 'sth-tip-list';
 
         if (snap.buyHere.length) {
           for (const r of snap.buyHere) {
-            const p = document.createElement('div');
             const shopPart = r.buyShopName
               ? ` ở ${r.buyShopName}${r.buyStockLeft !== null ? ` (${r.buyStockLeft > 0 ? `còn ${r.buyStockLeft}` : 'hết hàng'})` : ''}`
               : '';
-            const lockPart = !r.toUnlocked
-              ? ' [chưa mở bản đồ]'
-              : r.toSeaBlock
-                ? ' [chưa vượt được biển]'
-                : '';
-            p.textContent = `Mua ${r.itemName}${shopPart} (${r.buyPrice} LT) → bán ở ${r.toName}${lockPart} lời +${r.profitPerUnit} LT/món.`;
-            box.append(p);
+            const tag = !r.toUnlocked ? 'chưa mở' : (r.toSeaBlock ? 'qua biển' : '');
+            list.append(
+              makeBulletRow({
+                dir: 'down',
+                tone: 'down',
+                label: 'Mua lời tại đây:',
+                text: `${r.itemName}${shopPart} (${r.buyPrice} LT) → bán ${r.toName} (+${r.profitPerUnit} LT/món)`,
+                tag,
+              }),
+            );
           }
         } else if (snap.topGlobalRoute) {
           const r = snap.topGlobalRoute;
-          const p = document.createElement('div');
-          const lockPart = !r.toUnlocked ? ' [đích chưa mở]' : '';
-          p.textContent = `Tuyến lời nhất: ${r.itemName} (${r.fromName} → ${r.toName}${lockPart}, +${r.profitPerUnit} LT/món).`;
-          box.append(p);
-        }
-
-        if (snap.localShops.length) {
-          const summary = snap.localShops
-            .map((s) => `${s.shopName} (${s.items.filter((x) => x.stockLeft > 0).length}/${s.items.length} món còn hàng)`)
-            .join(' · ');
-          const p = document.createElement('div');
-          p.className = 'sth-meta';
-          p.textContent = `Tiệm tại đây: ${summary}`;
-          box.append(p);
+          const tag = !r.toUnlocked ? 'đích chưa mở' : '';
+          list.append(
+            makeBulletRow({
+              dir: 'up',
+              tone: 'up',
+              label: 'Tuyến lời nhất:',
+              text: `${r.itemName} (${r.fromName} → ${r.toName}, +${r.profitPerUnit} LT/món)`,
+              tag,
+            }),
+          );
         }
 
         if (snap.sellHereBag.length) {
-          const p = document.createElement('div');
-          p.className = 'sth-profit';
-          p.textContent = `Nên bán ngay tại đây: ${snap.sellHereBag.map((b) => `${b.itemName} (${b.bestPrice} LT)`).join(', ')}.`;
-          box.append(p);
+          list.append(
+            makeBulletRow({
+              dir: 'up',
+              tone: 'up',
+              label: 'Bán lời tại đây:',
+              text: snap.sellHereBag.map((b) => `${b.itemName} (${b.bestPrice} LT)`).join(', '),
+            }),
+          );
         }
         if (snap.localGluts.length) {
-          const p = document.createElement('div');
-          p.style.color = 'var(--ui-accent, #9b221c)';
-          p.textContent = `Đang ép giá tại đây: ${snap.localGluts.map((g) => g.groupKey).join(', ')}.`;
-          box.append(p);
+          list.append(
+            makeBulletRow({
+              dir: 'down',
+              tone: 'down',
+              label: 'Đang ép giá (bán lỗ):',
+              text: snap.localGluts.map((g) => g.groupKey).join(', '),
+            }),
+          );
         }
+        if (snap.localShops.length) {
+          const summary = snap.localShops
+            .map((s) => `${s.shopName} (${s.items.filter((x) => x.stockLeft > 0).length}/${s.items.length} món)`)
+            .join(' · ');
+          list.append(
+            makeBulletRow({
+              dir: 'dot',
+              tone: 'muted',
+              label: 'Tiệm tại đây:',
+              text: summary,
+            }),
+          );
+        }
+        box.append(list);
 
         const btnRow = document.createElement('div');
         btnRow.className = 'sth-row';
         btnRow.style.justifyContent = 'flex-start';
-        btnRow.style.marginTop = '4px';
+        btnRow.style.marginTop = '5px';
         btnRow.append(
           kit.button({
             text: 'Tra tiệm tại đây',
@@ -355,7 +377,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       },
     });
 
-    // 4. Tooltip vật phẩm: quét đủ 572 điểm (Nhân tộc + Yêu tộc), nhắc ngay nếu chưa mở bản đồ hoặc yêu tộc thu cao hơn
+    // 4. Tooltip vật phẩm: tách gạch đầu dòng gọn + mũi tên xanh lên (bán lời/đỉnh) / đỏ xuống (bán lỗ/mua rẻ)
     mod.ui.addSlot('itemTooltip', {
       id: 'thuong_hoi_item_tip',
       mount(el, ttApi, itemId) {
@@ -365,27 +387,135 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
           return;
         }
         if (el.parentElement) el.parentElement.hidden = false;
-        const line = document.createElement('div');
-        line.className = 'sth-tip-line';
-        const lockNote = !info.bestCityUnlocked
-          ? ' (chưa mở bản đồ)'
-          : info.bestCitySeaBlock
-            ? ' (chưa vượt biển)'
-            : '';
-        const altNote = !info.bestCityReachable && info.openCityName
-          ? ` · Đã mở: ${info.openCityName} (${info.openPrice} LT)`
-          : '';
-        const tribeNote = info.tribeCityName && info.tribePrice > info.bestPrice
-          ? ` · Yêu tộc: ${info.tribeCityName} (${info.tribePrice} LT${info.tribeUnlocked ? '' : ', chưa mở'})`
-          : '';
-        line.textContent = info.extra > 0
-          ? `Bán cao nhất ở ${info.bestCityName}${lockNote}: ${info.bestPrice} LT (+${info.extra} LT)${altNote}${tribeNote}`
-          : `Giá thu mua cao nhất ở ${info.bestCityName}${lockNote}: ${info.bestPrice} LT${altNote}${tribeNote}`;
-        el.append(line);
+        const list = document.createElement('div');
+        list.className = 'sth-tip-list sth-tip-line';
+
+        // Dòng 1: Đánh giá tại vị trí đang đứng (xanh ▲ bán giá đỉnh, đỏ ▼ bán thấp / mua lời)
+        if (info.isLocalPeak) {
+          list.append(
+            makeBulletRow({
+              dir: 'up',
+              tone: 'up',
+              label: 'Tại đây:',
+              text: `bán giá đỉnh ${info.localSell} LT (nên bán ở đây)`,
+            }),
+          );
+        } else if (info.localBuyProfit >= 15) {
+          list.append(
+            makeBulletRow({
+              dir: 'down',
+              tone: 'down',
+              label: 'Tại đây:',
+              text: `bán lỗ ${info.localSell} LT · mua lời +${info.localBuyProfit} LT nếu chở đi`,
+            }),
+          );
+        } else if (info.localSell > 0 && info.extra >= 15) {
+          list.append(
+            makeBulletRow({
+              dir: 'down',
+              tone: 'down',
+              label: 'Tại đây:',
+              text: `bán thấp ${info.localSell} LT (kém đỉnh −${info.extra} LT)`,
+            }),
+          );
+        }
+
+        // Dòng 2: Nơi bán cao nhất (Nhân tộc) — mũi tên xanh lên ▲
+        if (!info.isLocalPeak) {
+          const lockTag = !info.bestCityUnlocked
+            ? 'chưa mở'
+            : info.bestCitySeaBlock
+              ? 'qua biển'
+              : '';
+          list.append(
+            makeBulletRow({
+              dir: 'up',
+              tone: 'up',
+              label: 'Bán cao nhất:',
+              text: `${info.bestCityName} — ${info.bestPrice} LT${info.extra > 0 ? ` (+${info.extra} LT)` : ''}`,
+              tag: lockTag,
+            }),
+          );
+        }
+
+        // Dòng 3: Nơi đã mở cao nhất (khi điểm đỉnh bị khóa) — mũi tên ngọc lên ▲
+        if (!info.isLocalPeak && !info.bestCityReachable && info.openCityName) {
+          list.append(
+            makeBulletRow({
+              dir: 'up',
+              tone: 'open',
+              label: 'Đã mở cao nhất:',
+              text: `${info.openCityName} — ${info.openPrice} LT${info.openExtra > 0 ? ` (+${info.openExtra} LT)` : ''}`,
+            }),
+          );
+        }
+
+        // Dòng 4: Yêu tộc thu cao hơn — mũi tên tím lên ▲
+        if (info.tribeCityName && info.tribePrice > info.bestPrice) {
+          list.append(
+            makeBulletRow({
+              dir: 'up',
+              tone: 'tribe',
+              label: 'Bán yêu tộc:',
+              text: `${info.tribeCityName} — ${info.tribePrice} LT${info.tribeExtra > 0 ? ` (+${info.tribeExtra} LT)` : ''}`,
+              tag: info.tribeUnlocked ? '' : 'chưa mở',
+            }),
+          );
+        }
+
+        // Dòng 5: Nơi mua rẻ nhất (nếu có tiệm cố định bán lời >= 15 LT) — mũi tên đỏ xuống ▼
+        if (info.bestBuyCityName && info.bestBuyProfit >= 15) {
+          const buyTag = !info.bestBuyUnlocked
+            ? 'chưa mở'
+            : info.bestBuySeaBlock
+              ? 'qua biển'
+              : '';
+          list.append(
+            makeBulletRow({
+              dir: 'down',
+              tone: 'down',
+              label: 'Mua rẻ nhất:',
+              text: `${info.bestBuyCityName} — ${info.bestBuyPrice} LT (lời +${info.bestBuyProfit} LT)`,
+              tag: buyTag,
+            }),
+          );
+        }
+
+        el.append(list);
       },
     });
   },
 });
+
+function makeBulletRow({ dir = 'dot', tone = 'muted', label = '', text = '', tag = '' }) {
+  const row = document.createElement('div');
+  row.className = `sth-tip-row is-${tone}`;
+
+  const arrow = document.createElement('span');
+  arrow.className = 'sth-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•';
+
+  const body = document.createElement('span');
+  body.className = 'sth-tip-body';
+  if (label) {
+    const k = document.createElement('span');
+    k.className = 'sth-tip-k';
+    k.textContent = label + ' ';
+    body.append(k);
+  }
+  body.append(document.createTextNode(text));
+  if (tag) {
+    body.append(document.createTextNode(' '));
+    const tg = document.createElement('span');
+    tg.className = 'sth-tip-tag';
+    tg.textContent = tag;
+    body.append(tg);
+  }
+
+  row.append(arrow, body);
+  return row;
+}
 
 function makeStatusBadge(unlocked, seaBlock) {
   if (!unlocked) {
@@ -732,17 +862,33 @@ function renderRoutes(box, tt, data, uiState) {
         ? ` · ${r.buyShopName}${r.buyStockLeft !== null ? (r.buyStockLeft > 0 ? ` (còn ${r.buyStockLeft})` : ` (hết hàng${r.buyRestockYears ? `, +${r.buyRestockYears} năm` : ''})`) : ''}`
         : '';
 
-      const meta = document.createElement('div');
-      meta.className = 'sth-meta';
-      meta.textContent = `Mua tại ${r.fromName}${shopPart} (${r.buyPrice} LT) → Bán tại ${r.toName} (${r.sellPrice} LT) · ${r.dist} dặm (${r.profitPer100Dist} LT/100 dặm)`;
-      left.append(title, meta);
-
+      const details = document.createElement('div');
+      details.className = 'sth-tip-list sth-card-bullets';
+      details.append(
+        makeBulletRow({
+          dir: 'down',
+          tone: 'down',
+          label: 'Mua đáy:',
+          text: `${r.fromName}${shopPart} — ${r.buyPrice} LT`,
+        }),
+        makeBulletRow({
+          dir: 'up',
+          tone: r.toTribe ? 'tribe' : 'up',
+          label: r.toTribe ? 'Bán yêu tộc:' : 'Bán trần:',
+          text: `${r.toName} — ${r.sellPrice} LT · ${r.dist} dặm (${r.profitPer100Dist} LT/100 dặm)`,
+        }),
+      );
       if (!r.toReachable && r.altOpenToName) {
-        const alt = document.createElement('div');
-        alt.className = 'sth-alt-line';
-        alt.textContent = `Thay thế đã mở: bán ở ${r.altOpenToName} (${r.altOpenSellPrice} LT, lời +${r.altOpenSellPrice - r.buyPrice} LT/món)`;
-        left.append(alt);
+        details.append(
+          makeBulletRow({
+            dir: 'up',
+            tone: 'open',
+            label: 'Bán đã mở:',
+            text: `${r.altOpenToName} — ${r.altOpenSellPrice} LT (lời +${r.altOpenSellPrice - r.buyPrice} LT/món)`,
+          }),
+        );
       }
+      left.append(title, details);
 
       const acts = document.createElement('div');
       acts.className = 'sth-acts';
@@ -1100,10 +1246,31 @@ function renderBag(box, tt, data, uiState) {
       const lockBadge = makeStatusBadge(unlocked, seaBlock);
       if (lockBadge) t.append(lockBadge);
 
-      const m = document.createElement('div');
-      m.className = 'sth-meta';
-      m.textContent = `Bán tốt nhất ở ${targetName}: ${targetPrice} LT/món (tại chỗ: ${b.localSell} LT${targetExtra > 0 ? ` · chênh thêm +${targetExtra} LT` : ''})`;
-      left.append(t, m);
+      const details = document.createElement('div');
+      details.className = 'sth-tip-list sth-card-bullets';
+      const isHerePeak = targetPrice <= b.localSell + 2;
+      if (b.localSell > 0) {
+        details.append(
+          makeBulletRow({
+            dir: isHerePeak ? 'up' : 'down',
+            tone: isHerePeak ? 'up' : 'down',
+            label: 'Tại chỗ:',
+            text: isHerePeak
+              ? `${b.localSell} LT/món (đang ở giá đỉnh)`
+              : `${b.localSell} LT/món (bán thấp −${Math.round(targetPrice - b.localSell)} LT/món)`,
+          }),
+        );
+      }
+      if (!isHerePeak) {
+        details.append(
+          makeBulletRow({
+            dir: 'up',
+            tone: isTribe ? 'tribe' : 'up',
+            label: isTribe ? 'Bán yêu tộc:' : 'Bán cao nhất:',
+            text: `${targetName} — ${targetPrice} LT/món${targetExtra > 0 ? ` (+${targetExtra} LT cả lô)` : ''}`,
+          }),
+        );
+      }
 
       const openFallbackSlot = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribeSlot : b.openCitySlot;
       const openFallbackName = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribeName : b.openCityName;
@@ -1111,11 +1278,16 @@ function renderBag(box, tt, data, uiState) {
       const openFallbackExtra = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribeExtraTotal : b.openExtraTotal;
 
       if (!uiState.onlyUnlocked && (!unlocked || seaBlock) && openFallbackName && openFallbackSlot !== targetSlot) {
-        const alt = document.createElement('div');
-        alt.className = 'sth-alt-line';
-        alt.textContent = `Nơi đã mở cao nhất: ${openFallbackName} (${openFallbackPrice} LT/món${openFallbackExtra > 0 ? `, chênh +${openFallbackExtra} LT` : ''})`;
-        left.append(alt);
+        details.append(
+          makeBulletRow({
+            dir: 'up',
+            tone: 'open',
+            label: 'Đã mở cao nhất:',
+            text: `${openFallbackName} — ${openFallbackPrice} LT/món${openFallbackExtra > 0 ? ` (+${openFallbackExtra} LT)` : ''}`,
+          }),
+        );
       }
+      left.append(t, details);
 
       const acts = document.createElement('div');
       acts.className = 'sth-acts';

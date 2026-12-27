@@ -73,13 +73,13 @@
 }
 
 /* Khắc phục bố cục hàng ngang của .mod-dong-vat > div khiến tên mod dài ép chữ xuống dòng hẹp */
-.mod-dong-vat > div:has(.sth-tip-line) {
+.mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) {
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: 3px;
 }
 
-.mod-dong-vat > div:has(.sth-tip-line) > .mod-mount {
+.mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-mount {
   min-width: 0;
   width: 100%;
 }
@@ -92,23 +92,78 @@
   display: none !important;
 }
 
-.sth-tip-line {
+/* Danh sách gạch đầu dòng với mũi tên xanh lên (bán lời) / đỏ xuống (bán lỗ, mua rẻ) */
+.sth-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   font-size: calc(12px * var(--co-chu, 1));
   line-height: 1.42;
-  color: #195e36;
-  font-weight: 600;
 }
 
-.mod-dong-vat > div:has(.sth-tip-line) > .mod-nhan-mod {
+.sth-card-bullets {
+  margin-top: 3px;
+  gap: 2px;
+}
+
+.sth-tip-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-weight: 500;
+}
+
+.sth-arrow {
+  flex: none;
+  font-size: 0.85em;
+  line-height: 1;
+  width: 11px;
+  text-align: center;
+}
+
+.sth-tip-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sth-tip-k {
+  font-weight: 700;
+}
+
+.sth-tip-tag {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-size: 0.88em;
+  font-weight: 600;
+  background: rgba(146, 86, 8, 0.15);
+  color: #6e4103;
+  white-space: nowrap;
+}
+
+/* Bảng màu độ tương phản cao trên nền giấy sáng (thẻ .ui-the-vat, placeInfo, Tuyến buôn, Túi đồ) */
+.sth-tip-row.is-up { color: #166534; }
+.sth-tip-row.is-open { color: #0f5f5c; }
+.sth-tip-row.is-tribe { color: #6b21a8; }
+.sth-tip-row.is-down { color: #9f1239; }
+.sth-tip-row.is-muted { color: #524b3f; }
+
+.mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
   color: #5c5243;
 }
 
-/* Chi doi mau sang cho tooltip nen toi o tui do; giu mau dam de doc tren the vat pham nen giay nga (.ui-the-vat) */
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-line {
-  color: #86efac;
+/* Bảng màu sáng rõ chỉ áp dụng cho tooltip nền tối ở Túi đồ (không có .ui-the-vat) */
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-up { color: #6ee7b7; }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-open { color: #5eead4; }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-tribe { color: #d8b4fe; }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-down { color: #fda4af; }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-muted { color: rgba(247, 241, 225, 0.84); }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-tag {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
 }
 
-.ui-hover-tip:not(:has(.ui-the-vat)) .mod-dong-vat > div:has(.sth-tip-line) > .mod-nhan-mod {
+.ui-hover-tip:not(:has(.ui-the-vat)) .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
   color: rgba(247, 241, 225, 0.84);
 }
 

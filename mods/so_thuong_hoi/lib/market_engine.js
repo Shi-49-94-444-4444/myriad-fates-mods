@@ -1391,6 +1391,7 @@ export function inspectSingleItemPrice(tt, itemId) {
   }
 
   const phongTho = tt.core?.['world/phong_tho'];
+  const wIdx = getWorldIndex(tt, baseCtx, world, content);
   const cities = collectTradingCities(tt, baseCtx, world, content);
   if (!cities.length) return null;
 
@@ -1402,10 +1403,19 @@ export function inspectSingleItemPrice(tt, itemId) {
       ? safeCall(() => phongTho.giaBan(ctxScratch, itemId), Math.round(item.gia * 0.5))
       : Math.round(item.gia * 0.5);
   };
+  const buyAt = (slot, factor = 1) => {
+    ctxScratch.noi = slot;
+    const raw = phongTho?.giaMua
+      ? safeCall(() => phongTho.giaMua(ctxScratch, itemId), item.gia)
+      : item.gia;
+    return Math.round(raw * (factor ?? 1));
+  };
 
   const localSell = curSlot ? Math.round(sellAt(curSlot)) : 0;
+  const localBuy = curSlot ? Math.round(buyAt(curSlot, 1)) : 0;
   let bestHuman = null;
   let bestHumanPrice = 0;
+  let minHumanSell = Infinity;
   let openHuman = null;
   let openHumanPrice = 0;
   let bestTribe = null;
@@ -1419,6 +1429,7 @@ export function inspectSingleItemPrice(tt, itemId) {
         bestTribe = c;
       }
     } else {
+      if (sp > 0 && sp < minHumanSell) minHumanSell = sp;
       if (sp > bestHumanPrice || (sp === bestHumanPrice && c.reachable && !bestHuman?.reachable)) {
         bestHumanPrice = sp;
         bestHuman = c;
@@ -1437,11 +1448,37 @@ export function inspectSingleItemPrice(tt, itemId) {
     return null;
   }
 
+  // Tra nhanh nơi mua cố định rẻ nhất (nếu món này có bán tại tiệm cố định -> tốn < 0.15ms)
+  let bestBuyCity = null;
+  let bestBuyShopName = '';
+  let bestBuyPrice = Infinity;
+  const fixedSellers = wIdx.fixedSellersByItem.get(itemId) || [];
+  for (const s of fixedSellers) {
+    const c = cities[s.cityIdx];
+    if (!c || c.isTribe) continue;
+    const bp = buyAt(c.slot, s.factor);
+    if (bp > 0 && (bp < bestBuyPrice || (bp === bestBuyPrice && c.reachable && !bestBuyCity?.reachable))) {
+      bestBuyPrice = bp;
+      bestBuyCity = c;
+      bestBuyShopName = formatShopTitle(s.enc, c.name);
+    }
+  }
+
   const extra = Math.round(primaryPrice - localSell);
+  const openExtra = openHuman ? Math.round(openHumanPrice - localSell) : 0;
   const tribeBeatsHuman = Boolean(bestHuman && bestTribe && bestTribePrice > bestHumanPrice);
   const tribeExtra = tribeBeatsHuman ? Math.round(bestTribePrice - localSell) : 0;
+  const spread = Number.isFinite(minHumanSell) ? Math.round(primaryPrice - minHumanSell) : 0;
+  const isLocalPeak = Boolean(localSell > 0 && extra <= 5 && spread >= 15);
+  const localBuyProfit = localBuy > 0 ? Math.round(primaryPrice - localBuy) : 0;
+  const bestBuyProfit = bestBuyCity && bestBuyCity.slot !== primary.slot ? Math.round(primaryPrice - bestBuyPrice) : 0;
+
   const minThreshold = item.loai === 'phap_khi' || item.loai === 'cong_phap' ? 25 : 15;
-  if (item.loai !== 'dac_san' && Math.max(extra, tribeExtra) < minThreshold) {
+  if (
+    item.loai !== 'dac_san' &&
+    !isLocalPeak &&
+    Math.max(extra, tribeExtra, localBuyProfit, bestBuyProfit) < minThreshold
+  ) {
     lastSingleItemMemo.map.set(itemId, null);
     return null;
   }
@@ -1454,8 +1491,11 @@ export function inspectSingleItemPrice(tt, itemId) {
     bestCityReachable: primary.reachable,
     bestCityIsTribe: !!primary.isTribe,
     bestPrice: Math.round(primaryPrice),
+    minHumanSell: Number.isFinite(minHumanSell) ? Math.round(minHumanSell) : 0,
+    isLocalPeak,
     openCityName: openHuman && openHuman.slot !== primary.slot ? openHuman.name : '',
     openPrice: openHuman && openHuman.slot !== primary.slot ? Math.round(openHumanPrice) : 0,
+    openExtra: openHuman && openHuman.slot !== primary.slot ? openExtra : 0,
     tribeCityName: tribeBeatsHuman ? bestTribe.name : '',
     tribeCitySlot: tribeBeatsHuman ? bestTribe.slot : '',
     tribePrice: tribeBeatsHuman ? Math.round(bestTribePrice) : 0,
@@ -1463,6 +1503,14 @@ export function inspectSingleItemPrice(tt, itemId) {
     tribeReachable: tribeBeatsHuman ? bestTribe.reachable : false,
     tribeExtra,
     localSell,
+    localBuy,
+    localBuyProfit,
+    bestBuyCityName: bestBuyCity && bestBuyProfit >= 15 ? bestBuyCity.name : '',
+    bestBuyShopName: bestBuyCity && bestBuyProfit >= 15 ? bestBuyShopName : '',
+    bestBuyPrice: bestBuyCity && bestBuyProfit >= 15 ? Math.round(bestBuyPrice) : 0,
+    bestBuyUnlocked: bestBuyCity && bestBuyProfit >= 15 ? bestBuyCity.unlocked : false,
+    bestBuySeaBlock: bestBuyCity && bestBuyProfit >= 15 ? bestBuyCity.seaBlock : '',
+    bestBuyProfit: bestBuyCity && bestBuyProfit >= 15 ? bestBuyProfit : 0,
     extra,
   };
   if (lastSingleItemMemo.map.size > 96) lastSingleItemMemo.map.clear();
