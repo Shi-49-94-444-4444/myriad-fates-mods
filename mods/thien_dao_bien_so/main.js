@@ -9,6 +9,7 @@ const ERAS = {
     id: 'phuc_to',
     cls: 'is-boom',
     ten: 'Linh Khí Phục Tô',
+    short: 'Phục Tô',
     moTa: 'Địa mạch dâng tràn linh khí. Tu luyện và đột phá thuận lợi hơn, vật hiếm dễ xuất hiện hơn, nhưng yêu thú khắp nơi cũng cường thịnh thêm.',
     qiMult: 1.35,
     dpAdd: 0.06,
@@ -20,6 +21,7 @@ const ERAS = {
     id: 'binh_hoa',
     cls: 'is-normal',
     ten: 'Thiên Đạo Bình Hòa',
+    short: 'Bình Hòa',
     moTa: 'Âm dương điều hòa, linh khí và quy luật vận hành đúng như thường lệ.',
     qiMult: 1,
     dpAdd: 0,
@@ -31,6 +33,7 @@ const ERAS = {
     id: 'mat_phap',
     cls: 'is-drought',
     ten: 'Mạt Pháp Thời Đại',
+    short: 'Mạt Pháp',
     moTa: 'Linh khí suy kiệt, đột phá khó hơn và vật hiếm khan hơn khiến giá thị trường tăng nhẹ; đổi lại yêu thú phần nào suy yếu.',
     qiMult: 0.7,
     dpAdd: -0.05,
@@ -178,7 +181,7 @@ export function getEraInfo(run) {
       const run = st?.run;
       if (!run) return;
       const info = getEraInfo(run);
-      dock.setValue(info.active ? info.era.ten : (cfg.nhatKiep ? 'Nhất Kiếp' : 'Tắt'));
+      dock.setValue(info.active ? info.era.short : (cfg.nhatKiep ? 'Nhất Kiếp' : 'Tắt'));
       if (info.active && lastEraId && lastEraId !== info.era.id) {
         tt.ui.toast(`Thiên thời chuyển sang «${info.era.ten}»!`);
       }
@@ -260,7 +263,7 @@ export function getEraInfo(run) {
 
     mod.ui.addPanel({
       id: 'bien_so_panel',
-      title: 'Thiên Đạo Biến Số',
+      title: 'Chu kỳ & Nhất Kiếp',
       mount(el) {
         return mountControls(el, tt);
       },

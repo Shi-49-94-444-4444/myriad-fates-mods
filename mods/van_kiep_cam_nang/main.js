@@ -19,6 +19,25 @@ let alertCfg = loadAlertCfg();
 let pendingArticleId = null;
 let pendingTab = null;
 
+const KEY_UI_PREFS = `mod:${MOD_ID}:ui_prefs`;
+function loadUiPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY_UI_PREFS) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        activeTab: typeof raw.activeTab === 'string' ? raw.activeTab : 'kiep_nay',
+        craftFilter: typeof raw.craftFilter === 'string' ? raw.craftFilter : 'all',
+        activeCat: typeof raw.activeCat === 'string' ? raw.activeCat : 'all',
+      };
+    }
+  } catch {}
+  return { activeTab: 'kiep_nay', craftFilter: 'all', activeCat: 'all' };
+}
+const uiPrefs = loadUiPrefs();
+function saveUiPrefs() {
+  try { localStorage.setItem(KEY_UI_PREFS, JSON.stringify(uiPrefs)); } catch {}
+}
+
 if (typeof window !== 'undefined') {
   window.__vkCamNangActive = true;
 }
@@ -49,11 +68,12 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
   const syncLayout = (hudPhai, bar, group) => {
     if (!hudPhai || !bar || !group) return;
     if (getComputedStyle(bar).position === 'fixed') {
-      group.classList.remove('is-inline');
+      group.classList.remove('is-inline', 'chi-an');
       group.classList.add('is-mobile-hidden');
       return;
     }
     group.classList.remove('is-mobile-hidden');
+    group.classList.toggle('chi-an', bar.classList.contains('chi-an'));
 
     const br = bar.getBoundingClientRect();
     const leftCol = document.querySelector('#hud .hud-trai');
@@ -106,6 +126,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       btn.append(icon, txt);
       btn.onclick = (ev) => {
         ev.stopPropagation();
+        if (ev.detail > 0) btn.blur();
         onClick(btn);
       };
 
@@ -121,6 +142,8 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       ro.observe(bar);
       const leftCol = document.querySelector('#hud .hud-trai');
       if (leftCol) ro.observe(leftCol);
+      const classObs = new MutationObserver(onResize);
+      classObs.observe(bar, { attributes: true, attributeFilter: ['class'] });
       window.addEventListener('resize', onResize);
     }
     if (added) syncLayout(hudPhai, bar, group);
@@ -185,14 +208,6 @@ function stripVi(s) {
     };
 
     const openHandbook = (tabId = null, articleId = null) => {
-      pendingTab = tabId;
-      pendingArticleId = articleId;
-      // Nếu đang mở màn modal khác (Luyện chế / Đột phá / Nhân vật) thì mở modal riêng cho rộng rãi
-      const hasOpenModal = typeof document !== 'undefined' && !!document.querySelector('.hud-man, .ui-modal');
-      if (!hasOpenModal && typeof document !== 'undefined' && document.querySelector('.hud-phai')) {
-        mod.ui.openPanel('cam_nang');
-        return;
-      }
       openHandbookModal(tabId, articleId, false);
     };
 
@@ -207,7 +222,7 @@ function stripVi(s) {
 
     mod.ui.addPanel({
       id: 'cam_nang',
-      title: 'Vạn Kiếp Cẩm Nang',
+      title: 'Sổ tay & Tính %',
       mount(el) {
         return mountHandbookPanel(el, tt);
       },
@@ -317,7 +332,7 @@ function mountHandbookPanel(el, tt) {
   root.className = 'vkcn-root';
   el.append(root);
 
-  let activeTab = pendingTab || (pendingArticleId ? 'tra_nhanh' : 'kiep_nay');
+  let activeTab = pendingTab || (pendingArticleId ? 'tra_nhanh' : uiPrefs.activeTab || 'kiep_nay');
   pendingTab = null;
 
   const render = () => {
@@ -327,18 +342,24 @@ function mountHandbookPanel(el, tt) {
           .filter((t) => t && t.id && typeof t.mount === 'function')
           .map((t) => ({ id: t.id, title: t.title || t.id, mount: (b) => t.mount(b, tt) }))
       : [];
+    const allTabs = [
+      { id: 'kiep_nay', title: 'Kiếp này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; uiPrefs.activeTab = 'tra_nhanh'; saveUiPrefs(); render(); }) },
+      { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
+      { id: 'tra_nhanh', title: 'Tra nhanh', mount: (b) => renderTraNhanh(b, tt) },
+      { id: 'bang_meo', title: 'Bảng mẹo', mount: (b) => renderBangMeo(b, tt) },
+      ...extraTabs,
+    ];
+    if (!allTabs.some((t) => t.id === activeTab)) activeTab = 'kiep_nay';
     root.append(
       kit.tabs({
         value: activeTab,
         variant: 'underline',
-        onChange: (id) => { activeTab = id; },
-        tabs: [
-          { id: 'kiep_nay', title: 'Kiếp này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; render(); }) },
-          { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
-          { id: 'tra_nhanh', title: 'Tra nhanh', mount: (b) => renderTraNhanh(b, tt) },
-          { id: 'bang_meo', title: 'Bảng mẹo', mount: (b) => renderBangMeo(b, tt) },
-          ...extraTabs,
-        ],
+        onChange: (id) => {
+          activeTab = id;
+          uiPrefs.activeTab = id;
+          saveUiPrefs();
+        },
+        tabs: allTabs,
       }),
     );
   };
@@ -446,144 +467,160 @@ function renderTinhPct(box, tt) {
   wrap.className = 'vkcn-root';
   box.append(wrap);
 
-  let craftFilter = 'all';
+  let craftFilter = uiPrefs.craftFilter || 'all';
 
   const draw = () => {
     wrap.replaceChildren();
-    if (!tt.state?.()?.run?.nhanVat) {
-      wrap.append(kit.empty({ text: 'Vào một kiếp để tính tỉ lệ Đột phá và Luyện chế theo đúng chỉ số nhân vật.' }));
-      return;
-    }
-
-    // 1. Đột phá cảnh giới kế tiếp
-    const bt = calcBreakthroughView(tt);
-    const btCard = document.createElement('div');
-    btCard.className = 'vkcn-card';
-    btCard.append(kit.text({ text: bt.available ? `Đột phá lên ${bt.nextRealmName}` : 'Đột phá cảnh giới', variant: 'heading' }));
-    if (!bt.available) {
-      btCard.append(kit.text({ text: bt.reason || 'Không có dữ liệu.', variant: 'muted', size: 'sm' }));
-    } else {
-      const kpi = document.createElement('div');
-      kpi.className = 'vkcn-kpi-grid';
-      const addKpi = (lbl, val, sub) => {
-        const cell = document.createElement('div');
-        cell.className = 'vkcn-kpi';
-        cell.innerHTML = `<div class="vkcn-kpi-lbl">${lbl}</div><div class="vkcn-kpi-val">${val}</div>${sub ? `<div class="vkcn-kpi-sub">${sub}</div>` : ''}`;
-        kpi.append(cell);
-      };
-      addKpi('Xung kích trần', `${bt.basePct}%`, 'Chưa dùng đan');
-      addKpi(
-        'Dùng đan sẵn trong túi',
-        `${bt.withPillsPct}%`,
-        bt.withPillsNames.length ? bt.withPillsNames.join(' + ') : 'Túi chưa có đan đột phá',
-      );
-      if (bt.withSiteRentPct > bt.withPillsPct) {
-        addKpi('Thêm mượn linh mạch', `${bt.withSiteRentPct}%`, 'Linh khí cao nhất');
-      }
-      btCard.append(kpi);
-
-      const g = bt.withPillsGrades || bt.baseGrades;
-      if (g && bt.nextRealm >= 2) {
-        const gl = document.createElement('div');
-        gl.className = 'vkcn-p';
-        gl.textContent = `Khả năng ra phẩm (nếu thành): Hoàn Mỹ ${g.hoan_my}% · Thượng ${g.thuong}% · Trung ${g.trung}% · Hạ ${g.ha}%`;
-        btCard.append(gl);
-      }
-      if (bt.blockReason) {
-        const blk = document.createElement('div');
-        blk.className = 'vkcn-alert';
-        blk.textContent = `Đang bị chặn: ${bt.blockReason}`;
-        btCard.append(blk);
-      }
-      if (bt.baseSources.length) {
-        const det = document.createElement('div');
-        det.className = 'vkcn-p';
-        det.style.opacity = '0.88';
-        det.textContent = 'Chi tiết nguồn tỉ lệ trần: ' + bt.baseSources.map((s) => `${s.label} (${s.pct >= 0 ? '+' : ''}${s.pct}%)`).join(' · ');
-        btCard.append(det);
-      }
-    }
-    wrap.append(btCard);
-
-    // 2. Luyện chế 4 nghề (Đan · Phù · Bảo · Trận)
-    const cr = calcCraftingView(tt, craftFilter);
-    const crCard = document.createElement('div');
-    crCard.className = 'vkcn-card';
-    crCard.append(kit.text({ text: 'Luyện chế 4 nghề', variant: 'heading' }));
-
-    if (cr.available) {
-      // Dòng trạng thái 4 nghề & cảnh báo hụt Tâm đắc nghề
-      const pRow = document.createElement('div');
-      pRow.className = 'vkcn-cat-bar';
-      for (const p of cr.profs) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'vkcn-chip' + (craftFilter === p.id ? ' is-on' : '');
-        const paceWarn = p.rank >= 0 && !p.keepsPace ? ' (!)' : '';
-        b.textContent = `${p.name}: ${p.rankName}${p.insights ? ` · ${p.insights} tâm đắc` : ''}${paceWarn}`;
-        b.onclick = () => {
-          craftFilter = craftFilter === p.id ? 'all' : p.id;
-          draw();
-        };
-        pRow.append(b);
-      }
-      crCard.append(pRow);
-
-      const lagging = cr.profs.filter((p) => p.rank >= 0 && !p.keepsPace);
-      if (lagging.length) {
-        const warn = document.createElement('div');
-        warn.className = 'vkcn-alert is-gold';
-        warn.textContent = `Nghề chưa kịp cảnh giới (${lagging.map((p) => p.name).join(', ')}): nên thi lên bậc trước khi đột phá để không mất suất chọn Tâm đắc nghề.`;
-        crCard.append(warn);
+    try {
+      if (!tt.state?.()?.run?.nhanVat) {
+        wrap.append(kit.empty({ text: 'Vào một kiếp để tính tỉ lệ Đột phá và Luyện chế theo đúng chỉ số nhân vật.' }));
+        return;
       }
 
-      if (!cr.recipes.length) {
-        crCard.append(kit.text({ text: 'Chưa thuộc bí phương nào trong nhóm nghề đang chọn.', variant: 'muted', size: 'sm' }));
+      // 1. Đột phá cảnh giới kế tiếp
+      const bt = calcBreakthroughView(tt);
+      const btCard = document.createElement('div');
+      btCard.className = 'vkcn-card';
+      btCard.append(kit.text({ text: bt.available ? `Đột phá lên ${bt.nextRealmName}` : 'Đột phá cảnh giới', variant: 'heading' }));
+      if (!bt.available) {
+        btCard.append(kit.text({ text: bt.reason || 'Không có dữ liệu.', variant: 'muted', size: 'sm' }));
       } else {
-        const tbl = document.createElement('table');
-        tbl.className = 'vkcn-table';
-        tbl.innerHTML = '<thead><tr><th>Bí phương</th><th>Lửa nhỏ</th><th>Lửa vừa</th><th>Lửa lớn</th><th>Sẵn</th></tr></thead>';
-        const tb = document.createElement('tbody');
-        for (const r of cr.recipes.slice(0, 14)) {
-          const tr = document.createElement('tr');
-          const fmtFire = (f) => f
-            ? `${f.successPct}% (${f.thuongPct > 0 ? `Thượng ${f.thuongPct}%` : `Trung ${f.trungPct}%`}${f.heavyFailPct > 0 ? ` · nổ ${f.heavyFailPct}%` : ''})`
-            : '—';
-          tr.innerHTML = `<td><strong>${r.name}</strong><div style="font-size:11px;opacity:.75">${r.profName}${r.canHigh ? '' : ' · chưa mở Thượng'}</div></td>`
-            + `<td>${fmtFire(r.fires[0])}</td>`
-            + `<td>${fmtFire(r.fires[1])}</td>`
-            + `<td>${fmtFire(r.fires[2])}</td>`
-            + `<td>${r.maxBatch > 0 ? `${r.maxBatch} mẻ` : 'Thiếu'}</td>`;
-          tb.append(tr);
+        const kpi = document.createElement('div');
+        kpi.className = 'vkcn-kpi-grid';
+        const addKpi = (lbl, val, sub) => {
+          const cell = document.createElement('div');
+          cell.className = 'vkcn-kpi';
+          cell.innerHTML = `<div class="vkcn-kpi-lbl">${lbl}</div><div class="vkcn-kpi-val">${val}</div>${sub ? `<div class="vkcn-kpi-sub">${sub}</div>` : ''}`;
+          kpi.append(cell);
+        };
+        addKpi('Xung kích trần', `${bt.basePct}%`, 'Chưa dùng đan');
+        addKpi(
+          'Dùng đan sẵn trong túi',
+          `${bt.withPillsPct}%`,
+          bt.withPillsNames.length ? bt.withPillsNames.join(' + ') : 'Túi chưa có đan đột phá',
+        );
+        if (bt.withSiteRentPct > bt.withPillsPct) {
+          addKpi('Thêm mượn linh mạch', `${bt.withSiteRentPct}%`, 'Linh khí cao nhất');
         }
-        tbl.append(tb);
-        const tw = document.createElement('div');
-        tw.style.overflowX = 'auto';
-        tw.append(tbl);
-        crCard.append(tw);
-      }
-    }
-    wrap.append(crCard);
+        btCard.append(kpi);
 
-    // 3. Dị hỏa & Ngự linh
-    const ff = calcFireAndFamiliarView(tt);
-    if (ff.fire || ff.familiars.length) {
-      const ffCard = document.createElement('div');
-      ffCard.className = 'vkcn-card';
-      ffCard.append(kit.text({ text: 'Dị hỏa & Ngự linh', variant: 'heading' }));
-      if (ff.fire) {
-        const p = document.createElement('div');
-        p.className = 'vkcn-p';
-        p.textContent = `Dị hỏa đang đeo: ${ff.fire.name} · ${ff.fire.refined ? 'Đã luyện hóa' : `Chưa luyện hóa${ff.fire.refineChancePct !== null ? ` (tỉ lệ dự kiến ${ff.fire.refineChancePct}%)` : ''}`} · Hỏa độc: ${ff.fire.toxin}`;
-        ffCard.append(p);
+        const g = bt.withPillsGrades || bt.baseGrades;
+        if (g && bt.nextRealm >= 2) {
+          const gl = document.createElement('div');
+          gl.className = 'vkcn-p';
+          gl.textContent = `Khả năng ra phẩm (nếu thành): Hoàn Mỹ ${g.hoan_my}% · Thượng ${g.thuong}% · Trung ${g.trung}% · Hạ ${g.ha}%`;
+          btCard.append(gl);
+        }
+        if (bt.blockReason) {
+          const blk = document.createElement('div');
+          blk.className = 'vkcn-alert';
+          blk.textContent = `Đang bị chặn: ${bt.blockReason}`;
+          btCard.append(blk);
+        }
+        if (bt.baseSources.length) {
+          const det = document.createElement('div');
+          det.className = 'vkcn-p';
+          det.style.opacity = '0.88';
+          det.textContent = 'Chi tiết nguồn tỉ lệ trần: ' + bt.baseSources.map((s) => `${s.label} (${s.pct >= 0 ? '+' : ''}${s.pct}%)`).join(' · ');
+          btCard.append(det);
+        }
       }
-      for (const f of ff.familiars.slice(0, 6)) {
-        const p = document.createElement('div');
-        p.className = 'vkcn-p';
-        p.textContent = `${f.name} (tầng ${f.realm})${f.swarm !== null ? ` · độ no đàn ${f.swarm}%` : ''}${f.needsTransform ? ` · Cần Hóa hình Nguyên Anh${f.transformBlock ? ` (${f.transformBlock})` : ' (đủ điều kiện)'}` : ''}`;
-        ffCard.append(p);
+      wrap.append(btCard);
+
+      // 2. Luyện chế 4 nghề (Đan · Phù · Bảo · Trận)
+      const cr = calcCraftingView(tt, craftFilter);
+      const crCard = document.createElement('div');
+      crCard.className = 'vkcn-card';
+      crCard.append(kit.text({ text: 'Luyện chế 4 nghề', variant: 'heading' }));
+
+      if (cr.available) {
+        const pRow = document.createElement('div');
+        pRow.className = 'vkcn-cat-bar';
+        for (const p of cr.profs) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'vkcn-chip' + (craftFilter === p.id ? ' is-on' : '');
+          const paceWarn = p.rank >= 0 && !p.keepsPace ? ' (!)' : '';
+          b.textContent = `${p.name}: ${p.rankName}${p.insights ? ` · ${p.insights} tâm đắc` : ''}${paceWarn}`;
+          b.onclick = () => {
+            craftFilter = craftFilter === p.id ? 'all' : p.id;
+            uiPrefs.craftFilter = craftFilter;
+            saveUiPrefs();
+            draw();
+          };
+          pRow.append(b);
+        }
+        crCard.append(pRow);
+
+        const lagging = cr.profs.filter((p) => p.rank >= 0 && !p.keepsPace);
+        if (lagging.length) {
+          const warn = document.createElement('div');
+          warn.className = 'vkcn-alert is-gold';
+          warn.textContent = `Nghề chưa kịp cảnh giới (${lagging.map((p) => p.name).join(', ')}): nên thi lên bậc trước khi đột phá để không mất suất chọn Tâm đắc nghề.`;
+          crCard.append(warn);
+        }
+
+        if (!cr.recipes.length) {
+          crCard.append(kit.text({ text: 'Chưa thuộc bí phương nào trong nhóm nghề đang chọn.', variant: 'muted', size: 'sm' }));
+        } else {
+          const fireLabels = {
+            luyen_dan: ['Văn hỏa', 'Trung hỏa', 'Vũ hỏa'],
+            che_phu: ['Chậm bút', 'Thường bút', 'Một hơi'],
+            luyen_bao: ['Nung lâu', 'Tôi rèn', 'Huyết luyện'],
+            tran_phap: ['Khắc chậm', 'Khắc đều', 'Khắc gấp'],
+          }[craftFilter] || ['Mức nhẹ', 'Mức vừa', 'Mức mạnh'];
+
+          const tbl = document.createElement('table');
+          tbl.className = 'vkcn-table';
+          tbl.innerHTML = `<thead><tr><th>Bí phương</th><th>${fireLabels[0]}</th><th>${fireLabels[1]}</th><th>${fireLabels[2]}</th><th>Sẵn</th></tr></thead>`;
+          const tb = document.createElement('tbody');
+          for (const r of cr.recipes.slice(0, 14)) {
+            const tr = document.createElement('tr');
+            const fmtFire = (f) => f
+              ? `${f.successPct}% (${f.thuongPct > 0 ? `Thượng ${f.thuongPct}%` : `Trung ${f.trungPct}%`}${f.heavyFailPct > 0 ? ` · nổ ${f.heavyFailPct}%` : ''})`
+              : '—';
+            tr.innerHTML = `<td><strong>${r.name}</strong><div class="vkcn-sub-meta">${r.profName}${r.canHigh ? '' : ' · chưa mở Thượng'}</div></td>`
+              + `<td>${fmtFire(r.fires[0])}</td>`
+              + `<td>${fmtFire(r.fires[1])}</td>`
+              + `<td>${fmtFire(r.fires[2])}</td>`
+              + `<td>${r.maxBatch > 0 ? `${r.maxBatch} mẻ` : 'Thiếu'}</td>`;
+            tb.append(tr);
+          }
+          tbl.append(tb);
+          const tw = document.createElement('div');
+          tw.style.overflowX = 'auto';
+          tw.append(tbl);
+          crCard.append(tw);
+        }
       }
-      wrap.append(ffCard);
+      wrap.append(crCard);
+
+      // 3. Dị hỏa & Ngự linh
+      const ff = calcFireAndFamiliarView(tt);
+      if (ff.fire || ff.familiars.length) {
+        const ffCard = document.createElement('div');
+        ffCard.className = 'vkcn-card';
+        ffCard.append(kit.text({ text: 'Dị hỏa & Ngự linh', variant: 'heading' }));
+        if (ff.fire) {
+          const p = document.createElement('div');
+          p.className = 'vkcn-p';
+          const status = ff.fire.refined
+            ? 'Đã luyện hóa'
+            : `Chưa luyện hóa${ff.fire.refineChancePct !== null ? ` (tỉ lệ dự kiến ${ff.fire.refineChancePct}%)` : ''}`;
+          const terrain = ff.fire.placeMatch ? ' · Địa hình hợp hệ lửa' : '';
+          p.textContent = `Dị hỏa (${ff.fire.equipped ? 'đang đeo' : 'trong túi'}): ${ff.fire.name} · ${status}${terrain} · Hỏa độc: ${ff.fire.toxin}`;
+          ffCard.append(p);
+        }
+        for (const f of ff.familiars.slice(0, 6)) {
+          const p = document.createElement('div');
+          p.className = 'vkcn-p';
+          p.textContent = `${f.name} (tầng ${f.realm})${f.swarm !== null ? ` · độ no đàn ${f.swarm}%` : ''}${f.needsTransform ? ` · Cần Hóa hình Nguyên Anh${f.transformBlock ? ` (${f.transformBlock})` : ' (đủ điều kiện)'}` : ''}`;
+          ffCard.append(p);
+        }
+        wrap.append(ffCard);
+      }
+    } catch (err) {
+      wrap.append(kit.text({ text: `Chưa tính được dữ liệu lúc này: ${err?.message || err}`, variant: 'muted', size: 'sm' }));
     }
   };
 

@@ -165,7 +165,7 @@ let liveCfg = readOptionsFromMod({});
   ready(tt, mod) {
     mod.ui.addPanel({
       id: 'linh_van_panel',
-      title: 'Khắc Ấn Linh Vận',
+      title: 'Khắc ấn & Thống kê',
       mount(el) {
         return mountPanel(el, tt);
       },

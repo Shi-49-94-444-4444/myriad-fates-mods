@@ -325,7 +325,7 @@ export function buildPersonalBrief(tt) {
 // Các bảng tra cứu nhanh cô đọng (lấy từ Vạn Kiếp Cẩm Nang, không cần mở web)
 export const QUICK_SHEETS = [
   {
-    title: 'Luật 4 nghề Luyện chế bản 0.3.5i (Đan · Phù · Bảo · Trận)',
+    title: 'Luật 4 nghề Luyện chế (Đan · Phù · Bảo · Trận)',
     headers: ['Điểm cần nhớ', 'Quy tắc thực tế', 'Mẹo tránh hớ'],
     rows: [
       ['3 hạng đồ tự luyện', 'Hạ / Trung / Thượng. Tiệm nhỏ chỉ bán Hạ & Trung, muốn có đồ Thượng đều thì phải tự luyện.', 'Đan đột phá hạng Thượng cộng thêm tỉ lệ nhảy 1 bậc phẩm chất khi xung kích.'],

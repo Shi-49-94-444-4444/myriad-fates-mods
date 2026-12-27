@@ -153,7 +153,7 @@ function appendSep(parent, sepText) {
     // Bảng cài đặt gọn trong nút Mod và Nhân vật -> Mod
     mod.ui.addPanel({
       id: 'cai_dat',
-      title: 'Thiên Cơ Lựa Chọn',
+      title: 'Tùy chỉnh gợi ý',
       mount(el) {
         mountSettings(el, tt);
       },

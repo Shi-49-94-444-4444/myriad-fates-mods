@@ -34,11 +34,12 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
   const syncLayout = (hudPhai, bar, group) => {
     if (!hudPhai || !bar || !group) return;
     if (getComputedStyle(bar).position === 'fixed') {
-      group.classList.remove('is-inline');
+      group.classList.remove('is-inline', 'chi-an');
       group.classList.add('is-mobile-hidden');
       return;
     }
     group.classList.remove('is-mobile-hidden');
+    group.classList.toggle('chi-an', bar.classList.contains('chi-an'));
 
     const br = bar.getBoundingClientRect();
     const leftCol = document.querySelector('#hud .hud-trai');
@@ -91,6 +92,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       btn.append(icon, txt);
       btn.onclick = (ev) => {
         ev.stopPropagation();
+        if (ev.detail > 0) btn.blur();
         onClick(btn);
       };
 
@@ -106,6 +108,8 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       ro.observe(bar);
       const leftCol = document.querySelector('#hud .hud-trai');
       if (leftCol) ro.observe(leftCol);
+      const classObs = new MutationObserver(onResize);
+      classObs.observe(bar, { attributes: true, attributeFilter: ['class'] });
       window.addEventListener('resize', onResize);
     }
     if (added) syncLayout(hudPhai, bar, group);
@@ -240,7 +244,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
 
     mod.ui.addPanel({
       id: 'tong_mon_panel',
-      title: 'Tông Môn & Lôi Đài',
+      title: 'Sơn môn & Lôi đài',
       mount(el) {
         return mountMain(el, tt);
       },
@@ -308,7 +312,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         btns.className = 'tmtq-row';
         btns.style.justifyContent = 'flex-start';
         btns.append(
-          kit.button({ text: 'Mở bảng tông môn', kind: 'flat', size: 'xs', onClick: () => mod.ui.openPanel('tong_mon_panel') }),
+          kit.button({ text: 'Mở bảng tông môn', kind: 'flat', size: 'xs', onClick: () => openArenaModal('sect') }),
         );
         box.append(btns);
         el.append(box);
@@ -326,6 +330,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
           if (el.parentElement) el.parentElement.hidden = true;
           return;
         }
+        if (el.parentElement) el.parentElement.hidden = false;
         const box = document.createElement('div');
         box.className = `tmtq-npc-line${mem.grievance >= 35 || mem.injured ? ' is-warn' : ''}`;
         const parts = [`${st.sectName} · ${mem.rankLabel}`];
@@ -339,6 +344,34 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
   },
 });
 
+const KEY_ARENA_PREFS = `mod:${MOD_ID}:ui_prefs`;
+function loadArenaPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY_ARENA_PREFS) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        enemyId: typeof raw.enemyId === 'string' ? raw.enemyId : '',
+        rank: typeof raw.rank === 'string' ? raw.rank : 'thuong',
+        trials: [1, 5, 10].includes(Number(raw.trials)) ? Number(raw.trials) : 5,
+      };
+    }
+  } catch {}
+  return { enemyId: '', rank: 'thuong', trials: 5 };
+}
+const sharedArenaState = {
+  ...loadArenaPrefs(),
+  lastResult: null,
+  pinnedResult: null,
+};
+function saveArenaPrefs() {
+  try {
+    localStorage.setItem(
+      KEY_ARENA_PREFS,
+      JSON.stringify({ enemyId: sharedArenaState.enemyId, rank: sharedArenaState.rank, trials: sharedArenaState.trials }),
+    );
+  } catch {}
+}
+
 function mountMain(el, tt, opts = {}) {
   const kit = tt.ui.kit;
   const root = document.createElement('div');
@@ -346,13 +379,7 @@ function mountMain(el, tt, opts = {}) {
   el.append(root);
 
   let activeTab = opts.defaultTab || 'arena';
-  const arenaState = {
-    enemyId: '',
-    rank: 'thuong',
-    trials: 5,
-    lastResult: null,
-    pinnedResult: null,
-  };
+  const arenaState = sharedArenaState;
 
   const render = () => {
     root.replaceChildren();
@@ -599,7 +626,7 @@ function renderArenaTab(box, tt, state) {
       label: `${o.name} · ${o.realmName} (${o.kind})`,
       hint: RANK_LABELS[o.defaultRank] || o.defaultRank,
     })),
-    onChange: (v) => { if (v) state.enemyId = v; },
+    onChange: (v) => { if (v) { state.enemyId = v; saveArenaPrefs(); } },
   });
   cb.style.width = '100%';
 
@@ -615,7 +642,7 @@ function renderArenaTab(box, tt, state) {
         { value: 'tinh_anh', label: 'Tinh anh' },
         { value: 'boss', label: 'Thủ lĩnh' },
       ],
-      onChange: (v) => { state.rank = v; },
+      onChange: (v) => { state.rank = v; saveArenaPrefs(); },
     }),
     kit.select({
       size: 'xs',
@@ -626,7 +653,7 @@ function renderArenaTab(box, tt, state) {
         { value: '5', label: '5 trận' },
         { value: '10', label: '10 trận' },
       ],
-      onChange: (v) => { state.trials = Number(v) || 5; },
+      onChange: (v) => { state.trials = Number(v) || 5; saveArenaPrefs(); },
     }),
     kit.button({
       text: 'Đấu thử',

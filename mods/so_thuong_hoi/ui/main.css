@@ -72,10 +72,39 @@
   line-height: 1.45;
 }
 
+/* Khắc phục bố cục hàng ngang của .mod-dong-vat > div khiến tên mod dài ép chữ xuống dòng hẹp */
+.mod-dong-vat > div:has(.sth-tip-line) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.mod-dong-vat > div:has(.sth-tip-line) > .mod-mount {
+  min-width: 0;
+  width: 100%;
+}
+
+.mod-dong-vat:not(:has(> div:not([hidden]))) {
+  display: none !important;
+}
+
+.mod-khoi-noi:not(:has(> details:not([hidden]))) {
+  display: none !important;
+}
+
 .sth-tip-line {
   font-size: calc(12px * var(--co-chu, 1));
-  color: var(--ui-jade, #2e6e58);
+  line-height: 1.4;
+  color: var(--ui-jade, #255c35);
   font-weight: 600;
+}
+
+.ui-hover-tip .sth-tip-line {
+  color: #7ee09b;
+}
+
+.ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line) > .mod-nhan-mod {
+  color: rgba(247, 241, 225, 0.72);
 }
 
 .sth-entry.is-good { border-left-color: var(--ui-jade, #2e6e58); }
@@ -229,6 +258,15 @@
 }
 
 .hud-phai > .hud-mod-nav-group.is-mobile-hidden {
+  display: none;
+}
+
+.hud-phai > .hud-mod-nav-group.chi-an .hud-mod-nav-btn {
+  gap: 0;
+  padding: 5px;
+}
+
+.hud-phai > .hud-mod-nav-group.chi-an .hud-mod-nav-lbl {
   display: none;
 }
 

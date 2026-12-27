@@ -29,6 +29,15 @@ function roundPct(v) {
 }
 
 function normalizeGradeOdds(raw) {
+  if (Array.isArray(raw)) {
+    const out = { ha: 0, trung: 0, thuong: 0, hoan_my: 0 };
+    for (const row of raw) {
+      if (row && typeof row.grade === 'string' && row.grade in out) {
+        out[row.grade] = roundPct(row.chance);
+      }
+    }
+    return out;
+  }
   if (!raw || typeof raw !== 'object') return null;
   return {
     ha: roundPct(raw.ha),
@@ -36,6 +45,22 @@ function normalizeGradeOdds(raw) {
     thuong: roundPct(raw.thuong),
     hoan_my: roundPct(raw.hoan_my),
   };
+}
+
+function readGradeOdds(dp, ctx, opt) {
+  try {
+    if (typeof dp.chuanBiDotPha === 'function') {
+      const prep = dp.chuanBiDotPha(ctx, opt);
+      if (prep?.gradeOdds) return normalizeGradeOdds(prep.gradeOdds);
+    }
+  } catch {}
+  try {
+    const legacy = dp.gradeOdds?.(ctx, opt);
+    if (legacy && typeof legacy === 'object' && !Array.isArray(legacy) && 'ha' in legacy) {
+      return normalizeGradeOdds(legacy);
+    }
+  } catch {}
+  return null;
 }
 
 /**
@@ -70,21 +95,21 @@ export function calcBreakthroughView(tt) {
       pct: Math.round((Number(s.gt) || 0) * 100),
     }));
     basePct = roundPct(dp.tiLeDotPha?.(ctx, baseOpt));
-    baseGrades = normalizeGradeOdds(dp.gradeOdds?.(ctx, baseOpt));
+    baseGrades = readGradeOdds(dp, ctx, baseOpt);
   } catch {}
 
   // Tự chọn tối đa 2 loại đan trợ đột phá tốt nhất đang có sẵn trong túi (không bị chặn)
   const ownedPills = [];
   try {
-    const opts = dp.breakthroughPillOptions?.(ctx) || [];
+    const opts = dp.breakthroughPillOptions?.(ctx, nextRealm) || [];
     for (const o of opts) {
-      if (!o || o.block) continue;
+      if (!o || o.block || o.reason) continue;
       const id = o.id || o.itemId;
       if (!id) continue;
       const cnt = Number(nv.tuiDo?.[id]) || 0;
       if (cnt <= 0) continue;
       const it = tt.content?.items?.get?.(id);
-      const bonus = (it?.dot_pha?.ti_le || 0) + (it?.dot_pha?.pham || 0) * 0.25;
+      const bonus = (it?.dot_pha?.ti_le || 0) + (it?.dot_pha?.pham || 0) * 0.25 + (it?.dot_pha?.grade_up || 0) * 0.2;
       ownedPills.push({ id, name: o.ten || it?.ten || id, bonus });
     }
   } catch {}
@@ -98,7 +123,7 @@ export function calcBreakthroughView(tt) {
     const pillOpt = { ...baseOpt, dan: bestDan };
     try {
       withPillsPct = roundPct(dp.tiLeDotPha?.(ctx, pillOpt));
-      withPillsGrades = normalizeGradeOdds(dp.gradeOdds?.(ctx, pillOpt));
+      withPillsGrades = readGradeOdds(dp, ctx, pillOpt) || baseGrades;
     } catch {}
   }
 
@@ -238,26 +263,44 @@ export function calcFireAndFamiliarView(tt) {
   const transMod = tt.core?.['familiar/transform'];
 
   let fire = null;
-  const fireId = nv.trangBi?.di_hoa;
+  let fireId = nv.trangBi?.di_hoa || null;
+  let equipped = !!fireId;
+  if (!fireId && nv.tuiDo && typeof nv.tuiDo === 'object') {
+    for (const [id, cnt] of Object.entries(nv.tuiDo)) {
+      if (Number(cnt) > 0 && tt.content?.items?.get?.(id)?.loai === 'di_hoa') {
+        fireId = id;
+        break;
+      }
+    }
+  }
   if (fireId) {
     const it = tt.content?.items?.get?.(fireId);
+    const fireElems = Array.isArray(it?.he) && it.he.length ? it.he : ['hoa'];
     let refineInfo = null;
     try {
       if (fireMod?.fireRefinePrep && !nv.fire?.refined) {
-        refineInfo = fireMod.fireRefinePrep(ctx, {});
+        refineInfo = fireMod.fireRefinePrep(ctx, fireId, {});
+      }
+    } catch {}
+    let placeMatch = false;
+    try {
+      if (typeof fireMod?.placeMatchesFire === 'function') {
+        placeMatch = !!fireMod.placeMatchesFire(ctx, fireElems);
       }
     } catch {}
     fire = {
       name: it?.ten || fireId,
+      equipped,
       refined: !!nv.fire?.refined,
       toxin: Math.round(nv.fireToxin || 0),
-      placeMatch: fireMod?.placeMatchesFire ? !!fireMod.placeMatchesFire(ctx) : false,
+      placeMatch,
       refineChancePct: typeof refineInfo?.chance === 'number' ? roundPct(refineInfo.chance) : null,
     };
   }
 
   const familiars = [];
-  for (const f of nv.familiars || []) {
+  for (const f of Array.isArray(nv.familiars) ? nv.familiars : []) {
+    if (!f || typeof f !== 'object') continue;
     const name = f.name || tt.content?.enemies?.get?.(f.template)?.ten || f.template || 'Linh thú';
     let needsTransform = false;
     let transformBlock = '';

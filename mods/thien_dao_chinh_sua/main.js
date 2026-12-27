@@ -118,11 +118,12 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
   const syncLayout = (hudPhai, bar, group) => {
     if (!hudPhai || !bar || !group) return;
     if (getComputedStyle(bar).position === 'fixed') {
-      group.classList.remove('is-inline');
+      group.classList.remove('is-inline', 'chi-an');
       group.classList.add('is-mobile-hidden');
       return;
     }
     group.classList.remove('is-mobile-hidden');
+    group.classList.toggle('chi-an', bar.classList.contains('chi-an'));
 
     const br = bar.getBoundingClientRect();
     const leftCol = document.querySelector('#hud .hud-trai');
@@ -175,6 +176,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       btn.append(icon, txt);
       btn.onclick = (ev) => {
         ev.stopPropagation();
+        if (ev.detail > 0) btn.blur();
         onClick(btn);
       };
 
@@ -190,6 +192,8 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       ro.observe(bar);
       const leftCol = document.querySelector('#hud .hud-trai');
       if (leftCol) ro.observe(leftCol);
+      const classObs = new MutationObserver(onResize);
+      classObs.observe(bar, { attributes: true, attributeFilter: ['class'] });
       window.addEventListener('resize', onResize);
     }
     if (added) syncLayout(hudPhai, bar, group);
@@ -295,7 +299,7 @@ let lastSeed = null;
 
     mod.ui.addPanel({
       id: 'chinh_sua',
-      title: 'Thiên Đạo Chỉnh Sửa',
+      title: 'Bảng chỉnh nhanh',
       mount(el) {
         return mountPanel(el, tt, { inModal: false, openWideModal });
       },
@@ -343,6 +347,7 @@ let lastSeed = null;
           if (el.parentElement) el.parentElement.hidden = true;
           return;
         }
+        if (el.parentElement) el.parentElement.hidden = false;
         const kit = ttApi.ui.kit;
         const bar = document.createElement('div');
         bar.className = 'tdcs-row';

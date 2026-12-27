@@ -36,11 +36,14 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     // Trên màn hẹp (mobile bottom bar), tránh đè lên thanh dưới
     const barPos = getComputedStyle(bar).position;
     if (barPos === 'fixed') {
-      group.classList.remove('is-inline');
+      group.classList.remove('is-inline', 'chi-an');
       group.classList.add('is-mobile-hidden');
       return;
     }
     group.classList.remove('is-mobile-hidden');
+    // Đồng bộ chế độ thu gọn chỉ hiện biểu tượng (.chi-an) với thanh công cụ gốc của game
+    const isCompact = bar.classList.contains('chi-an');
+    group.classList.toggle('chi-an', isCompact);
 
     const br = bar.getBoundingClientRect();
     const leftCol = document.querySelector('#hud .hud-trai');
@@ -93,6 +96,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       btn.append(icon, txt);
       btn.onclick = (ev) => {
         ev.stopPropagation();
+        if (ev.detail > 0) btn.blur();
         onClick(btn);
       };
 
@@ -108,6 +112,8 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       ro.observe(bar);
       const leftCol = document.querySelector('#hud .hud-trai');
       if (leftCol) ro.observe(leftCol);
+      const classObs = new MutationObserver(onResize);
+      classObs.observe(bar, { attributes: true, attributeFilter: ['class'] });
       window.addEventListener('resize', onResize);
     }
     if (added) syncLayout(hudPhai, bar, group);
@@ -228,12 +234,12 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       tip: 'Sổ Thương Hội: xem tuyến buôn, tra hàng trong từng tiệm và giá bán đồ trong túi',
       iconSvg: ICON_SCALE_SVG,
       isPrimary: true,
-      onClick: () => openMarketModal('routes'),
+      onClick: () => openMarketModal(null),
     });
 
     mod.ui.addPanel({
       id: 'so_thuong_hoi_panel',
-      title: 'Sổ Thương Hội',
+      title: 'Tuyến buôn & Tiệm',
       mount(el) {
         return mountMain(el, tt);
       },
@@ -358,6 +364,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
           if (el.parentElement) el.parentElement.hidden = true;
           return;
         }
+        if (el.parentElement) el.parentElement.hidden = false;
         const line = document.createElement('div');
         line.className = 'sth-tip-line';
         const lockNote = !info.bestCityUnlocked
@@ -394,18 +401,58 @@ function makeStatusBadge(unlocked, seaBlock) {
   return null;
 }
 
+const KEY_UI_PREFS = `mod:${MOD_ID}:ui_prefs`;
+
+function loadUiPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY_UI_PREFS) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        onlyUnlocked: !!raw.onlyUnlocked,
+        activeTab: typeof raw.activeTab === 'string' ? raw.activeTab : 'routes',
+      };
+    }
+  } catch {}
+  return { onlyUnlocked: false, activeTab: 'routes' };
+}
+
+const sharedUi = {
+  ...loadUiPrefs(),
+  shopQuery: '',
+  selectedCitySlot: '',
+  selectedShopEncId: '',
+};
+const uiListeners = new Set();
+
+function saveUiPrefs() {
+  try {
+    localStorage.setItem(
+      KEY_UI_PREFS,
+      JSON.stringify({ onlyUnlocked: !!sharedUi.onlyUnlocked, activeTab: sharedUi.activeTab || 'routes' }),
+    );
+  } catch {}
+}
+
+function setOnlyUnlocked(on) {
+  const next = !!on;
+  if (sharedUi.onlyUnlocked === next) return;
+  sharedUi.onlyUnlocked = next;
+  saveUiPrefs();
+  for (const fn of [...uiListeners]) {
+    try { fn(); } catch {}
+  }
+}
+
 function mountMain(el, tt, opts = {}) {
   const kit = tt.ui.kit;
   const root = document.createElement('div');
   root.className = 'sth-root';
   el.append(root);
 
-  const uiState = {
-    activeTab: opts.defaultTab || 'routes',
-    onlyUnlocked: false,
-    shopQuery: '',
-    selectedCitySlot: '',
-  };
+  if (opts.defaultTab) {
+    sharedUi.activeTab = opts.defaultTab;
+    saveUiPrefs();
+  }
 
   const render = () => {
     root.replaceChildren();
@@ -414,25 +461,40 @@ function mountMain(el, tt, opts = {}) {
       return;
     }
     const data = analyzeMarkets(tt);
-    if (!uiState.selectedCitySlot) {
-      uiState.selectedCitySlot = data.currentCity?.slot || data.cities.find((c) => c.reachable)?.slot || data.cities[0]?.slot || '';
+    if (!sharedUi.selectedCitySlot || !data.cities.some((c) => c.slot === sharedUi.selectedCitySlot)) {
+      sharedUi.selectedCitySlot = data.currentCity?.slot || data.cities.find((c) => c.reachable)?.slot || data.cities[0]?.slot || '';
     }
+    const openRoutesCount = data.routes.filter((r) => r.fromReachable && r.toReachable).length;
+    const routesTabTitle = sharedUi.onlyUnlocked && openRoutesCount !== data.routes.length
+      ? `Tuyến buôn (${openRoutesCount}/${data.routes.length})`
+      : `Tuyến buôn (${data.routes.length})`;
+    const openBagCount = data.bagOpportunities.filter((b) => b.bestCityReachable || b.openCitySlot).length;
+    const bagTabTitle = sharedUi.onlyUnlocked && openBagCount !== data.bagOpportunities.length
+      ? `Túi đồ (${openBagCount}/${data.bagOpportunities.length})`
+      : `Túi đồ (${data.bagOpportunities.length})`;
+
     root.append(
       kit.tabs({
-        value: uiState.activeTab,
+        value: sharedUi.activeTab,
         variant: 'underline',
-        onChange: (id) => { uiState.activeTab = id; },
+        onChange: (id) => {
+          sharedUi.activeTab = id;
+          saveUiPrefs();
+        },
         tabs: [
-          { id: 'routes', title: `Tuyến buôn (${data.routes.length})`, mount: (b) => renderRoutes(b, tt, data, uiState, render) },
-          { id: 'shops', title: 'Tra tiệm', mount: (b) => renderShops(b, tt, data, uiState) },
-          { id: 'bag', title: `Túi đồ (${data.bagOpportunities.length})`, mount: (b) => renderBag(b, tt, data, uiState, render) },
+          { id: 'routes', title: routesTabTitle, mount: (b) => renderRoutes(b, tt, data, sharedUi) },
+          { id: 'shops', title: 'Tra tiệm', mount: (b) => renderShops(b, tt, data, sharedUi) },
+          { id: 'bag', title: bagTabTitle, mount: (b) => renderBag(b, tt, data, sharedUi) },
           { id: 'news', title: `Biến động (${data.activeNews.length + data.glutAlerts.length})`, mount: (b) => renderNews(b, tt, data) },
         ],
       }),
     );
   };
+  uiListeners.add(render);
   render();
-  return () => {};
+  return () => {
+    uiListeners.delete(render);
+  };
 }
 
 function makeTravelBtn(tt, slot, label, disabledReason = '') {
@@ -558,7 +620,7 @@ function renderRoutes(box, tt, data, uiState) {
     kit.toggle({
       label: 'Chỉ nơi đã mở',
       checked: uiState.onlyUnlocked,
-      onChange: (on) => { uiState.onlyUnlocked = on; drawList(); },
+      onChange: (on) => setOnlyUnlocked(on),
     }),
   );
   card.append(head, body);
@@ -585,10 +647,7 @@ function renderShops(box, tt, data, uiState) {
     kit.toggle({
       label: 'Chỉ nơi đã mở',
       checked: uiState.onlyUnlocked,
-      onChange: (on) => {
-        uiState.onlyUnlocked = on;
-        drawResults();
-      },
+      onChange: (on) => setOnlyUnlocked(on),
     }),
   );
 
@@ -858,7 +917,7 @@ function renderBag(box, tt, data, uiState) {
     kit.toggle({
       label: 'Chỉ nơi đã mở',
       checked: uiState.onlyUnlocked,
-      onChange: (on) => { uiState.onlyUnlocked = on; drawList(); },
+      onChange: (on) => setOnlyUnlocked(on),
     }),
   );
   card.append(head, body);

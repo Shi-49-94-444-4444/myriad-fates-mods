@@ -247,6 +247,13 @@
 .hud-phai > .hud-mod-nav-group.is-mobile-hidden {
   display: none;
 }
+.hud-phai > .hud-mod-nav-group.chi-an .hud-mod-nav-btn {
+  gap: 0;
+  padding: 5px;
+}
+.hud-phai > .hud-mod-nav-group.chi-an .hud-mod-nav-lbl {
+  display: none;
+}
 .hud-phai > .hud-mod-nav-group .hud-mod-nav-btn {
   position: relative;
   display: flex;

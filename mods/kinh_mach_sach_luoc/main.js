@@ -30,7 +30,7 @@ import {
     // Mở nhanh từ nút Mod góc phải
     mod.ui.addPanel({
       id: 'sach_luoc_panel',
-      title: 'Kinh Mạch Sách Lược',
+      title: 'Gợi ý & Bộ trận',
       mount(el) {
         return mountUi(el, tt);
       },
@@ -79,6 +79,18 @@ import {
   },
 });
 
+const KEY_KMSL_PREFS = `mod:${MOD_ID}:ui_prefs`;
+function loadKmslPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY_KMSL_PREFS) || 'null');
+    if (raw && typeof raw === 'object' && typeof raw.goal === 'string') return raw.goal;
+  } catch {}
+  return 'can_bang';
+}
+let savedGoal = loadKmslPrefs();
+let savedLockSeed = null;
+const savedLockedIndices = new Set();
+
 function mountUi(el, tt, opts = {}) {
   const kit = tt.ui.kit;
   const root = document.createElement('div');
@@ -86,8 +98,13 @@ function mountUi(el, tt, opts = {}) {
   el.append(root);
 
   let activeTab = opts.defaultTab || 'goi_y';
-  let selectedGoal = 'can_bang';
-  const lockedIndices = new Set();
+  let selectedGoal = savedGoal;
+  const curSeed = tt.state?.()?.run?.seed || null;
+  if (curSeed !== savedLockSeed) {
+    savedLockSeed = curSeed;
+    savedLockedIndices.clear();
+  }
+  const lockedIndices = savedLockedIndices;
   let lastResult = null;
 
   const render = () => {
@@ -177,6 +194,8 @@ function mountUi(el, tt, opts = {}) {
         options: GOALS,
         onChange: (v) => {
           selectedGoal = v;
+          savedGoal = v;
+          try { localStorage.setItem(KEY_KMSL_PREFS, JSON.stringify({ goal: v })); } catch {}
           lastResult = null;
           render();
         },

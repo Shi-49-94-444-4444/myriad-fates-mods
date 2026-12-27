@@ -93,7 +93,11 @@ import {
       title: 'Gia tộc · Thọ nguyên',
       mount(el, ttApi, npcId) {
         const kin = collectKinStatus(ttApi).find((k) => k.id === npcId);
-        if (!kin) return;
+        if (!kin) {
+          if (el.parentElement) el.parentElement.hidden = true;
+          return;
+        }
+        if (el.parentElement) el.parentElement.hidden = false;
         const box = document.createElement('div');
         box.className = 'gtbn-npc-badge' + (kin.severity >= 2 ? ' is-danger' : '');
         box.textContent = kin.alive
@@ -121,7 +125,7 @@ import {
 
     mod.ui.addPanel({
       id: 'gia_toc_panel',
-      title: 'Gia Tộc & Biên Niên Sử',
+      title: 'Gia tộc & Sử ký',
       mount(el) {
         return mountMain(el, tt);
       },

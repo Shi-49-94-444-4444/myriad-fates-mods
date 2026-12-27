@@ -75,7 +75,7 @@ function notifyCfg() {
 
     mod.ui.addPanel({
       id: 'thien_sinh',
-      title: 'Tạo Hóa Thiên Sinh',
+      title: 'Định thiên sinh',
       mount(el) {
         return mountMainPanel(el, tt, { inModal: false, openWideModal });
       },

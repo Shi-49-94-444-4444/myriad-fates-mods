@@ -169,3 +169,7 @@
   overflow-x: visible !important;
   row-gap: 4px;
 }
+
+.mod-khoi-npc:not(:has(> div:not([hidden]))) {
+  display: none !important;
+}

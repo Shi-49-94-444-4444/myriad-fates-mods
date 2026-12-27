@@ -490,7 +490,7 @@ let cfg = readOpts({});
 
     mod.ui.addPanel({
       id: 'thai_hu_panel',
-      title: 'Thái Hư Đăng Tiên Lục',
+      title: 'Cảnh giới & Mật cảnh',
       mount(el) {
         return mountPanel(el, tt);
       },
