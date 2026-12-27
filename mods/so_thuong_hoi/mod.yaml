@@ -1,12 +1,12 @@
 id: so_thuong_hoi
 name: Sổ Thương Hội & Chênh Lệch Giá Vùng
-version: 1.4.2
+version: 1.5.0
 api_version: 1
 game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Xem tuyến buôn lời nhất, cảnh báo thành chưa mở bản đồ hoặc chưa vượt được biển, tra hàng và tồn kho trực tiếp từng tiệm và tìm nơi bán đồ trong túi giá cao nhất. Mở từ nút Thương hội trên thanh chính hoặc nút Giá bán cạnh Dọn túi. Không khóa Tỉ thí.
+  Xem tuyến buôn lời nhất, cảnh báo bản đồ chưa mở/chưa vượt biển, tra hàng từng tiệm, xem giá bán đồ trong túi và tự tô viền lấp lánh 5 màu gợi ý mua/bán ngay trên ô vật phẩm trong Tiệm và Túi đồ. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js

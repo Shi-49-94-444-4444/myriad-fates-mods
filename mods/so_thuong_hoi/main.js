@@ -12,6 +12,12 @@ import {
   inspectSingleItemPrice,
   inspectCurrentPlaceMarket,
 } from './lib/market_engine.js';
+import {
+  HIGHLIGHT_META,
+  buildCharacterProfile,
+  findBestShopUpgradePerSlot,
+  evaluateItemHighlight,
+} from './lib/tile_highlights.js';
 
 const ICON_SCALE_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -250,7 +256,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       },
     });
 
-    // Nút Giá bán chuẩn cạnh Dọn túi
+    // Nút Giá bán chuẩn cạnh Dọn túi + bộ tô viền lấp lánh cho Tiệm (Mua/Bán) & Túi đồ
     if (typeof document !== 'undefined' && document.body) {
       const injectBagBtn = () => {
         const bagBar = document.querySelector('.bnv-tieu-de-tui-nut');
@@ -266,14 +272,212 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         };
         bagBar.prepend(btn);
       };
+
+      const detectShopTabMode = (tradeEl) => {
+        const activeTab = tradeEl.querySelector('.ui-tabs [aria-selected="true"], .ui-tabs .dang-chon, .ui-tabs .is-active, .ui-tabs button[aria-pressed="true"]');
+        const txt = (activeTab?.textContent || '').trim().toLowerCase();
+        if (/^(bán|nộp)\b/.test(txt)) return 'sell';
+        if (/^(mua lại|quyên|đặt hàng|dò hỏi|việc khác)/.test(txt)) return 'other';
+        return 'buy';
+      };
+
+      const syncShopLegend = (tradeEl, mode) => {
+        const listWrap = tradeEl.querySelector('.ui-trade-content');
+        let bar = tradeEl.querySelector(':scope .sth-hl-legend');
+        if (!listWrap) {
+          if (bar) bar.remove();
+          return;
+        }
+        if (mode === 'other') {
+          if (bar) bar.hidden = true;
+          return;
+        }
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.className = 'sth-hl-legend';
+          listWrap.parentElement?.insertBefore(bar, listWrap);
+        }
+        bar.hidden = false;
+        const wantKey = `${mode}|${sharedUi.tileHighlights ? 1 : 0}`;
+        if (bar.dataset.key === wantKey) return;
+        bar.dataset.key = wantKey;
+        bar.replaceChildren();
+
+        const itemsSpan = document.createElement('div');
+        itemsSpan.className = 'sth-hl-legend-items';
+        if (sharedUi.tileHighlights) {
+          const keys = mode === 'sell'
+            ? ['sell_good']
+            : ['buy_cheap', 'upgrade', 'build_match', 'craft_need'];
+          for (const k of keys) {
+            const m = HIGHLIGHT_META[k];
+            const chip = document.createElement('span');
+            chip.className = `sth-hl-key is-${k}`;
+            const dot = document.createElement('i');
+            dot.className = 'sth-hl-swatch';
+            chip.append(dot, document.createTextNode(m.label));
+            itemsSpan.append(chip);
+          }
+        } else {
+          const muted = document.createElement('span');
+          muted.className = 'sth-hl-off-txt';
+          muted.textContent = 'Viền lấp lánh gợi ý mua/bán đang tắt';
+          itemsSpan.append(muted);
+        }
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn-act btn-flat btn-xs sth-hl-toggle';
+        toggleBtn.textContent = sharedUi.tileHighlights ? 'Ẩn viền' : 'Hiện viền';
+        toggleBtn.title = 'Bật hoặc tắt viền màu lấp lánh gợi ý mua/bán trên ô vật phẩm';
+        toggleBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          updateSharedUi({ tileHighlights: !sharedUi.tileHighlights });
+          scheduleTileSync(true);
+        };
+        bar.append(itemsSpan, toggleBtn);
+      };
+
+      const clearHighlightsIn = (container) => {
+        if (!container) return;
+        container.querySelectorAll('[data-sth-hl]').forEach((el) => {
+          delete el.dataset.sthHl;
+        });
+      };
+
+      let lastShopSig = '';
+      let lastBagSig = '';
+
+      const syncTileHighlights = (force = false) => {
+        const run = tt.state?.()?.run;
+        if (!run?.nhanVat) return;
+        const tradeEl = document.querySelector('.ui-trade');
+        const bagEl = document.querySelector('.bnv-tui');
+        if (!tradeEl && !bagEl) {
+          lastShopSig = '';
+          lastBagSig = '';
+          return;
+        }
+
+        const on = sharedUi.tileHighlights !== false;
+        let profile = null;
+
+        // 1. Tiệm (Mua / Bán)
+        if (tradeEl) {
+          const mode = detectShopTabMode(tradeEl);
+          syncShopLegend(tradeEl, mode);
+          if (!on || mode === 'other') {
+            clearHighlightsIn(tradeEl);
+            lastShopSig = '';
+          } else {
+            const tiles = [...tradeEl.querySelectorAll('.ui-trade-list .ui-item-tile[data-ui="item_tile"]')];
+            const tileNamesSig = tiles.map((t) => t.getAttribute('aria-label') || '').join(',');
+            const sig = `${run.viTri}|${Math.floor(run.nam || 0)}|${mode}|${tiles.length}|${tileNamesSig}|${Object.keys(run.nhanVat.tuiDo || {}).length}`;
+            if (force || sig !== lastShopSig) {
+              lastShopSig = sig;
+              let view = null;
+              try { view = tt.game?.shopView?.(); } catch {}
+              const sourceEntries = mode === 'sell' ? (view?.sells || []) : (view?.offers || []);
+              const byName = new Map();
+              for (const ent of sourceEntries) {
+                const it = tt.content?.items?.get?.(ent.itemId);
+                if (!it?.ten) continue;
+                let arr = byName.get(it.ten);
+                if (!arr) { arr = []; byName.set(it.ten, arr); }
+                arr.push(ent);
+              }
+              const usedIdx = new Map();
+              profile = profile || buildCharacterProfile(tt);
+              const bestShopSlots = mode === 'buy' ? findBestShopUpgradePerSlot(tt, sourceEntries, profile) : null;
+
+              for (const tile of tiles) {
+                const lbl = (tile.getAttribute('aria-label') || '').trim();
+                const list = byName.get(lbl);
+                let matched = null;
+                if (list?.length) {
+                  const u = usedIdx.get(lbl) || 0;
+                  matched = list[Math.min(u, list.length - 1)];
+                  usedIdx.set(lbl, u + 1);
+                }
+                if (!matched?.itemId) {
+                  delete tile.dataset.sthHl;
+                  continue;
+                }
+                const res = evaluateItemHighlight(tt, matched.itemId, {
+                  mode,
+                  liveEntry: matched,
+                  profile,
+                  bestShopSlots,
+                });
+                if (res?.kind) tile.dataset.sthHl = res.kind;
+                else delete tile.dataset.sthHl;
+              }
+            }
+          }
+        }
+
+        // 2. Túi đồ nhân vật (.bnv-tui)
+        if (bagEl) {
+          if (!on) {
+            clearHighlightsIn(bagEl);
+            lastBagSig = '';
+          } else {
+            const tiles = [...bagEl.querySelectorAll('[data-tui][data-ui="item_tile"]')];
+            const bagSlotSig = tiles.map((t) => t.dataset.tui).join(',');
+            const xepSig = Array.isArray(run.nhanVat.xepTui) ? run.nhanVat.xepTui.join(',') : '';
+            const bagKeys = Object.entries(run.nhanVat.tuiDo || {}).map(([k, v]) => `${k}:${v}`).join(',');
+            const sig = `${run.viTri}|${Math.floor(run.nam || 0)}|${tiles.length}|${bagSlotSig}|${xepSig}|${bagKeys}`;
+            if (force || sig !== lastBagSig) {
+              lastBagSig = sig;
+              let slotItems = [];
+              try {
+                const tuiDoMod = tt.core?.['character/tui_do'];
+                if (tuiDoMod?.bayTui) slotItems = tuiDoMod.bayTui(run.nhanVat, tt.content) || [];
+                else if (tuiDoMod?.oTui) slotItems = tuiDoMod.oTui(run.nhanVat, tt.content) || [];
+              } catch {}
+              profile = profile || buildCharacterProfile(tt);
+              for (const tile of tiles) {
+                const idx = Number(tile.dataset.tui);
+                const itemId = Number.isInteger(idx) ? slotItems[idx] : '';
+                if (!itemId) {
+                  delete tile.dataset.sthHl;
+                  continue;
+                }
+                const res = evaluateItemHighlight(tt, itemId, { mode: 'bag', profile });
+                if (res?.kind) tile.dataset.sthHl = res.kind;
+                else delete tile.dataset.sthHl;
+              }
+            }
+          }
+        }
+      };
+
       let queued = false;
-      const obs = new MutationObserver(() => {
+      let forceNext = false;
+      const scheduleTileSync = (force = false) => {
+        if (force) forceNext = true;
         if (queued) return;
         queued = true;
-        requestAnimationFrame(() => { queued = false; injectBagBtn(); });
+        requestAnimationFrame(() => {
+          queued = false;
+          const f = forceNext;
+          forceNext = false;
+          injectBagBtn();
+          syncTileHighlights(f);
+        });
+      };
+
+      const obs = new MutationObserver(() => {
+        // Bỏ qua tức thì (< 0.02ms) nếu không mở Tiệm hay màn Nhân vật
+        if (!document.querySelector('.ui-trade, .bnv-tui, .bnv-tieu-de-tui-nut')) return;
+        scheduleTileSync(false);
       });
       obs.observe(document.body, { childList: true, subtree: true });
-      injectBagBtn();
+      tt.subscribe(() => {
+        if (document.querySelector('.ui-trade, .bnv-tui')) scheduleTileSync(true);
+      });
+      uiListeners.add(() => scheduleTileSync(true));
+      scheduleTileSync(true);
     }
 
     // 3. Khung Vào Thành / Trấn (placeInfo): gạch đầu dòng rõ mũi tên lên (bán lời) / xuống (mua rẻ, ép giá)
@@ -382,12 +586,38 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       },
     });
 
-    // 4. Tooltip vật phẩm: tách gạch đầu dòng gọn + mũi tên xanh lên (bán lời/đỉnh) / đỏ xuống (bán lỗ/mua rẻ)
+    // 4. Tooltip vật phẩm: giải thích lý do viền lấp lánh (nếu có) + tách gạch đầu dòng gọn với mũi tên lên/xuống
     mod.ui.addSlot('itemTooltip', {
       id: 'thuong_hoi_item_tip',
       mount(el, ttApi, itemId) {
         const info = inspectSingleItemPrice(ttApi, itemId);
-        if (!info) {
+
+        // Xác định ngữ cảnh Tiệm (Mua/Bán) hay Túi đồ để hiện đúng lý do viền lấp lánh khi rê chuột
+        let hlRes = null;
+        if (sharedUi.tileHighlights !== false) {
+          try {
+            const tradeEl = typeof document !== 'undefined' ? document.querySelector('.ui-trade') : null;
+            if (tradeEl) {
+              const activeTab = tradeEl.querySelector('.ui-tabs [aria-selected="true"], .ui-tabs .dang-chon, .ui-tabs .is-active, .ui-tabs button[aria-pressed="true"]');
+              const tabTxt = (activeTab?.textContent || '').trim().toLowerCase();
+              const mode = /^(bán|nộp)\b/.test(tabTxt) ? 'sell' : (/^(mua lại|quyên|đặt hàng|dò hỏi|việc khác)/.test(tabTxt) ? 'other' : 'buy');
+              if (mode !== 'other') {
+                const view = ttApi.game?.shopView?.();
+                const list = mode === 'sell' ? (view?.sells || []) : (view?.offers || []);
+                const liveEntry = list.find((e) => e?.itemId === itemId) || null;
+                if (liveEntry) {
+                  const prof = buildCharacterProfile(ttApi);
+                  const bestShopSlots = mode === 'buy' ? findBestShopUpgradePerSlot(ttApi, list, prof) : null;
+                  hlRes = evaluateItemHighlight(ttApi, itemId, { mode, liveEntry, profile: prof, priceInfo: info, bestShopSlots });
+                }
+              }
+            } else {
+              hlRes = evaluateItemHighlight(ttApi, itemId, { mode: 'bag', priceInfo: info });
+            }
+          } catch {}
+        }
+
+        if (!info && !hlRes) {
           if (el.parentElement) el.parentElement.hidden = true;
           return;
         }
@@ -395,95 +625,117 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
         const list = document.createElement('div');
         list.className = 'sth-tip-list sth-tip-line';
 
-        // Dòng 1: Đánh giá tại vị trí đang đứng (xanh ▲ bán giá đỉnh, đỏ ▼ bán thấp / mua lời)
-        if (info.isLocalPeak) {
+        // Lý do viền lấp lánh (nhất là Nâng cấp / Hợp hệ / Luyện chế / Giá rẻ)
+        if (hlRes && hlRes.reasons?.length) {
+          const hlToneMap = {
+            buy_cheap: { dir: 'down', tone: 'down' },
+            sell_good: { dir: 'up', tone: 'up' },
+            upgrade: { dir: 'star', tone: 'gold' },
+            build_match: { dir: 'star', tone: 'blue' },
+            craft_need: { dir: 'star', tone: 'tribe' },
+          };
+          const style = hlToneMap[hlRes.kind] || { dir: 'star', tone: 'up' };
           list.append(
             makeBulletRow({
-              dir: 'up',
-              tone: 'up',
-              label: 'Tại đây:',
-              text: `bán giá đỉnh ${info.localSell} LT (nên bán ở đây)`,
-            }),
-          );
-        } else if (info.localBuyProfit >= 15) {
-          list.append(
-            makeBulletRow({
-              dir: 'down',
-              tone: 'down',
-              label: 'Tại đây:',
-              text: `bán lỗ ${info.localSell} LT · mua lời +${info.localBuyProfit} LT nếu chở đi`,
-            }),
-          );
-        } else if (info.localSell > 0 && info.extra >= 15) {
-          list.append(
-            makeBulletRow({
-              dir: 'down',
-              tone: 'down',
-              label: 'Tại đây:',
-              text: `bán thấp ${info.localSell} LT (kém đỉnh −${info.extra} LT)`,
+              dir: style.dir,
+              tone: style.tone,
+              label: `${hlRes.meta.label}:`,
+              text: hlRes.reasons.join(' · '),
             }),
           );
         }
 
-        // Dòng 2: Nơi bán cao nhất (Nhân tộc) — mũi tên xanh lên ▲
-        if (!info.isLocalPeak) {
-          const lockTag = !info.bestCityUnlocked
-            ? 'chưa mở'
-            : info.bestCitySeaBlock
-              ? 'qua biển'
-              : '';
-          list.append(
-            makeBulletRow({
-              dir: 'up',
-              tone: 'up',
-              label: 'Bán cao nhất:',
-              text: `${info.bestCityName} — ${info.bestPrice} LT${info.extra > 0 ? ` (+${info.extra} LT)` : ''}`,
-              tag: lockTag,
-            }),
-          );
-        }
+        if (info) {
+          // Dòng 1: Đánh giá tại vị trí đang đứng (xanh ▲ bán giá đỉnh, đỏ ▼ bán thấp / mua lời)
+          if (info.isLocalPeak) {
+            list.append(
+              makeBulletRow({
+                dir: 'up',
+                tone: 'up',
+                label: 'Tại đây:',
+                text: `bán giá đỉnh ${info.localSell} LT (nên bán ở đây)`,
+              }),
+            );
+          } else if (info.localBuyProfit >= 15) {
+            list.append(
+              makeBulletRow({
+                dir: 'down',
+                tone: 'down',
+                label: 'Tại đây:',
+                text: `bán lỗ ${info.localSell} LT · mua lời +${info.localBuyProfit} LT nếu chở đi`,
+              }),
+            );
+          } else if (info.localSell > 0 && info.extra >= 15) {
+            list.append(
+              makeBulletRow({
+                dir: 'down',
+                tone: 'down',
+                label: 'Tại đây:',
+                text: `bán thấp ${info.localSell} LT (kém đỉnh −${info.extra} LT)`,
+              }),
+            );
+          }
 
-        // Dòng 3: Nơi đã mở cao nhất (khi điểm đỉnh bị khóa) — mũi tên ngọc lên ▲
-        if (!info.isLocalPeak && !info.bestCityReachable && info.openCityName) {
-          list.append(
-            makeBulletRow({
-              dir: 'up',
-              tone: 'open',
-              label: 'Đã mở cao nhất:',
-              text: `${info.openCityName} — ${info.openPrice} LT${info.openExtra > 0 ? ` (+${info.openExtra} LT)` : ''}`,
-            }),
-          );
-        }
+          // Dòng 2: Nơi bán cao nhất (Nhân tộc) — mũi tên xanh lên ▲
+          if (!info.isLocalPeak) {
+            const lockTag = !info.bestCityUnlocked
+              ? 'chưa mở'
+              : info.bestCitySeaBlock
+                ? 'qua biển'
+                : '';
+            list.append(
+              makeBulletRow({
+                dir: 'up',
+                tone: 'up',
+                label: 'Bán cao nhất:',
+                text: `${info.bestCityName} — ${info.bestPrice} LT${info.extra > 0 ? ` (+${info.extra} LT)` : ''}`,
+                tag: lockTag,
+              }),
+            );
+          }
 
-        // Dòng 4: Yêu tộc thu cao hơn — mũi tên tím lên ▲
-        if (info.tribeCityName && info.tribePrice > info.bestPrice) {
-          list.append(
-            makeBulletRow({
-              dir: 'up',
-              tone: 'tribe',
-              label: 'Bán yêu tộc:',
-              text: `${info.tribeCityName} — ${info.tribePrice} LT${info.tribeExtra > 0 ? ` (+${info.tribeExtra} LT)` : ''}`,
-              tag: info.tribeUnlocked ? '' : 'chưa mở',
-            }),
-          );
-        }
+          // Dòng 3: Nơi đã mở cao nhất (khi điểm đỉnh bị khóa) — mũi tên ngọc lên ▲
+          if (!info.isLocalPeak && !info.bestCityReachable && info.openCityName) {
+            list.append(
+              makeBulletRow({
+                dir: 'up',
+                tone: 'open',
+                label: 'Đã mở cao nhất:',
+                text: `${info.openCityName} — ${info.openPrice} LT${info.openExtra > 0 ? ` (+${info.openExtra} LT)` : ''}`,
+              }),
+            );
+          }
 
-        // Dòng 5: Nơi mua rẻ nhất (nếu có tiệm cố định bán lời >= 15 LT) — mũi tên đỏ xuống ▼
-        if (info.bestBuyCityName && info.bestBuyProfit >= 15) {
-          const buyTag = !info.bestBuyUnlocked
-            ? 'chưa mở'
-            : info.bestBuySeaBlock
-              ? 'qua biển'
-              : '';
-          list.append(
-            makeBulletRow({
-              dir: 'down',
-              tone: 'down',
-              label: 'Mua rẻ nhất:',
-              text: `${info.bestBuyCityName} — ${info.bestBuyPrice} LT (lời +${info.bestBuyProfit} LT)`,
-              tag: buyTag,
-            }),
-          );
+          // Dòng 4: Yêu tộc thu cao hơn — mũi tên tím lên ▲
+          if (info.tribeCityName && info.tribePrice > info.bestPrice) {
+            list.append(
+              makeBulletRow({
+                dir: 'up',
+                tone: 'tribe',
+                label: 'Bán yêu tộc:',
+                text: `${info.tribeCityName} — ${info.tribePrice} LT${info.tribeExtra > 0 ? ` (+${info.tribeExtra} LT)` : ''}`,
+                tag: info.tribeUnlocked ? '' : 'chưa mở',
+              }),
+            );
+          }
+
+          // Dòng 5: Nơi mua rẻ nhất (nếu có tiệm cố định bán lời >= 15 LT) — mũi tên đỏ xuống ▼
+          if (info.bestBuyCityName && info.bestBuyProfit >= 15) {
+            const buyTag = !info.bestBuyUnlocked
+              ? 'chưa mở'
+              : info.bestBuySeaBlock
+                ? 'qua biển'
+                : '';
+            list.append(
+              makeBulletRow({
+                dir: 'down',
+                tone: 'down',
+                label: 'Mua rẻ nhất:',
+                text: `${info.bestBuyCityName} — ${info.bestBuyPrice} LT (lời +${info.bestBuyProfit} LT)`,
+                tag: buyTag,
+              }),
+            );
+          }
         }
 
         el.append(list);
@@ -499,7 +751,7 @@ function makeBulletRow({ dir = 'dot', tone = 'muted', label = '', text = '', tag
   const arrow = document.createElement('span');
   arrow.className = 'sth-arrow';
   arrow.setAttribute('aria-hidden', 'true');
-  arrow.textContent = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•';
+  arrow.textContent = dir === 'up' ? '▲' : dir === 'down' ? '▼' : dir === 'star' ? '★' : '•';
 
   const body = document.createElement('span');
   body.className = 'sth-tip-body';
@@ -548,13 +800,14 @@ function loadUiPrefs() {
       return {
         onlyUnlocked: !!raw.onlyUnlocked,
         includeTribes: !!raw.includeTribes,
+        tileHighlights: raw.tileHighlights !== false,
         routeKind: typeof raw.routeKind === 'string' ? raw.routeKind : 'all',
         routeSort: typeof raw.routeSort === 'string' ? raw.routeSort : 'profit',
         activeTab: typeof raw.activeTab === 'string' ? raw.activeTab : 'routes',
       };
     }
   } catch {}
-  return { onlyUnlocked: false, includeTribes: false, routeKind: 'all', routeSort: 'profit', activeTab: 'routes' };
+  return { onlyUnlocked: false, includeTribes: false, tileHighlights: true, routeKind: 'all', routeSort: 'profit', activeTab: 'routes' };
 }
 
 const sharedUi = {
@@ -572,6 +825,7 @@ function saveUiPrefs() {
       JSON.stringify({
         onlyUnlocked: !!sharedUi.onlyUnlocked,
         includeTribes: !!sharedUi.includeTribes,
+        tileHighlights: sharedUi.tileHighlights !== false,
         routeKind: sharedUi.routeKind || 'all',
         routeSort: sharedUi.routeSort || 'profit',
         activeTab: sharedUi.activeTab || 'routes',
@@ -840,6 +1094,11 @@ function renderRoutes(box, tt, data, uiState, scanState = null) {
       checked: uiState.includeTribes,
       onChange: (on) => updateSharedUi({ includeTribes: on }),
     }),
+    kit.toggle({
+      label: 'Viền tiệm/túi',
+      checked: uiState.tileHighlights !== false,
+      onChange: (on) => updateSharedUi({ tileHighlights: on }),
+    }),
   );
   head.append(makeHeadingEl('Tuyến buôn mua đáy bán trần'), toggles);
 
@@ -1084,6 +1343,11 @@ function renderShops(box, tt, data, uiState) {
       label: 'Gồm yêu tộc',
       checked: uiState.includeTribes,
       onChange: (on) => updateSharedUi({ includeTribes: on }),
+    }),
+    kit.toggle({
+      label: 'Viền tiệm/túi',
+      checked: uiState.tileHighlights !== false,
+      onChange: (on) => updateSharedUi({ tileHighlights: on }),
     }),
   );
   topHead.append(makeHeadingEl('Tra hàng trong từng tiệm'), toggles);
@@ -1441,6 +1705,11 @@ function renderBag(box, tt, data, uiState) {
       label: 'Gồm yêu tộc',
       checked: uiState.includeTribes,
       onChange: (on) => updateSharedUi({ includeTribes: on }),
+    }),
+    kit.toggle({
+      label: 'Viền tiệm/túi',
+      checked: uiState.tileHighlights !== false,
+      onChange: (on) => updateSharedUi({ tileHighlights: on }),
     }),
   );
   head.append(makeHeadingEl('Nơi bán đồ trong túi'), toggles);

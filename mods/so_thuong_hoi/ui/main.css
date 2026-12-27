@@ -146,6 +146,8 @@
 .sth-tip-row.is-open { color: #0f5f5c; }
 .sth-tip-row.is-tribe { color: #6b21a8; }
 .sth-tip-row.is-down { color: #9f1239; }
+.sth-tip-row.is-gold { color: #92400e; }
+.sth-tip-row.is-blue { color: #075985; }
 .sth-tip-row.is-muted { color: #524b3f; }
 
 .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
@@ -157,6 +159,8 @@
 .ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-open { color: #5eead4; }
 .ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-tribe { color: #d8b4fe; }
 .ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-down { color: #fda4af; }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-gold { color: #fcd34d; }
+.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-blue { color: #7dd3fc; }
 .ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-muted { color: rgba(247, 241, 225, 0.84); }
 .ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-tag {
   background: rgba(251, 191, 36, 0.2);
@@ -492,4 +496,167 @@
   flex-wrap: wrap !important;
   overflow-x: visible !important;
   row-gap: 4px;
+}
+
+/* =========================================================================
+   VIỀN LẤP LÁNH GỢI Ý MUA / BÁN TRONG TIỆM (.ui-trade) & TÚI ĐỒ (.bnv-tui)
+   5 màu ngữ nghĩa: Đỏ (Giá rẻ), Xanh lá (Bán lời), Vàng kim (Đột phá/Nâng cấp),
+   Xanh lam (Hợp hệ tu), Tím lưu ly (Luyện chế cần). Không che icon hay số lượng.
+   ========================================================================= */
+@keyframes sth-glow-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px var(--sth-hl-b),
+      0 0 7px 1px var(--sth-hl-g1),
+      inset 0 0 5px var(--sth-hl-in);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2.5px var(--sth-hl-b2),
+      0 0 13px 2px var(--sth-hl-g2),
+      inset 0 0 8px var(--sth-hl-in2);
+  }
+}
+
+@keyframes sth-tile-sheen {
+  0% { background-position: 180% 0%; }
+  45%, 100% { background-position: -80% 0%; }
+}
+
+[data-ui="item_tile"][data-sth-hl] {
+  position: relative;
+  border-color: var(--sth-hl-b) !important;
+  animation: sth-glow-pulse 2.2s ease-in-out infinite;
+  z-index: 1;
+}
+
+[data-ui="item_tile"][data-sth-hl]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    transparent 30%,
+    var(--sth-hl-sheen, rgba(255, 255, 255, 0.42)) 48%,
+    transparent 66%
+  );
+  background-size: 260% 100%;
+  animation: sth-tile-sheen 3.1s ease-in-out infinite;
+}
+
+[data-ui="item_tile"][data-sth-hl="buy_cheap"] {
+  --sth-hl-b: #dc2626;
+  --sth-hl-b2: #f43f5e;
+  --sth-hl-g1: rgba(220, 38, 38, 0.48);
+  --sth-hl-g2: rgba(244, 63, 94, 0.85);
+  --sth-hl-in: rgba(220, 38, 38, 0.16);
+  --sth-hl-in2: rgba(251, 113, 133, 0.3);
+  --sth-hl-sheen: rgba(255, 232, 235, 0.48);
+}
+
+[data-ui="item_tile"][data-sth-hl="sell_good"] {
+  --sth-hl-b: #15803d;
+  --sth-hl-b2: #22c55e;
+  --sth-hl-g1: rgba(21, 128, 61, 0.48);
+  --sth-hl-g2: rgba(34, 197, 94, 0.85);
+  --sth-hl-in: rgba(21, 128, 61, 0.16);
+  --sth-hl-in2: rgba(74, 222, 128, 0.3);
+  --sth-hl-sheen: rgba(220, 252, 231, 0.48);
+}
+
+[data-ui="item_tile"][data-sth-hl="upgrade"] {
+  --sth-hl-b: #d97706;
+  --sth-hl-b2: #f59e0b;
+  --sth-hl-g1: rgba(217, 119, 6, 0.52);
+  --sth-hl-g2: rgba(251, 191, 36, 0.92);
+  --sth-hl-in: rgba(217, 119, 6, 0.18);
+  --sth-hl-in2: rgba(252, 211, 77, 0.34);
+  --sth-hl-sheen: rgba(255, 250, 220, 0.56);
+}
+
+[data-ui="item_tile"][data-sth-hl="build_match"] {
+  --sth-hl-b: #0284c7;
+  --sth-hl-b2: #38bdf8;
+  --sth-hl-g1: rgba(2, 132, 199, 0.45);
+  --sth-hl-g2: rgba(56, 189, 248, 0.84);
+  --sth-hl-in: rgba(2, 132, 199, 0.15);
+  --sth-hl-in2: rgba(125, 211, 252, 0.28);
+  --sth-hl-sheen: rgba(224, 242, 254, 0.48);
+}
+
+[data-ui="item_tile"][data-sth-hl="craft_need"] {
+  --sth-hl-b: #7c3aed;
+  --sth-hl-b2: #a855f7;
+  --sth-hl-g1: rgba(124, 58, 237, 0.46);
+  --sth-hl-g2: rgba(192, 132, 252, 0.85);
+  --sth-hl-in: rgba(124, 58, 237, 0.15);
+  --sth-hl-in2: rgba(216, 180, 254, 0.3);
+  --sth-hl-sheen: rgba(243, 232, 255, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui="item_tile"][data-sth-hl] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--sth-hl-b), 0 0 6px var(--sth-hl-g1);
+  }
+  [data-ui="item_tile"][data-sth-hl]::after {
+    display: none;
+  }
+}
+
+/* Thanh chú thích 5 màu gọn ngay đầu lưới Tiệm */
+.sth-hl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
+  border-radius: 3px;
+  background: rgba(255, 252, 244, 0.68);
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: var(--ui-ink, #2b2b2b);
+}
+
+.sth-hl-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.sth-hl-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sth-hl-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid currentColor;
+  box-shadow: 0 0 5px currentColor;
+  flex: none;
+}
+
+.sth-hl-key.is-buy_cheap { color: #b91c1c; }
+.sth-hl-key.is-sell_good { color: #15803d; }
+.sth-hl-key.is-upgrade { color: #b45309; }
+.sth-hl-key.is-build_match { color: #0369a1; }
+.sth-hl-key.is-craft_need { color: #6d28d9; }
+
+.sth-hl-off-txt {
+  color: #575044;
+}
+
+.sth-hl-toggle {
+  white-space: nowrap;
 }
