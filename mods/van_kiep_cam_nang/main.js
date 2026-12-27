@@ -27,11 +27,12 @@ function loadUiPrefs() {
       return {
         activeTab: typeof raw.activeTab === 'string' ? raw.activeTab : 'kiep_nay',
         craftFilter: typeof raw.craftFilter === 'string' ? raw.craftFilter : 'all',
+        craftVenueMode: typeof raw.craftVenueMode === 'string' ? raw.craftVenueMode : 'auto',
         activeCat: typeof raw.activeCat === 'string' ? raw.activeCat : 'all',
       };
     }
   } catch {}
-  return { activeTab: 'kiep_nay', craftFilter: 'all', activeCat: 'all' };
+  return { activeTab: 'kiep_nay', craftFilter: 'all', craftVenueMode: 'auto', activeCat: 'all' };
 }
 const uiPrefs = loadUiPrefs();
 function saveUiPrefs() {
@@ -468,6 +469,10 @@ function renderTinhPct(box, tt) {
   box.append(wrap);
 
   let craftFilter = uiPrefs.craftFilter || 'all';
+  let craftVenueMode = uiPrefs.craftVenueMode || 'auto';
+
+  const pctToneClass = (pct, prefix) => (pct >= 75 ? `${prefix}hi` : pct >= 40 ? `${prefix}mid` : `${prefix}lo`);
+  const kpiToneClass = (pct) => (pct >= 75 ? 'is-high' : pct >= 40 ? 'is-mid' : 'is-low');
 
   const draw = () => {
     wrap.replaceChildren();
@@ -487,20 +492,20 @@ function renderTinhPct(box, tt) {
       } else {
         const kpi = document.createElement('div');
         kpi.className = 'vkcn-kpi-grid';
-        const addKpi = (lbl, val, sub) => {
+        const addKpi = (lbl, pctNum, sub) => {
           const cell = document.createElement('div');
-          cell.className = 'vkcn-kpi';
-          cell.innerHTML = `<div class="vkcn-kpi-lbl">${lbl}</div><div class="vkcn-kpi-val">${val}</div>${sub ? `<div class="vkcn-kpi-sub">${sub}</div>` : ''}`;
+          cell.className = `vkcn-kpi${pctNum >= 90 ? ' is-elite' : ''}`;
+          cell.innerHTML = `<div class="vkcn-kpi-lbl">${lbl}</div><div class="vkcn-kpi-val ${kpiToneClass(pctNum)}">${pctNum}%</div>${sub ? `<div class="vkcn-kpi-sub">${sub}</div>` : ''}`;
           kpi.append(cell);
         };
-        addKpi('Xung kích trần', `${bt.basePct}%`, 'Chưa dùng đan');
+        addKpi('Xung kích trần', bt.basePct, 'Chưa dùng đan');
         addKpi(
           'Dùng đan sẵn trong túi',
-          `${bt.withPillsPct}%`,
+          bt.withPillsPct,
           bt.withPillsNames.length ? bt.withPillsNames.join(' + ') : 'Túi chưa có đan đột phá',
         );
         if (bt.withSiteRentPct > bt.withPillsPct) {
-          addKpi('Thêm mượn linh mạch', `${bt.withSiteRentPct}%`, 'Linh khí cao nhất');
+          addKpi('Thêm mượn linh mạch', bt.withSiteRentPct, 'Linh khí cao nhất');
         }
         btCard.append(kpi);
 
@@ -528,12 +533,50 @@ function renderTinhPct(box, tt) {
       wrap.append(btCard);
 
       // 2. Luyện chế 4 nghề (Đan · Phù · Bảo · Trận)
-      const cr = calcCraftingView(tt, craftFilter);
+      const cr = calcCraftingView(tt, craftFilter, craftVenueMode);
       const crCard = document.createElement('div');
       crCard.className = 'vkcn-card';
       crCard.append(kit.text({ text: 'Luyện chế 4 nghề', variant: 'heading' }));
 
       if (cr.available) {
+        const venueBar = document.createElement('div');
+        venueBar.className = 'vkcn-venue-bar';
+        const vTxt = document.createElement('span');
+        const vName = cr.venue?.ten || 'Tự luyện';
+        const vBonus = Number(cr.venue?.diem) ? ` (${cr.venue.diem > 0 ? '+' : ''}${cr.venue.diem} điểm lò)` : '';
+        const vFurnace = cr.venue?.lo ? ` · Lò cấp ${cr.venue.lo}` : '';
+        vTxt.textContent = `Tính theo: ${vName}${vBonus}${vFurnace} · Chưa cộng phụ liệu vượt phẩm & dẫn dược`;
+        venueBar.append(vTxt);
+
+        if (cr.canUseSectRooms || cr.venueSource === 'open') {
+          const vBtns = document.createElement('div');
+          vBtns.className = 'vkcn-cat-bar';
+          const modes = [
+            { id: 'auto', label: cr.venueSource === 'open' ? 'Lò đang mở' : 'Tại chỗ' },
+            ...(cr.canUseSectRooms
+              ? [
+                  { id: 'dan_phong', label: 'Đan phòng' },
+                  { id: 'khi_phong', label: 'Khí phòng' },
+                ]
+              : []),
+          ];
+          for (const m of modes) {
+            const vb = document.createElement('button');
+            vb.type = 'button';
+            vb.className = 'vkcn-chip' + (craftVenueMode === m.id ? ' is-on' : '');
+            vb.textContent = m.label;
+            vb.onclick = () => {
+              craftVenueMode = m.id;
+              uiPrefs.craftVenueMode = m.id;
+              saveUiPrefs();
+              draw();
+            };
+            vBtns.append(vb);
+          }
+          venueBar.append(vBtns);
+        }
+        crCard.append(venueBar);
+
         const pRow = document.createElement('div');
         pRow.className = 'vkcn-cat-bar';
         for (const p of cr.profs) {
@@ -576,9 +619,12 @@ function renderTinhPct(box, tt) {
           const tb = document.createElement('tbody');
           for (const r of cr.recipes.slice(0, 14)) {
             const tr = document.createElement('tr');
-            const fmtFire = (f) => f
-              ? `${f.successPct}% (${f.thuongPct > 0 ? `Thượng ${f.thuongPct}%` : `Trung ${f.trungPct}%`}${f.heavyFailPct > 0 ? ` · nổ ${f.heavyFailPct}%` : ''})`
-              : '—';
+            const fmtFire = (f) => {
+              if (!f) return '—';
+              const tone = pctToneClass(f.successPct, 'vkcn-pct-');
+              const detail = `${f.thuongPct > 0 ? `Thượng ${f.thuongPct}%` : `Trung ${f.trungPct}%`}${f.heavyFailPct > 0 ? ` · nổ ${f.heavyFailPct}%` : ''}`;
+              return `<span class="${tone}">${f.successPct}%</span> <span class="vkcn-sub-meta">(${detail})</span>`;
+            };
             tr.innerHTML = `<td><strong>${r.name}</strong><div class="vkcn-sub-meta">${r.profName}${r.canHigh ? '' : ' · chưa mở Thượng'}</div></td>`
               + `<td>${fmtFire(r.fires[0])}</td>`
               + `<td>${fmtFire(r.fires[1])}</td>`

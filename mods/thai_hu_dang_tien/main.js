@@ -251,6 +251,26 @@ function injectGradeShimmerCss(tt) {
   background: conic-gradient(from var(--goc-nt, 0deg), rgba(56, 189, 248, 0.32), rgba(250, 204, 21, 0.3), rgba(244, 114, 182, 0.3), rgba(167, 139, 250, 0.34), rgba(45, 212, 191, 0.32), rgba(56, 189, 248, 0.32)) !important;
   animation: nghich-thien 5.5s linear infinite;
 }
+
+/* Lưu quang sáng rõ khi hiển thị trong tooltip nền tối (không có .ui-the-vat) */
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.bnv-pham, .ten-vat, .bm-pham).pham-${g6} {
+  background-image: linear-gradient(105deg, #fde68a 0%, #fbbf24 32%, #fffbeb 52%, #f59e0b 74%, #fde68a 100%) !important;
+  filter: drop-shadow(0 0 2px rgba(251, 191, 36, 0.45));
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.bnv-pham, .ten-vat, .bm-pham).pham-${g7} {
+  background-image: linear-gradient(105deg, #fda4af 0%, #fb7185 30%, #fed7aa 52%, #f43f5e 74%, #fda4af 100%) !important;
+  filter: drop-shadow(0 0 2px rgba(251, 113, 133, 0.45));
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.bnv-pham, .ten-vat, .bm-pham).pham-${g8} {
+  background-image: linear-gradient(100deg, #7dd3fc 0%, #fef08a 26%, #f9a8d4 50%, #c4b5fd 74%, #5eead4 92%, #7dd3fc 100%) !important;
+  filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.48));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.bnv-pham, .ten-vat, .bm-pham, .bnv-o, .bnv-tt-anh, .km-manh):is(.pham-${g6}, .pham-${g7}, .pham-${g8}) {
+    animation: none !important;
+  }
+}
 `;
   let styleEl = document.getElementById('thdt-grade-vfx');
   if (!styleEl) {

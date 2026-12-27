@@ -152,24 +152,52 @@ export function calcBreakthroughView(tt) {
 
 const FIRE_KEYS = ['on', 'thuong', 'lieu'];
 
+function stripTransientVenueFields(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const { lastBatch, lastItem, view, lastMade, history, ...venue } = raw;
+  return venue;
+}
+
+function resolveCraftingVenue(tt, ctx, crafting, venueMode) {
+  const waiting = tt?.state?.()?.active?.waiting;
+  const activeVenue = waiting?.kind === 'luyen_che' ? stripTransientVenueFields(waiting.data) : null;
+
+  if (venueMode === 'dan_phong' || venueMode === 'khi_phong') {
+    try {
+      const v = crafting.venueOf?.(ctx, venueMode);
+      if (v && typeof v === 'object') return { venue: v, source: venueMode };
+    } catch {}
+  }
+
+  if (venueMode === 'auto' && activeVenue && activeVenue.ten) {
+    return { venue: activeVenue, source: 'open' };
+  }
+
+  try {
+    const v = crafting.venueOf?.(ctx);
+    if (v && typeof v === 'object') return { venue: v, source: venueMode === 'self' ? 'self' : 'place' };
+  } catch {}
+  return { venue: { ten: 'Tự luyện', diem: 0 }, source: 'place' };
+}
+
 /**
  * Tính tỉ lệ thành công, hỏng nặng và Hạ/Trung/Thượng cho từng bí phương đã học qua 3 mức lửa.
+ * Hỗ trợ tự nhận lò đang mở (Động phủ / Đan phòng / Khí phòng / Lò thuê) hoặc chuyển nhanh venueMode.
  */
-export function calcCraftingView(tt, profFilter = 'all') {
+export function calcCraftingView(tt, profFilter = 'all', venueMode = 'auto') {
   const ctx = makeCtx(tt);
   if (!ctx?.run?.nhanVat || !tt.content?.donPhuong) {
-    return { available: false, profs: [], recipes: [] };
+    return { available: false, venue: null, venueMode, venueSource: 'place', canUseSectRooms: false, profs: [], recipes: [] };
   }
   const nv = ctx.run.nhanVat;
   const crafting = tt.core?.['progress/crafting'];
   const insightMod = tt.core?.['progress/craft_insight'];
-  if (!crafting?.previewCraft) return { available: false, profs: [], recipes: [] };
+  if (!crafting?.previewCraft) {
+    return { available: false, venue: null, venueMode, venueSource: 'place', canUseSectRooms: false, profs: [], recipes: [] };
+  }
 
-  let venue = { ten: 'Tự luyện', diem: 0 };
-  try {
-    const v = crafting.venueOf?.(ctx);
-    if (v && typeof v === 'object') venue = v;
-  } catch {}
+  const { venue, source: venueSource } = resolveCraftingVenue(tt, ctx, crafting, venueMode);
+  const canUseSectRooms = Boolean(nv.tongMon);
 
   const profs = CRAFT_PROFS.map((p) => {
     const st = nv.nghe?.[p.id];
@@ -249,7 +277,7 @@ export function calcCraftingView(tt, profFilter = 'all') {
 
   // Sắp xếp món có sẵn nguyên liệu lên đầu, rồi theo phẩm cấp cao xuống thấp
   recipes.sort((a, b) => (b.maxBatch > 0 ? 1 : 0) - (a.maxBatch > 0 ? 1 : 0) || b.grade - a.grade);
-  return { available: true, profs, recipes };
+  return { available: true, venue, venueMode, venueSource, canUseSectRooms, profs, recipes };
 }
 
 /**

@@ -355,7 +355,7 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
       },
     });
 
-    // 4. Tooltip vật phẩm: nhắc ngay nếu thành mua giá cao nhất chưa mở bản đồ + hiện thành đã mở tốt nhất
+    // 4. Tooltip vật phẩm: quét đủ 572 điểm (Nhân tộc + Yêu tộc), nhắc ngay nếu chưa mở bản đồ hoặc yêu tộc thu cao hơn
     mod.ui.addSlot('itemTooltip', {
       id: 'thuong_hoi_item_tip',
       mount(el, ttApi, itemId) {
@@ -373,11 +373,14 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
             ? ' (chưa vượt biển)'
             : '';
         const altNote = !info.bestCityReachable && info.openCityName
-          ? ` · Đã mở cao nhất: ${info.openCityName} (${info.openPrice} LT)`
+          ? ` · Đã mở: ${info.openCityName} (${info.openPrice} LT)`
+          : '';
+        const tribeNote = info.tribeCityName && info.tribePrice > info.bestPrice
+          ? ` · Yêu tộc: ${info.tribeCityName} (${info.tribePrice} LT${info.tribeUnlocked ? '' : ', chưa mở'})`
           : '';
         line.textContent = info.extra > 0
-          ? `Bán cao nhất ở ${info.bestCityName}${lockNote}: ${info.bestPrice} LT (+${info.extra} LT)${altNote}`
-          : `Giá thu mua cao nhất ở ${info.bestCityName}${lockNote}: ${info.bestPrice} LT${altNote}`;
+          ? `Bán cao nhất ở ${info.bestCityName}${lockNote}: ${info.bestPrice} LT (+${info.extra} LT)${altNote}${tribeNote}`
+          : `Giá thu mua cao nhất ở ${info.bestCityName}${lockNote}: ${info.bestPrice} LT${altNote}${tribeNote}`;
         el.append(line);
       },
     });
@@ -409,11 +412,14 @@ function loadUiPrefs() {
     if (raw && typeof raw === 'object') {
       return {
         onlyUnlocked: !!raw.onlyUnlocked,
+        includeTribes: !!raw.includeTribes,
+        routeKind: typeof raw.routeKind === 'string' ? raw.routeKind : 'all',
+        routeSort: typeof raw.routeSort === 'string' ? raw.routeSort : 'profit',
         activeTab: typeof raw.activeTab === 'string' ? raw.activeTab : 'routes',
       };
     }
   } catch {}
-  return { onlyUnlocked: false, activeTab: 'routes' };
+  return { onlyUnlocked: false, includeTribes: false, routeKind: 'all', routeSort: 'profit', activeTab: 'routes' };
 }
 
 const sharedUi = {
@@ -428,19 +434,43 @@ function saveUiPrefs() {
   try {
     localStorage.setItem(
       KEY_UI_PREFS,
-      JSON.stringify({ onlyUnlocked: !!sharedUi.onlyUnlocked, activeTab: sharedUi.activeTab || 'routes' }),
+      JSON.stringify({
+        onlyUnlocked: !!sharedUi.onlyUnlocked,
+        includeTribes: !!sharedUi.includeTribes,
+        routeKind: sharedUi.routeKind || 'all',
+        routeSort: sharedUi.routeSort || 'profit',
+        activeTab: sharedUi.activeTab || 'routes',
+      }),
     );
   } catch {}
 }
 
-function setOnlyUnlocked(on) {
-  const next = !!on;
-  if (sharedUi.onlyUnlocked === next) return;
-  sharedUi.onlyUnlocked = next;
+function updateSharedUi(patch) {
+  let changed = false;
+  for (const [k, v] of Object.entries(patch)) {
+    if (sharedUi[k] !== v) {
+      sharedUi[k] = v;
+      changed = true;
+    }
+  }
+  if (!changed) return;
   saveUiPrefs();
   for (const fn of [...uiListeners]) {
     try { fn(); } catch {}
   }
+}
+
+function getRoutesForState(data, uiState) {
+  const byMode = data.routesByMode;
+  if (byMode) {
+    if (uiState.includeTribes) {
+      return uiState.onlyUnlocked ? (byMode.anyOpen || []) : (byMode.anyAll || []);
+    }
+    return uiState.onlyUnlocked ? (byMode.humanOpen || []) : (byMode.humanAll || []);
+  }
+  return uiState.onlyUnlocked
+    ? data.routes.filter((r) => r.fromReachable && r.toReachable)
+    : data.routes;
 }
 
 function mountMain(el, tt, opts = {}) {
@@ -460,15 +490,27 @@ function mountMain(el, tt, opts = {}) {
       root.append(kit.empty({ text: 'Hãy vào một kiếp để tra cứu giá vùng và hàng trong tiệm.' }));
       return;
     }
-    const data = analyzeMarkets(tt);
-    if (!sharedUi.selectedCitySlot || !data.cities.some((c) => c.slot === sharedUi.selectedCitySlot)) {
-      sharedUi.selectedCitySlot = data.currentCity?.slot || data.cities.find((c) => c.reachable)?.slot || data.cities[0]?.slot || '';
+    const data = analyzeMarkets(tt, { fullScan: true });
+    const cityPool = sharedUi.includeTribes ? data.cities : data.cities.filter((c) => !c.isTribe);
+    if (!sharedUi.selectedCitySlot || !cityPool.some((c) => c.slot === sharedUi.selectedCitySlot)) {
+      sharedUi.selectedCitySlot = (data.currentCity && (!data.currentCity.isTribe || sharedUi.includeTribes) ? data.currentCity.slot : '')
+        || cityPool.find((c) => c.reachable)?.slot
+        || cityPool[0]?.slot
+        || '';
     }
-    const openRoutesCount = data.routes.filter((r) => r.fromReachable && r.toReachable).length;
-    const routesTabTitle = sharedUi.onlyUnlocked && openRoutesCount !== data.routes.length
-      ? `Tuyến buôn (${openRoutesCount}/${data.routes.length})`
-      : `Tuyến buôn (${data.routes.length})`;
-    const openBagCount = data.bagOpportunities.filter((b) => b.bestCityReachable || b.openCitySlot).length;
+    const activeRoutes = getRoutesForState(data, sharedUi);
+    const allPoolRoutes = sharedUi.includeTribes
+      ? (data.routesByMode?.anyAll || data.routes)
+      : (data.routesByMode?.humanAll || data.routes);
+    const routesTabTitle = sharedUi.onlyUnlocked && activeRoutes.length !== allPoolRoutes.length
+      ? `Tuyến buôn (${activeRoutes.length}/${allPoolRoutes.length})`
+      : `Tuyến buôn (${activeRoutes.length})`;
+
+    const openBagCount = data.bagOpportunities.filter((b) =>
+      sharedUi.includeTribes
+        ? (b.tribeCityReachable || b.openTribeSlot || b.bestCityReachable || b.openCitySlot)
+        : (b.bestCityReachable || b.openCitySlot),
+    ).length;
     const bagTabTitle = sharedUi.onlyUnlocked && openBagCount !== data.bagOpportunities.length
       ? `Túi đồ (${openBagCount}/${data.bagOpportunities.length})`
       : `Túi đồ (${data.bagOpportunities.length})`;
@@ -515,37 +557,121 @@ function makeTravelBtn(tt, slot, label, disabledReason = '') {
   });
 }
 
+const ROUTE_CAT_BUCKETS = [
+  { id: 'all', label: 'Tất cả', match: () => true },
+  { id: 'dac_san', label: 'Hàng buôn', match: (r) => r.kind === 'dac_san' },
+  { id: 'yeu_tai', label: 'Yêu tài', match: (r) => r.kind === 'yeu_tai' },
+  { id: 'dan_duoc', label: 'Đan dược', match: (r) => r.kind === 'dan_duoc' },
+  { id: 'linh_duoc', label: 'Linh dược', match: (r) => r.kind === 'linh_duoc' },
+  { id: 'other', label: 'Khác', match: (r) => !['dac_san', 'yeu_tai', 'dan_duoc', 'linh_duoc'].includes(r.kind) },
+];
+
 function renderRoutes(box, tt, data, uiState) {
   const kit = tt.ui.kit;
   const card = document.createElement('div');
   card.className = 'sth-card';
 
+  const pool = getRoutesForState(data, uiState);
+
+  const head = document.createElement('div');
+  head.className = 'sth-ctrl-bar';
+  const toggles = document.createElement('div');
+  toggles.className = 'sth-toggle-group';
+  toggles.append(
+    kit.toggle({
+      label: 'Chỉ nơi đã mở',
+      checked: uiState.onlyUnlocked,
+      onChange: (on) => updateSharedUi({ onlyUnlocked: on }),
+    }),
+    kit.toggle({
+      label: 'Gồm yêu tộc',
+      checked: uiState.includeTribes,
+      onChange: (on) => updateSharedUi({ includeTribes: on }),
+    }),
+  );
+  head.append(kit.text({ text: 'Tuyến buôn mua đáy bán trần', variant: 'heading' }), toggles);
+
+  const subBar = document.createElement('div');
+  subBar.className = 'sth-ctrl-bar';
+  const stats = data.stats || { totalCities: data.cities.length, humanCities: data.cities.length, tribeCities: 0 };
+  const note = document.createElement('div');
+  note.className = 'sth-summary-note';
+  note.textContent = uiState.includeTribes
+    ? `Quét đủ ${stats.totalCities} điểm (${stats.humanCities} nhân tộc · ${stats.tribeCities} yêu tộc)`
+    : `Quét đủ ${stats.humanCities} thành/trấn/thôn nhân tộc (bật "Gồm yêu tộc" để thêm ${stats.tribeCities} sào huyệt)`;
+
+  const sortSel = kit.select({
+    prefix: 'Xếp',
+    value: uiState.routeSort || 'profit',
+    options: [
+      { value: 'profit', label: 'Lời / món' },
+      { value: 'margin', label: '% Lời' },
+      { value: 'dist', label: 'Lời / 100 dặm' },
+    ],
+    onChange: (v) => updateSharedUi({ routeSort: v || 'profit' }),
+  });
+  subBar.append(note, sortSel);
+
+  // Thanh lọc nhóm hàng (chỉ hiện các nhóm đang có tuyến)
+  const catBar = document.createElement('div');
+  catBar.className = 'sth-shop-chips';
+  const activeBucket = ROUTE_CAT_BUCKETS.some((b) => b.id === uiState.routeKind) ? uiState.routeKind : 'all';
+  for (const b of ROUTE_CAT_BUCKETS) {
+    const cnt = pool.filter(b.match).length;
+    if (b.id !== 'all' && cnt === 0) continue;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `sth-shop-chip${activeBucket === b.id ? ' is-on' : ''}`;
+    chip.textContent = `${b.label} (${cnt})`;
+    chip.onclick = () => updateSharedUi({ routeKind: b.id });
+    catBar.append(chip);
+  }
+
   const body = document.createElement('div');
-  const drawList = () => {
-    body.replaceChildren();
-    const visible = uiState.onlyUnlocked
-      ? data.routes.filter((r) => r.fromReachable && r.toReachable)
-      : data.routes;
+  const bucketDef = ROUTE_CAT_BUCKETS.find((b) => b.id === activeBucket) || ROUTE_CAT_BUCKETS[0];
+  let visible = pool.filter(bucketDef.match);
+  if (visible.length === 0 && activeBucket !== 'all' && pool.length > 0) {
+    visible = pool.slice();
+  } else {
+    visible = visible.slice();
+  }
 
-    if (!visible.length) {
-      body.append(
-        kit.text({
-          text: uiState.onlyUnlocked
-            ? 'Chưa có tuyến lời nào có cả điểm mua lẫn điểm bán đều đã mở bản đồ. Tắt "Chỉ nơi đã mở" để xem trước toàn bản đồ.'
-            : 'Chưa có tuyến chênh lệch giá dương nào lúc này.',
-          variant: 'muted',
-          size: 'sm',
-        }),
-      );
-      return;
-    }
+  if (uiState.routeSort === 'margin') {
+    visible.sort((a, b) => b.marginPct - a.marginPct || b.profitPerUnit - a.profitPerUnit);
+  } else if (uiState.routeSort === 'dist') {
+    visible.sort((a, b) => b.profitPer100Dist - a.profitPer100Dist || b.profitPerUnit - a.profitPerUnit);
+  } else {
+    visible.sort((a, b) => b.profitPerUnit - a.profitPerUnit || b.marginPct - a.marginPct);
+  }
 
+  if (!visible.length) {
+    body.append(
+      kit.text({
+        text: uiState.onlyUnlocked
+          ? 'Trong các điểm đã mở chưa có cặp mua – bán nào sinh lời. Tắt "Chỉ nơi đã mở" hoặc mở thêm bản đồ để xem thêm.'
+          : 'Chưa có tuyến chênh lệch giá dương nào lúc này.',
+        variant: 'muted',
+        size: 'sm',
+      }),
+    );
+  } else {
+    const PAGE_SIZE = 24;
+    let shownCount = PAGE_SIZE;
     const list = document.createElement('div');
     list.className = 'sth-list';
-    for (const r of visible) {
+
+    const appendRow = (r) => {
       const blocked = !r.fromReachable || !r.toReachable;
+      const isHotDeal = r.marginPct >= 100 || r.profitPerUnit >= 500;
+      const rowCls = blocked
+        ? 'is-warn'
+        : r.involvesTribe
+          ? 'is-tribe'
+          : isHotDeal
+            ? 'is-hot'
+            : 'is-good';
       const row = document.createElement('div');
-      row.className = `sth-entry ${blocked ? 'is-warn' : r.crossSea ? 'is-hot' : 'is-good'}`;
+      row.className = `sth-entry ${rowCls}`;
       const left = document.createElement('div');
       left.className = 'sth-info';
 
@@ -557,6 +683,25 @@ function renderRoutes(box, tt, data, uiState) {
       pr.className = 'sth-profit';
       pr.textContent = `+${r.profitPerUnit} LT/món (+${r.marginPct}%)`;
       title.append(nm, pr);
+
+      if (r.kindLabel) {
+        const kb = document.createElement('span');
+        kb.className = 'sth-badge is-kind';
+        kb.textContent = r.kindLabel;
+        title.append(kb);
+      }
+      if (isHotDeal) {
+        const hb = document.createElement('span');
+        hb.className = 'sth-badge is-hot-deal';
+        hb.textContent = 'Lời lớn';
+        title.append(hb);
+      }
+      if (r.involvesTribe) {
+        const tb = document.createElement('span');
+        tb.className = 'sth-badge is-tribe';
+        tb.textContent = r.fromTribe && r.toTribe ? 'Yêu tộc ↔ Yêu tộc' : (r.fromTribe ? 'Mua yêu tộc' : 'Bán yêu tộc');
+        title.append(tb);
+      }
 
       if (!r.fromUnlocked) {
         const b = document.createElement('span');
@@ -589,7 +734,7 @@ function renderRoutes(box, tt, data, uiState) {
 
       const meta = document.createElement('div');
       meta.className = 'sth-meta';
-      meta.textContent = `Mua tại ${r.fromName}${shopPart} (${r.buyPrice} LT) → Bán tại ${r.toName} (${r.sellPrice} LT) · ${r.dist} dặm`;
+      meta.textContent = `Mua tại ${r.fromName}${shopPart} (${r.buyPrice} LT) → Bán tại ${r.toName} (${r.sellPrice} LT) · ${r.dist} dặm (${r.profitPer100Dist} LT/100 dặm)`;
       left.append(title, meta);
 
       if (!r.toReachable && r.altOpenToName) {
@@ -605,26 +750,42 @@ function renderRoutes(box, tt, data, uiState) {
       const sellReason = !r.toUnlocked ? 'Chưa mở bản đồ tới nơi bán' : (r.toSeaBlock || '');
       acts.append(
         makeTravelBtn(tt, r.fromSlot, 'Đi mua', buyReason),
-        makeTravelBtn(tt, r.toReachable ? r.toSlot : (r.altOpenToSlot || r.toSlot), r.toReachable ? 'Đi bán' : (r.altOpenToSlot ? 'Bán gần' : 'Đi bán'), r.toReachable ? '' : (r.altOpenToSlot ? '' : sellReason)),
+        makeTravelBtn(
+          tt,
+          r.toReachable ? r.toSlot : (r.altOpenToSlot || r.toSlot),
+          r.toReachable ? 'Đi bán' : (r.altOpenToSlot ? 'Bán gần' : 'Đi bán'),
+          r.toReachable ? '' : (r.altOpenToSlot ? '' : sellReason),
+        ),
       );
       row.append(left, acts);
       list.append(row);
+    };
+
+    for (let i = 0; i < Math.min(shownCount, visible.length); i++) appendRow(visible[i]);
+
+    if (visible.length > shownCount) {
+      const moreBtn = kit.button({
+        text: `Xem thêm (${visible.length - shownCount} tuyến)`,
+        kind: 'flat',
+        size: 'xs',
+        onClick: () => {
+          const nextEnd = Math.min(shownCount + PAGE_SIZE, visible.length);
+          moreBtn.remove();
+          for (let i = shownCount; i < nextEnd; i++) appendRow(visible[i]);
+          shownCount = nextEnd;
+          if (shownCount < visible.length) {
+            moreBtn.textContent = `Xem thêm (${visible.length - shownCount} tuyến)`;
+            list.append(moreBtn);
+          }
+        },
+      });
+      moreBtn.style.alignSelf = 'center';
+      list.append(moreBtn);
     }
     body.append(list);
-  };
+  }
 
-  const head = document.createElement('div');
-  head.className = 'sth-row';
-  head.append(
-    kit.text({ text: 'Tuyến buôn lời nhất', variant: 'heading' }),
-    kit.toggle({
-      label: 'Chỉ nơi đã mở',
-      checked: uiState.onlyUnlocked,
-      onChange: (on) => setOnlyUnlocked(on),
-    }),
-  );
-  card.append(head, body);
-  drawList();
+  card.append(head, subBar, catBar, body);
   box.append(card);
 }
 
@@ -641,15 +802,22 @@ function renderShops(box, tt, data, uiState) {
   ctrlCard.className = 'sth-card';
 
   const topHead = document.createElement('div');
-  topHead.className = 'sth-row';
-  topHead.append(
-    kit.text({ text: 'Tra hàng trong từng tiệm', variant: 'heading' }),
+  topHead.className = 'sth-ctrl-bar';
+  const toggles = document.createElement('div');
+  toggles.className = 'sth-toggle-group';
+  toggles.append(
     kit.toggle({
       label: 'Chỉ nơi đã mở',
       checked: uiState.onlyUnlocked,
-      onChange: (on) => setOnlyUnlocked(on),
+      onChange: (on) => updateSharedUi({ onlyUnlocked: on }),
+    }),
+    kit.toggle({
+      label: 'Gồm yêu tộc',
+      checked: uiState.includeTribes,
+      onChange: (on) => updateSharedUi({ includeTribes: on }),
     }),
   );
+  topHead.append(kit.text({ text: 'Tra hàng trong từng tiệm', variant: 'heading' }), toggles);
 
   const searchInp = kit.input({
     placeholder: 'Tìm tên món đồ hoặc loại hàng (vd: Trúc Cơ Đan, linh dược, phù)...',
@@ -661,8 +829,9 @@ function renderShops(box, tt, data, uiState) {
   });
   searchInp.style.width = '100%';
 
-  const cityOpts = data.cities.map((c) => {
-    const tag = !c.unlocked ? ' [Chưa mở]' : c.seaBlock ? ' [Qua biển]' : '';
+  const cityPool = uiState.includeTribes ? data.cities : data.cities.filter((c) => !c.isTribe);
+  const cityOpts = cityPool.map((c) => {
+    const tag = (c.isTribe ? ' [Yêu tộc]' : '') + (!c.unlocked ? ' [Chưa mở]' : c.seaBlock ? ' [Qua biển]' : '');
     return {
       value: c.slot,
       label: `${c.name}${c.slot === data.currentCity?.slot ? ' (Đang đứng)' : ''}${tag}`,
@@ -696,7 +865,7 @@ function renderShops(box, tt, data, uiState) {
     const q = (uiState.shopQuery || '').trim();
 
     if (q) {
-      const hits = searchAllShops(tt, q, { onlyUnlocked: uiState.onlyUnlocked });
+      const hits = searchAllShops(tt, q, { onlyUnlocked: uiState.onlyUnlocked, includeTribes: uiState.includeTribes });
       const resCard = document.createElement('div');
       resCard.className = 'sth-card';
       resCard.append(kit.text({ text: `Kết quả tìm "${q}" (${hits.length} quầy)`, variant: 'heading' }));
@@ -707,7 +876,7 @@ function renderShops(box, tt, data, uiState) {
         list.className = 'sth-list';
         for (const h of hits) {
           const row = document.createElement('div');
-          row.className = `sth-entry ${h.stockLeft <= 0 ? '' : h.reachable ? 'is-good' : 'is-warn'}`;
+          row.className = `sth-entry ${h.stockLeft <= 0 ? '' : h.isTribe ? 'is-tribe' : h.reachable ? 'is-good' : 'is-warn'}`;
           const left = document.createElement('div');
           left.className = 'sth-info';
 
@@ -721,6 +890,12 @@ function renderShops(box, tt, data, uiState) {
             ? `Còn ${h.stockLeft}`
             : `Hết hàng${h.restockYears ? ` (+${h.restockYears} năm)` : ''}`;
           t.append(nm, stockTag);
+          if (h.isTribe) {
+            const tb = document.createElement('span');
+            tb.className = 'sth-badge is-tribe';
+            tb.textContent = 'Yêu tộc';
+            t.append(tb);
+          }
           const lockBadge = makeStatusBadge(h.unlocked, h.seaBlock);
           if (lockBadge) t.append(lockBadge);
 
@@ -742,8 +917,7 @@ function renderShops(box, tt, data, uiState) {
       return;
     }
 
-    // Chế độ xem toàn bộ tiệm của 1 thành đã chọn
-    const city = data.cities.find((c) => c.slot === uiState.selectedCitySlot);
+    const city = cityPool.find((c) => c.slot === uiState.selectedCitySlot);
     if (!city) {
       outBox.append(kit.text({ text: 'Chọn một thành ở trên hoặc gõ tên vật phẩm để tra nhanh.', variant: 'muted', size: 'sm' }));
       return;
@@ -756,6 +930,12 @@ function renderShops(box, tt, data, uiState) {
     const titleWrap = document.createElement('div');
     titleWrap.className = 'sth-title-line';
     titleWrap.append(kit.text({ text: `${city.name} (${city.nationName})`, variant: 'heading' }));
+    if (city.isTribe) {
+      const tb = document.createElement('span');
+      tb.className = 'sth-badge is-tribe';
+      tb.textContent = 'Yêu tộc';
+      titleWrap.append(tb);
+    }
     const badge = makeStatusBadge(city.unlocked, city.seaBlock);
     if (badge) titleWrap.append(badge);
     hRow.append(titleWrap);
@@ -851,7 +1031,11 @@ function renderBag(box, tt, data, uiState) {
   const drawList = () => {
     body.replaceChildren();
     const visible = uiState.onlyUnlocked
-      ? data.bagOpportunities.filter((b) => b.bestCityReachable || b.openCitySlot)
+      ? data.bagOpportunities.filter((b) =>
+          uiState.includeTribes
+            ? (b.tribeCityReachable || b.openTribeSlot || b.bestCityReachable || b.openCitySlot)
+            : (b.bestCityReachable || b.openCitySlot),
+        )
       : data.bagOpportunities;
 
     if (!visible.length) {
@@ -862,16 +1046,43 @@ function renderBag(box, tt, data, uiState) {
     const list = document.createElement('div');
     list.className = 'sth-list';
     for (const b of visible) {
-      const useOpen = uiState.onlyUnlocked && !b.bestCityReachable && b.openCitySlot;
-      const targetSlot = useOpen ? b.openCitySlot : b.bestCitySlot;
-      const targetName = useOpen ? b.openCityName : b.bestCityName;
-      const targetPrice = useOpen ? b.openPrice : b.bestPrice;
-      const targetExtra = useOpen ? b.openExtraTotal : b.extraTotal;
-      const unlocked = useOpen ? true : b.bestCityUnlocked;
-      const seaBlock = useOpen ? '' : b.bestCitySeaBlock;
+      let targetSlot = b.bestCitySlot;
+      let targetName = b.bestCityName;
+      let targetPrice = b.bestPrice;
+      let targetExtra = b.extraTotal;
+      let unlocked = b.bestCityUnlocked;
+      let seaBlock = b.bestCitySeaBlock;
+      let isTribe = false;
+
+      if (uiState.onlyUnlocked) {
+        if (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) {
+          targetSlot = b.openTribeSlot;
+          targetName = b.openTribeName;
+          targetPrice = b.openTribePrice;
+          targetExtra = b.openTribeExtraTotal;
+          unlocked = true;
+          seaBlock = '';
+          isTribe = true;
+        } else if (b.openCitySlot) {
+          targetSlot = b.openCitySlot;
+          targetName = b.openCityName;
+          targetPrice = b.openPrice;
+          targetExtra = b.openExtraTotal;
+          unlocked = true;
+          seaBlock = '';
+        }
+      } else if (uiState.includeTribes && b.tribeCitySlot && b.tribePrice > b.bestPrice) {
+        targetSlot = b.tribeCitySlot;
+        targetName = b.tribeCityName;
+        targetPrice = b.tribePrice;
+        targetExtra = b.tribeExtraTotal;
+        unlocked = b.tribeCityUnlocked;
+        seaBlock = b.tribeCitySeaBlock;
+        isTribe = true;
+      }
 
       const row = document.createElement('div');
-      row.className = `sth-entry ${!unlocked || seaBlock ? 'is-warn' : targetExtra > 0 ? 'is-good' : ''}`;
+      row.className = `sth-entry ${!unlocked || seaBlock ? 'is-warn' : isTribe ? 'is-tribe' : targetExtra > 0 ? 'is-good' : ''}`;
       const left = document.createElement('div');
       left.className = 'sth-info';
 
@@ -880,6 +1091,12 @@ function renderBag(box, tt, data, uiState) {
       const nm = document.createElement('strong');
       nm.textContent = `${b.itemName} ×${b.qty}`;
       t.append(nm);
+      if (isTribe) {
+        const tb = document.createElement('span');
+        tb.className = 'sth-badge is-tribe';
+        tb.textContent = 'Yêu tộc';
+        t.append(tb);
+      }
       const lockBadge = makeStatusBadge(unlocked, seaBlock);
       if (lockBadge) t.append(lockBadge);
 
@@ -888,10 +1105,15 @@ function renderBag(box, tt, data, uiState) {
       m.textContent = `Bán tốt nhất ở ${targetName}: ${targetPrice} LT/món (tại chỗ: ${b.localSell} LT${targetExtra > 0 ? ` · chênh thêm +${targetExtra} LT` : ''})`;
       left.append(t, m);
 
-      if (!useOpen && !b.bestCityReachable && b.openCityName) {
+      const openFallbackSlot = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribeSlot : b.openCitySlot;
+      const openFallbackName = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribeName : b.openCityName;
+      const openFallbackPrice = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribePrice : b.openPrice;
+      const openFallbackExtra = (uiState.includeTribes && b.openTribeSlot && b.openTribePrice > b.openPrice) ? b.openTribeExtraTotal : b.openExtraTotal;
+
+      if (!uiState.onlyUnlocked && (!unlocked || seaBlock) && openFallbackName && openFallbackSlot !== targetSlot) {
         const alt = document.createElement('div');
         alt.className = 'sth-alt-line';
-        alt.textContent = `Nơi đã mở cao nhất: ${b.openCityName} (${b.openPrice} LT/món${b.openExtraTotal > 0 ? `, chênh +${b.openExtraTotal} LT` : ''})`;
+        alt.textContent = `Nơi đã mở cao nhất: ${openFallbackName} (${openFallbackPrice} LT/món${openFallbackExtra > 0 ? `, chênh +${openFallbackExtra} LT` : ''})`;
         left.append(alt);
       }
 
@@ -900,8 +1122,8 @@ function renderBag(box, tt, data, uiState) {
       const dis = !unlocked ? 'Chưa mở bản đồ' : (seaBlock || '');
       acts.append(
         makeTravelBtn(tt, targetSlot, 'Đi bán', dis),
-        ...(!useOpen && !b.bestCityReachable && b.openCitySlot
-          ? [makeTravelBtn(tt, b.openCitySlot, 'Bán gần')]
+        ...(!uiState.onlyUnlocked && (!unlocked || seaBlock) && openFallbackSlot && openFallbackSlot !== targetSlot
+          ? [makeTravelBtn(tt, openFallbackSlot, 'Bán gần')]
           : []),
       );
       row.append(left, acts);
@@ -911,15 +1133,22 @@ function renderBag(box, tt, data, uiState) {
   };
 
   const head = document.createElement('div');
-  head.className = 'sth-row';
-  head.append(
-    kit.text({ text: 'Nơi bán đồ trong túi', variant: 'heading' }),
+  head.className = 'sth-ctrl-bar';
+  const toggles = document.createElement('div');
+  toggles.className = 'sth-toggle-group';
+  toggles.append(
     kit.toggle({
       label: 'Chỉ nơi đã mở',
       checked: uiState.onlyUnlocked,
-      onChange: (on) => setOnlyUnlocked(on),
+      onChange: (on) => updateSharedUi({ onlyUnlocked: on }),
+    }),
+    kit.toggle({
+      label: 'Gồm yêu tộc',
+      checked: uiState.includeTribes,
+      onChange: (on) => updateSharedUi({ includeTribes: on }),
     }),
   );
+  head.append(kit.text({ text: 'Nơi bán đồ trong túi', variant: 'heading' }), toggles);
   card.append(head, body);
   drawList();
   box.append(card);

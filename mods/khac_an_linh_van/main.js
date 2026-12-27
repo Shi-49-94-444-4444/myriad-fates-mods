@@ -215,10 +215,9 @@ function mountPanel(el, tt) {
     stats.className = 'kalv-stat-grid';
     for (const tier of Object.values(TIERS)) {
       const box = document.createElement('div');
-      box.className = 'kalv-stat-box';
+      box.className = `kalv-stat-box tier-${tier.id}`;
       const num = document.createElement('div');
-      num.className = 'kalv-stat-num';
-      num.style.color = tier.color;
+      num.className = `kalv-stat-num tier-${tier.id}`;
       num.textContent = String(counts[tier.id] || 0);
       const lbl = document.createElement('div');
       lbl.className = 'kalv-stat-label';
