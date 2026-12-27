@@ -6,6 +6,12 @@ import {
   applyLiveBalance,
   computeBagParts,
 } from './settings.js';
+import {
+  isSafeShopStackItem,
+  isSafeDropScaleItem,
+  computeStackedPool,
+  scaleEffectList,
+} from './economy_hooks.js';
 
 export function installBoot(tt, mod) {
   captureBaseBalance(tt);
@@ -91,6 +97,157 @@ export function installBoot(tt, mod) {
       runtime.cfg.noDrugResist ? 1 : goc(...args),
     );
   } catch {}
+
+  // =========================================================================
+  // 2B. HÀNG TIỆM: NHÂN SỐ LƯỢNG BÁN AN TOÀN (x2..x10) & CỘNG DỒN VÔ HẠN QUA CÁC ĐỢT NHẬP
+  // =========================================================================
+  try {
+    const stockMetaCache = new Map();
+    const getBaseYear = (run) => run?.modData?.[MOD_ID]?.stackSinceYear ?? run?.namBatDau ?? 1000;
+    const getBaseItemId = (id) => {
+      const iv = tt.core?.['kernel/item_variant'];
+      return iv?.baseItemId ? iv.baseItemId(id) : String(id || '').split('::')[0];
+    };
+
+    let rawBaseStockFn = null;
+
+    mod.patch('core/world/market_rules', 'baseStock', (goc) => {
+      rawBaseStockFn = goc;
+      return (ctx, itemId, slot, choice) => {
+        const orig = goc(ctx, itemId, slot, choice);
+        const mult = Math.max(1, Number(runtime.cfg.shopStockMult) || 1);
+        const stackOn = !!runtime.cfg.shopStockStack;
+        if (mult <= 1 && !stackOn) return orig;
+
+        const rules = tt.core?.['world/market_rules'];
+        const item = ctx?.content?.items?.get?.(itemId);
+        if (!isSafeShopStackItem(item, choice, rules?.requiresUnique)) return orig;
+
+        const baseId = getBaseItemId(itemId);
+        const encId = ctx?.run?.active?.id || choice?.__encId || '';
+        const seed = ctx?.run?.seed || 0;
+        const meta = { orig, period: choice?.hoi_nam };
+        if (stockMetaCache.size > 500) stockMetaCache.clear();
+        if (encId) stockMetaCache.set(`${seed}|${slot}|${encId}|${baseId}`, meta);
+        stockMetaCache.set(`${seed}|${slot}|${baseId}`, meta);
+
+        let totalBought = 0;
+        if (stackOn && slot) {
+          const nc = ctx?.run?.noiChon?.[slot];
+          const stackMap = nc?.daMuaStack;
+          if (encId && stackMap && `${encId}|${baseId}` in stackMap) {
+            totalBought = Number(stackMap[`${encId}|${baseId}`]) || 0;
+          } else if (stackMap) {
+            const suffix = `|${baseId}`;
+            for (const [k, v] of Object.entries(stackMap)) {
+              if (k.endsWith(suffix)) {
+                totalBought = Number(v) || 0;
+                break;
+              }
+            }
+          }
+        }
+
+        const pool = computeStackedPool({
+          origStock: orig,
+          mult,
+          stackEnabled: stackOn,
+          refillPerYearFn: rules?.refillPerYear,
+          period: choice?.hoi_nam,
+          currentYear: ctx?.run?.nam ?? 1000,
+          baseYear: getBaseYear(ctx?.run),
+          totalBought,
+        });
+        return pool.effectiveBase;
+      };
+    });
+
+    mod.patch('core/world/market_rules', 'boughtAt', (goc) => (ctx, slot, key, ton) => {
+      if (!runtime.cfg.shopStockStack) return goc(ctx, slot, key, ton);
+      const parts = String(key || '').split('|');
+      // Bỏ qua khóa đồ giả (`enc|item|gia`)
+      if (parts.length >= 3 && parts[2] === 'gia') return goc(ctx, slot, key, ton);
+      const baseId = parts[1] || '';
+      const item = ctx?.content?.items?.get?.(baseId);
+      if (!isSafeShopStackItem(item)) return goc(ctx, slot, key, ton);
+
+      const rules = tt.core?.['world/market_rules'];
+      const seed = ctx?.run?.seed || 0;
+      const encId = parts[0] || '';
+      const cached =
+        (encId && stockMetaCache.get(`${seed}|${slot}|${encId}|${baseId}`)) ||
+        stockMetaCache.get(`${seed}|${slot}|${baseId}`);
+      const orig = cached?.orig ?? (rawBaseStockFn ? rawBaseStockFn(ctx, baseId, slot) : ton);
+      const nc = ctx?.run?.noiChon?.[slot];
+      const totalBought = Number(nc?.daMuaStack?.[key]) || 0;
+
+      const pool = computeStackedPool({
+        origStock: orig,
+        mult: Math.max(1, Number(runtime.cfg.shopStockMult) || 1),
+        stackEnabled: true,
+        refillPerYearFn: rules?.refillPerYear,
+        period: cached?.period,
+        currentYear: ctx?.run?.nam ?? 1000,
+        baseYear: getBaseYear(ctx?.run),
+        totalBought,
+      });
+      return pool.effectiveBought ?? 0;
+    });
+
+    mod.patch('core/encounter/shop/market', 'recordPurchase', (goc) => (ctx, slot, encId, itemId, qty, ton, period) => {
+      const res = goc(ctx, slot, encId, itemId, qty, ton, period);
+      try {
+        const item = ctx?.content?.items?.get?.(itemId);
+        if (slot && isSafeShopStackItem(item)) {
+          const rules = tt.core?.['world/market_rules'];
+          const key = rules?.stockKey ? rules.stockKey(encId, itemId) : `${encId}|${getBaseItemId(itemId)}`;
+          const nc = (ctx.run.noiChon[slot] ??= {});
+          const stackMap = (nc.daMuaStack ??= {});
+          stackMap[key] = (Number(stackMap[key]) || 0) + (Number(qty) || 0);
+        }
+      } catch {}
+      return res;
+    });
+  } catch (e) {
+    mod.log('Không patch được tồn kho tiệm:', e?.message);
+  }
+
+  // =========================================================================
+  // 2C. NHÂN SỐ LƯỢNG ĐỒ RƠI THỐNG NHẤT MỌI NGUỒN (QUÁI · TU SĨ · KHÁM PHÁ · BÍ CẢNH · THU HOẠCH)
+  // =========================================================================
+  try {
+    mod.patch('core/kernel/effects', 'applyEffects', (goc) => (effects, ctx) => {
+      const mult = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
+      const curEnc = ctx?.enc?.id ? ctx?.content?.encounters?.get?.(ctx.enc.id) : null;
+      if (mult <= 1 || !ctx || !Array.isArray(effects) || !effects.length || curEnc?.kind === 'cua_hang') {
+        return goc(effects, ctx);
+      }
+      const effMod = tt.core?.['kernel/effects'];
+      const { list } = scaleEffectList(effects, ctx, mult, effMod?.itemArg);
+      ctx.__tdcsInEffects = (ctx.__tdcsInEffects || 0) + 1;
+      try {
+        return goc(list, ctx);
+      } finally {
+        ctx.__tdcsInEffects = Math.max(0, (ctx.__tdcsInEffects || 1) - 1);
+      }
+    });
+
+    mod.patch('core/character/tui_do', 'nhanVaoTui', (goc) => (ctx, itemId, qty, source = 'other') => {
+      const mult = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
+      if (
+        mult > 1 &&
+        !ctx?.__tdcsInEffects &&
+        (source === 'loot' || source === 'harvest') &&
+        isSafeDropScaleItem(ctx?.content?.items?.get?.(itemId))
+      ) {
+        const nextQty = Math.max(1, Math.round((Number(qty) || 1) * mult));
+        return goc(ctx, itemId, nextQty, source);
+      }
+      return goc(ctx, itemId, qty, source);
+    });
+  } catch (e) {
+    mod.log('Không patch được nhân đồ rơi toàn cục:', e?.message);
+  }
 
   // =========================================================================
   // 3. CÁC GIAO DỊCH CHỈNH SỬA TRONG GAME (CHẠY TRONG TRANSACTION CHUẨN)

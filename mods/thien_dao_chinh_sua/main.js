@@ -460,14 +460,43 @@ function renderTabTienIch(box, tt) {
     );
     wrap.append(c2);
 
-    // 3. Đồ rơi sau trận
+    // 3. Hàng bán tại tiệm & tồn kho
+    const cShop = document.createElement('div');
+    cShop.className = 'tdcs-card';
+    cShop.append(
+      kit.text({ text: 'Hàng bán tại tiệm', variant: 'heading' }),
+      makeMultRow({
+        label: 'Số lượng hàng mỗi đợt',
+        desc: 'Nhân số lượng đặc sản, linh dược, nguyên liệu, yêu tài, đan và phù bán ở tiệm (vũ khí, công pháp, đan đột phá và bảo vật vẫn giữ ×1).',
+        field: 'shopStockMult',
+      }),
+      kit.toggle({
+        label: 'Cộng dồn hàng tiệm qua các đợt nhập',
+        checked: !!cfg.shopStockStack,
+        onChange: (on) => {
+          const next = { ...runtime.cfg, shopStockStack: on };
+          applyLiveBalance(tt, next);
+          persistSettings(tt, next, scope);
+          tt.ui.toast(on ? 'Đã bật cộng dồn hàng tiệm vô hạn' : 'Đã tắt cộng dồn hàng tiệm');
+          draw();
+        },
+      }),
+      kit.text({
+        text: 'Khi bật, hàng chưa mua ở các đợt trước sẽ cộng dồn sang đợt mới thay vì xóa về mức cũ (áp dụng cho hàng xếp chồng an toàn).',
+        variant: 'muted',
+        size: 'sm',
+      }),
+    );
+    wrap.append(cShop);
+
+    // 4. Đồ rơi mọi nguồn
     const c3 = document.createElement('div');
     c3.className = 'tdcs-card';
     c3.append(
-      kit.text({ text: 'Đồ rơi sau trận', variant: 'heading' }),
+      kit.text({ text: 'Đồ rơi & Thu hoạch', variant: 'heading' }),
       makeMultRow({
-        label: 'Số lượng nguyên liệu & yêu đan',
-        desc: 'Nhân số lượng nguyên liệu, linh dược và yêu đan rơi ra từ quái.',
+        label: 'Số lượng đồ rơi',
+        desc: 'Nhân nguyên liệu, yêu tài, yêu đan, linh dược, đan dược, phù lục và đặc sản nhận từ đánh quái, đánh tu sĩ, khám phá, bí cảnh và thu hoạch (vũ khí, công pháp, bảo vật giữ ×1).',
         field: 'lootQtyMult',
       }),
       makeMultRow({

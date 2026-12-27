@@ -19,6 +19,121 @@ let alertCfg = loadAlertCfg();
 let pendingArticleId = null;
 let pendingTab = null;
 
+const ICON_BOOK_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5z"/>' +
+  '<path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2V5.5z"/>' +
+  '</svg>';
+
+function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = false, onClick }) {
+  if (typeof document === 'undefined' || !document.body) return;
+
+  const findMainTopBar = () => {
+    const hudPhai = document.querySelector('#hud .hud-phai');
+    if (!hudPhai) return null;
+    const bar = [...hudPhai.children].find(
+      (el) => el.classList?.contains('hud-cong-cu') && !el.classList.contains('hud-status-nut'),
+    );
+    if (!bar) return null;
+    const hasNv = [...bar.querySelectorAll('button')].some((b) =>
+      (b.textContent || '').includes('Nhân vật'),
+    );
+    if (!hasNv) return null;
+    return { hudPhai, bar };
+  };
+
+  const syncLayout = (hudPhai, bar, group) => {
+    if (!hudPhai || !bar || !group) return;
+    if (getComputedStyle(bar).position === 'fixed') {
+      group.classList.remove('is-inline');
+      group.classList.add('is-mobile-hidden');
+      return;
+    }
+    group.classList.remove('is-mobile-hidden');
+
+    const br = bar.getBoundingClientRect();
+    const leftCol = document.querySelector('#hud .hud-trai');
+    const lr = leftCol ? leftCol.getBoundingClientRect() : { right: 0, width: 0 };
+    const prevInline = group.classList.contains('is-inline');
+    group.classList.remove('is-inline');
+    const gw = group.getBoundingClientRect().width || group.scrollWidth;
+    const canInline = br.width > 0 && br.left - gw - 10 >= (lr.width > 0 ? lr.right : 0) + 14;
+    if (canInline) {
+      group.style.setProperty('--hud-native-w', `${Math.ceil(br.width)}px`);
+      group.classList.add('is-inline');
+    } else if (prevInline) {
+      group.style.removeProperty('--hud-native-w');
+    }
+  };
+
+  const inject = () => {
+    const found = findMainTopBar();
+    if (!found) {
+      document.querySelectorAll('.hud-mod-nav-group').forEach((g) => g.remove());
+      return;
+    }
+    const { hudPhai, bar } = found;
+
+    let group = hudPhai.querySelector(':scope > .hud-mod-nav-group');
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'hud-mod-nav-group';
+      bar.insertAdjacentElement('afterend', group);
+    }
+
+    let btn = group.querySelector(`button[data-nav-id="${id}"]`);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-mod-nav-btn' + (isPrimary ? ' is-primary-nav' : '');
+      btn.dataset.navId = id;
+      btn.dataset.navOrder = String(order);
+      btn.title = tip || label;
+      btn.setAttribute('aria-label', label);
+
+      const icon = document.createElement('span');
+      icon.className = 'icon';
+      icon.innerHTML = iconSvg;
+      const txt = document.createElement('span');
+      txt.className = 'hud-mod-nav-lbl';
+      txt.textContent = label;
+      btn.append(icon, txt);
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        onClick(btn);
+      };
+
+      const siblings = [...group.querySelectorAll('button[data-nav-order]')];
+      const before = siblings.find((s) => Number(s.dataset.navOrder) > order);
+      if (before) group.insertBefore(btn, before);
+      else group.append(btn);
+    }
+    if (typeof ResizeObserver === 'function' && !bar.dataset.modNavRo) {
+      bar.dataset.modNavRo = '1';
+      const ro = new ResizeObserver(schedule);
+      ro.observe(bar);
+      const leftCol = document.querySelector('#hud .hud-trai');
+      if (leftCol) ro.observe(leftCol);
+    }
+    syncLayout(hudPhai, bar, group);
+  };
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      inject();
+    });
+  };
+
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', schedule);
+  inject();
+}
+
 function stripVi(s) {
   return String(s || '')
     .toLowerCase()
@@ -31,6 +146,37 @@ function stripVi(s) {
   id: MOD_ID,
   ready(tt, mod) {
     let activeModal = null;
+    const setNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="van_kiep_cam_nang"]').forEach((b) => {
+        b.classList.toggle('dang-mo', !!on);
+      });
+    };
+    const openHandbookModal = (tabId = null, articleId = null, toggle = false) => {
+      if (toggle && activeModal) {
+        try { activeModal.close(); } catch {}
+        activeModal = null;
+        setNavActive(false);
+        return;
+      }
+      pendingTab = tabId;
+      pendingArticleId = articleId;
+      try { activeModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Vạn Kiếp Cẩm Nang',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) { return mountHandbookPanel(el, tt); },
+      });
+      activeModal = h;
+      setNavActive(true);
+      h?.closed?.then?.(() => {
+        if (activeModal === h) {
+          activeModal = null;
+          setNavActive(false);
+        }
+      });
+    };
+
     const openHandbook = (tabId = null, articleId = null) => {
       pendingTab = tabId;
       pendingArticleId = articleId;
@@ -40,16 +186,17 @@ function stripVi(s) {
         mod.ui.openPanel('cam_nang');
         return;
       }
-      try { activeModal?.close?.(); } catch {}
-      const h = mod.ui.kit.modal({
-        title: 'Vạn Kiếp Cẩm Nang',
-        size: 'lg',
-        closeOnBackdrop: true,
-        mount(el) { return mountHandbookPanel(el, tt); },
-      });
-      activeModal = h;
-      h?.closed?.then?.(() => { if (activeModal === h) activeModal = null; });
+      openHandbookModal(tabId, articleId, false);
     };
+
+    mountTopHudNavButton({
+      id: 'van_kiep_cam_nang',
+      order: 30,
+      label: 'Cẩm nang',
+      tip: 'Vạn Kiếp Cẩm Nang: sổ tay tra nhanh, nhắc hớ và tính % đột phá, luyện chế',
+      iconSvg: ICON_BOOK_SVG,
+      onClick: () => openHandbookModal(null, null, true),
+    });
 
     mod.ui.addPanel({
       id: 'cam_nang',

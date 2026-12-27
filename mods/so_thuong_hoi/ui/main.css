@@ -1,3 +1,4 @@
+/* Sổ Thương Hội — Đồng bộ giao diện giấy ngà, thanh đầu HUD chuẩn và bảng Tra tiệm */
 .sth-root {
   display: flex;
   flex-direction: column;
@@ -23,6 +24,13 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.sth-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .sth-entry {
@@ -79,17 +87,204 @@
   color: var(--ui-ink-soft, #6b6558);
 }
 
+.sth-alt-line {
+  font-size: calc(12px * var(--co-chu, 1));
+  color: var(--ui-jade, #2e6e58);
+  margin-top: 2px;
+}
+
 .sth-profit {
   font-weight: 700;
   color: var(--ui-jade, #2e6e58);
+  font-variant-numeric: tabular-nums;
+}
+
+.sth-sold-txt {
+  color: var(--ui-ink-soft, #6b6558);
+  font-variant-numeric: tabular-nums;
+}
+
+.sth-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: calc(11px * var(--co-chu, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sth-badge.is-locked {
+  background: rgba(155, 34, 28, 0.14);
+  color: var(--ui-accent, #7a1f1a);
+}
+
+.sth-badge.is-sea {
+  background: rgba(163, 106, 16, 0.16);
+  color: #825207;
+}
+
+.sth-badge.is-sold {
+  background: rgba(107, 101, 88, 0.15);
+  color: var(--ui-ink-soft, #6b6558);
 }
 
 .sth-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 360px;
+  max-height: min(520px, 60vh);
   overflow-y: auto;
+}
+
+.sth-shop-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.14));
+}
+
+.sth-shop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sth-shop-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.28));
+  border-radius: 3px;
+  background: var(--ui-paper, #f7f1e1);
+  color: var(--ui-ink, #2b2b2b);
+  font: inherit;
+  font-size: calc(12px * var(--co-chu, 1));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sth-shop-chip:hover {
+  border-color: var(--ui-accent, #7a1f1a);
+  color: var(--ui-accent, #7a1f1a);
+}
+
+.sth-shop-chip.is-on {
+  background: var(--ui-accent, #7a1f1a);
+  border-color: var(--ui-accent, #7a1f1a);
+  color: var(--giay, #f7f1e1);
+  font-weight: 600;
+}
+
+.sth-shop-head {
+  font-weight: 700;
+  font-size: calc(12.5px * var(--co-chu, 1));
+  color: var(--ui-accent, #7a1f1a);
+}
+
+.sth-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(12px * var(--co-chu, 1));
+}
+
+.sth-table th,
+.sth-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.12));
+  text-align: left;
+}
+
+.sth-table th {
+  color: var(--ui-ink-soft, #6b6558);
+  font-weight: 600;
+}
+
+.sth-table td.num,
+.sth-table th.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sth-table tr.is-sold td {
+  opacity: 0.62;
+}
+
+/* Nhóm nút mod trên thanh đầu .hud-phai: thẳng hàng cạnh Nhân vật khi đủ rộng, tự xuống hàng gọn khi hẹp */
+.hud-phai > .hud-mod-nav-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  align-self: flex-end;
+  width: max-content;
+  pointer-events: auto;
+}
+
+.hud-phai > .hud-mod-nav-group.is-inline {
+  position: absolute;
+  top: 0;
+  right: calc(var(--hud-native-w, 0px) + 8px);
+  padding-right: 8px;
+  border-right: 1px solid var(--vien-muc, rgba(43, 43, 43, 0.28));
+}
+
+.hud-phai > .hud-mod-nav-group.is-mobile-hidden {
+  display: none;
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  font-size: calc(14px * var(--co-chu, 1));
+  color: var(--muc, #2b2b2b);
+  background: var(--nen-hud, rgba(244, 236, 218, 0.94));
+  border: 1px solid var(--vien-muc, rgba(43, 43, 43, 0.35));
+  border-radius: 1px;
+  padding: 5px 12px 5px 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(var(--ui-ink-rgb, 43, 43, 43), 0.12);
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn .icon {
+  display: inline-grid;
+  place-items: center;
+  width: calc(24px * var(--co-icon, 1));
+  height: calc(24px * var(--co-icon, 1));
+  color: var(--chu-do, #7a1f1a);
+  border: 1px solid var(--chu-do, #7a1f1a);
+  flex: none;
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn .icon svg {
+  display: block;
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn:hover {
+  color: var(--chu-do, #7a1f1a);
+  border-color: var(--chu-do, #7a1f1a);
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn.dang-mo {
+  color: var(--giay, #f7f1e1);
+  background: var(--chu-do, #7a1f1a);
+  border-color: var(--chu-do, #7a1f1a);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(var(--ui-ink-rgb, 43, 43, 43), 0.12);
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn.dang-mo .icon {
+  color: var(--chu-do, #7a1f1a);
+  background: var(--giay, #f7f1e1);
+  border-color: var(--giay, #f7f1e1);
+}
+
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn:focus-visible {
+  outline: 1px dashed var(--chu-do, #7a1f1a);
+  outline-offset: 2px;
 }
 
 .hud-man.ui-modal-backdrop:has(.mod-kit-modal) {
@@ -97,7 +292,7 @@
 }
 
 .ui-modal.mod-kit-modal:has(.sth-root) {
-  width: min(760px, 94vw);
+  width: min(820px, 94vw);
   background: var(--giay, #f7f1e1) !important;
   box-sizing: border-box;
 }

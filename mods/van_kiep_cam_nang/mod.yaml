@@ -1,8 +1,8 @@
 id: van_kiep_cam_nang
 name: Vạn Kiếp Cẩm Nang
-version: 1.1.2
+version: 1.2.0
 api_version: 1
-game_version: "0.3.5i"
+game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |

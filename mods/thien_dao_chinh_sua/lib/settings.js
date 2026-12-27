@@ -16,9 +16,11 @@ export function createDefaultSettings() {
     bagVehicleMult: 1,
     caveStorageMult: 1,
     familiarBagMult: 1,
-    // 3. Rơi đồ tách 2 trục (theo đúng bảng rơi gốc của game)
+    // 3. Rơi đồ tách 2 trục + hàng bán tại tiệm
     lootQtyMult: 1,
     lootQualMult: 1,
+    shopStockMult: 1,
+    shopStockStack: false,
     // 4. Công tắc Đạo Luật
     breakthrough100: false,
     craftTop100: false,
@@ -139,30 +141,13 @@ export function applyLiveBalance(tt, cfg) {
   const fm = Math.max(1, Number(runtime.cfg.familiarBagMult) || 1);
   set('familiar.FAMILIAR_BAG_MAX', Math.round(base.FAMILIAR_BAG_MAX * fm));
 
-  // 3. Trục 1 — Sản lượng tài nguyên rơi (theo đúng bảng rơi gốc)
-  const qm = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
-  const nextStack = {};
-  for (const [k, pair] of Object.entries(base.LOOT_STACK)) {
-    nextStack[k] = [Math.round(pair[0] * qm), Math.round(pair[1] * qm)];
-  }
-  set('loot.LOOT_STACK', nextStack);
-
-  const nextCores = {};
-  for (const [rank, obj] of Object.entries(base.BEAST_CORE_DROP)) {
-    const expected = (obj.chac + obj.them) * qm;
-    const chac = Math.floor(expected);
-    const them = Number((expected - chac).toFixed(3));
-    nextCores[rank] = { chac, them };
-  }
-  set('loot.BEAST_CORE_DROP', nextCores);
-
-  const nextBudget = {};
-  for (const [rank, val] of Object.entries(base.LOOT_BUDGET)) {
-    nextBudget[rank] = Number((val * qm).toFixed(2));
-  }
-  set('loot.LOOT_BUDGET', nextBudget);
-  set('loot.LOOT_MAX_ROLLS', Math.min(20, Math.round(base.LOOT_MAX_ROLLS * qm)));
-  set('loot.LOOT_MAX_KINDS', Math.min(24, Math.round(base.LOOT_MAX_KINDS * qm)));
+  // 3. Trục 1 — Sản lượng rơi: giữ bảng gốc 1x để tránh nhân đúp, việc nhân xN thống nhất
+  // qua một điểm nối duy nhất (add_item + roi_quy + nhanVaoTui nguồn loot/harvest) trong actions.js
+  set('loot.LOOT_STACK', deepClone(base.LOOT_STACK));
+  set('loot.BEAST_CORE_DROP', deepClone(base.BEAST_CORE_DROP));
+  set('loot.LOOT_BUDGET', deepClone(base.LOOT_BUDGET));
+  set('loot.LOOT_MAX_ROLLS', base.LOOT_MAX_ROLLS);
+  set('loot.LOOT_MAX_KINDS', base.LOOT_MAX_KINDS);
 
   // 4. Trục 2 — Cơ duyên & Phẩm chất rơi (nhân trực tiếp tỉ lệ gốc, trần <= 100%)
   const rm = Math.max(1, Number(runtime.cfg.lootQualMult) || 1);

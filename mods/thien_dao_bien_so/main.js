@@ -4,6 +4,122 @@ const MOD_ID = 'thien_dao_bien_so';
 const KEY_CFG = `mod:${MOD_ID}:live`;
 const KEY_OPTS_SNAP = `mod:${MOD_ID}:opts_snap`;
 
+const ICON_CYCLE_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M20 11a8 8 0 0 0-14.3-4.8"/><path d="M4 4v5h5"/>' +
+  '<path d="M4 13a8 8 0 0 0 14.3 4.8"/><path d="M20 20v-5h-5"/>' +
+  '<circle cx="12" cy="12" r="2"/>' +
+  '</svg>';
+
+function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = false, onClick }) {
+  if (typeof document === 'undefined' || !document.body) return;
+
+  const findMainTopBar = () => {
+    const hudPhai = document.querySelector('#hud .hud-phai');
+    if (!hudPhai) return null;
+    const bar = [...hudPhai.children].find(
+      (el) => el.classList?.contains('hud-cong-cu') && !el.classList.contains('hud-status-nut'),
+    );
+    if (!bar) return null;
+    const hasNv = [...bar.querySelectorAll('button')].some((b) =>
+      (b.textContent || '').includes('Nhân vật'),
+    );
+    if (!hasNv) return null;
+    return { hudPhai, bar };
+  };
+
+  const syncLayout = (hudPhai, bar, group) => {
+    if (!hudPhai || !bar || !group) return;
+    if (getComputedStyle(bar).position === 'fixed') {
+      group.classList.remove('is-inline');
+      group.classList.add('is-mobile-hidden');
+      return;
+    }
+    group.classList.remove('is-mobile-hidden');
+
+    const br = bar.getBoundingClientRect();
+    const leftCol = document.querySelector('#hud .hud-trai');
+    const lr = leftCol ? leftCol.getBoundingClientRect() : { right: 0, width: 0 };
+    const prevInline = group.classList.contains('is-inline');
+    group.classList.remove('is-inline');
+    const gw = group.getBoundingClientRect().width || group.scrollWidth;
+    const canInline = br.width > 0 && br.left - gw - 10 >= (lr.width > 0 ? lr.right : 0) + 14;
+    if (canInline) {
+      group.style.setProperty('--hud-native-w', `${Math.ceil(br.width)}px`);
+      group.classList.add('is-inline');
+    } else if (prevInline) {
+      group.style.removeProperty('--hud-native-w');
+    }
+  };
+
+  const inject = () => {
+    const found = findMainTopBar();
+    if (!found) {
+      document.querySelectorAll('.hud-mod-nav-group').forEach((g) => g.remove());
+      return;
+    }
+    const { hudPhai, bar } = found;
+
+    let group = hudPhai.querySelector(':scope > .hud-mod-nav-group');
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'hud-mod-nav-group';
+      bar.insertAdjacentElement('afterend', group);
+    }
+
+    let btn = group.querySelector(`button[data-nav-id="${id}"]`);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-mod-nav-btn' + (isPrimary ? ' is-primary-nav' : '');
+      btn.dataset.navId = id;
+      btn.dataset.navOrder = String(order);
+      btn.title = tip || label;
+      btn.setAttribute('aria-label', label);
+
+      const icon = document.createElement('span');
+      icon.className = 'icon';
+      icon.innerHTML = iconSvg;
+      const txt = document.createElement('span');
+      txt.className = 'hud-mod-nav-lbl';
+      txt.textContent = label;
+      btn.append(icon, txt);
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        onClick(btn);
+      };
+
+      const siblings = [...group.querySelectorAll('button[data-nav-order]')];
+      const before = siblings.find((s) => Number(s.dataset.navOrder) > order);
+      if (before) group.insertBefore(btn, before);
+      else group.append(btn);
+    }
+    if (typeof ResizeObserver === 'function' && !bar.dataset.modNavRo) {
+      bar.dataset.modNavRo = '1';
+      const ro = new ResizeObserver(schedule);
+      ro.observe(bar);
+      const leftCol = document.querySelector('#hud .hud-trai');
+      if (leftCol) ro.observe(leftCol);
+    }
+    syncLayout(hudPhai, bar, group);
+  };
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      inject();
+    });
+  };
+
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', schedule);
+  inject();
+}
+
 const ERAS = {
   phuc_to: {
     id: 'phuc_to',
@@ -257,6 +373,46 @@ export function getEraInfo(run) {
       draw();
       return ttApi.subscribe(draw);
     };
+
+    let bienSoModal = null;
+    const setNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="thien_dao_bien_so"]').forEach((b) => {
+        b.classList.toggle('dang-mo', !!on);
+      });
+    };
+    const openBienSoModal = () => {
+      if (bienSoModal) {
+        try { bienSoModal.close(); } catch {}
+        bienSoModal = null;
+        setNavActive(false);
+        return;
+      }
+      const h = mod.ui.kit.modal({
+        title: 'Thiên Đạo Biến Số',
+        size: 'md',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountControls(el, tt);
+        },
+      });
+      bienSoModal = h;
+      setNavActive(true);
+      h?.closed?.then?.(() => {
+        if (bienSoModal === h) {
+          bienSoModal = null;
+          setNavActive(false);
+        }
+      });
+    };
+
+    mountTopHudNavButton({
+      id: 'thien_dao_bien_so',
+      order: 10,
+      label: 'Biến số',
+      tip: 'Thiên Đạo Biến Số: xem Chu kỳ Linh khí và bật/tắt Nhất Kiếp Thành Tiên',
+      iconSvg: ICON_CYCLE_SVG,
+      onClick: openBienSoModal,
+    });
 
     mod.ui.addPanel({
       id: 'bien_so_panel',

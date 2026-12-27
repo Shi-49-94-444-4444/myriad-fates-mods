@@ -8,6 +8,121 @@ const RANK_LABELS = {
   boss: 'Thủ lĩnh',
 };
 
+const ICON_SECT_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M3 10l9-6 9 6"/>' +
+  '<path d="M5 10h14M6 10v9M18 10v9M10 19v-5h4v5M4 19h16"/>' +
+  '</svg>';
+
+function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = false, onClick }) {
+  if (typeof document === 'undefined' || !document.body) return;
+
+  const findMainTopBar = () => {
+    const hudPhai = document.querySelector('#hud .hud-phai');
+    if (!hudPhai) return null;
+    const bar = [...hudPhai.children].find(
+      (el) => el.classList?.contains('hud-cong-cu') && !el.classList.contains('hud-status-nut'),
+    );
+    if (!bar) return null;
+    const hasNv = [...bar.querySelectorAll('button')].some((b) =>
+      (b.textContent || '').includes('Nhân vật'),
+    );
+    if (!hasNv) return null;
+    return { hudPhai, bar };
+  };
+
+  const syncLayout = (hudPhai, bar, group) => {
+    if (!hudPhai || !bar || !group) return;
+    if (getComputedStyle(bar).position === 'fixed') {
+      group.classList.remove('is-inline');
+      group.classList.add('is-mobile-hidden');
+      return;
+    }
+    group.classList.remove('is-mobile-hidden');
+
+    const br = bar.getBoundingClientRect();
+    const leftCol = document.querySelector('#hud .hud-trai');
+    const lr = leftCol ? leftCol.getBoundingClientRect() : { right: 0, width: 0 };
+    const prevInline = group.classList.contains('is-inline');
+    group.classList.remove('is-inline');
+    const gw = group.getBoundingClientRect().width || group.scrollWidth;
+    const canInline = br.width > 0 && br.left - gw - 10 >= (lr.width > 0 ? lr.right : 0) + 14;
+    if (canInline) {
+      group.style.setProperty('--hud-native-w', `${Math.ceil(br.width)}px`);
+      group.classList.add('is-inline');
+    } else if (prevInline) {
+      group.style.removeProperty('--hud-native-w');
+    }
+  };
+
+  const inject = () => {
+    const found = findMainTopBar();
+    if (!found) {
+      document.querySelectorAll('.hud-mod-nav-group').forEach((g) => g.remove());
+      return;
+    }
+    const { hudPhai, bar } = found;
+
+    let group = hudPhai.querySelector(':scope > .hud-mod-nav-group');
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'hud-mod-nav-group';
+      bar.insertAdjacentElement('afterend', group);
+    }
+
+    let btn = group.querySelector(`button[data-nav-id="${id}"]`);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-mod-nav-btn' + (isPrimary ? ' is-primary-nav' : '');
+      btn.dataset.navId = id;
+      btn.dataset.navOrder = String(order);
+      btn.title = tip || label;
+      btn.setAttribute('aria-label', label);
+
+      const icon = document.createElement('span');
+      icon.className = 'icon';
+      icon.innerHTML = iconSvg;
+      const txt = document.createElement('span');
+      txt.className = 'hud-mod-nav-lbl';
+      txt.textContent = label;
+      btn.append(icon, txt);
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        onClick(btn);
+      };
+
+      const siblings = [...group.querySelectorAll('button[data-nav-order]')];
+      const before = siblings.find((s) => Number(s.dataset.navOrder) > order);
+      if (before) group.insertBefore(btn, before);
+      else group.append(btn);
+    }
+    if (typeof ResizeObserver === 'function' && !bar.dataset.modNavRo) {
+      bar.dataset.modNavRo = '1';
+      const ro = new ResizeObserver(schedule);
+      ro.observe(bar);
+      const leftCol = document.querySelector('#hud .hud-trai');
+      if (leftCol) ro.observe(leftCol);
+    }
+    syncLayout(hudPhai, bar, group);
+  };
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      inject();
+    });
+  };
+
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', schedule);
+  inject();
+}
+
 (window.tuTienMods ??= []).push({
   id: MOD_ID,
   ready(tt, mod) {
@@ -78,9 +193,20 @@ const RANK_LABELS = {
       } catch {}
     });
 
-    // 3. Bảng chính 3 thẻ (mở từ góc Mod, khung Tông môn và nút Lôi Đài ngay trên thanh Kinh mạch)
+    // 3. Bảng chính 3 thẻ (mở từ thanh đầu, góc Mod, khung Tông môn và nút Lôi Đài ngay trên thanh Kinh mạch)
     let arenaModal = null;
-    const openArenaModal = (defaultTab = 'arena') => {
+    const setNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="tong_mon_tong_quan"]').forEach((b) => {
+        b.classList.toggle('dang-mo', !!on);
+      });
+    };
+    const openArenaModal = (defaultTab = 'arena', toggle = false) => {
+      if (toggle && arenaModal) {
+        try { arenaModal.close(); } catch {}
+        arenaModal = null;
+        setNavActive(false);
+        return;
+      }
       try { arenaModal?.close?.(); } catch {}
       const h = mod.ui.kit.modal({
         title: 'Tông Môn & Lôi Đài',
@@ -91,8 +217,23 @@ const RANK_LABELS = {
         },
       });
       arenaModal = h;
-      h?.closed?.then?.(() => { if (arenaModal === h) arenaModal = null; });
+      setNavActive(true);
+      h?.closed?.then?.(() => {
+        if (arenaModal === h) {
+          arenaModal = null;
+          setNavActive(false);
+        }
+      });
     };
+
+    mountTopHudNavButton({
+      id: 'tong_mon_tong_quan',
+      order: 40,
+      label: 'Tông môn',
+      tip: 'Tông Môn Tổng Quản & Lôi Đài: theo dõi môn hạ, oán khí và đấu thử bộ trận',
+      iconSvg: ICON_SECT_SVG,
+      onClick: () => openArenaModal('sect', true),
+    });
 
     mod.ui.addPanel({
       id: 'tong_mon_panel',

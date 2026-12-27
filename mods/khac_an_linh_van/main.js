@@ -17,6 +17,121 @@ const SHOP_SOURCES = new Set(['shop', 'auction']);
 const ALLOWED_KINDS = new Set(['cong_phap', 'phap_khi']);
 const MAX_SAFE_VARIANTS = 1850;
 
+const ICON_SIGIL_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 2.5l8.5 9.5L12 21.5 3.5 12 12 2.5z"/>' +
+  '<path d="M12 7.5l4 4.5-4 4.5-4-4.5 4-4.5z"/>' +
+  '</svg>';
+
+function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = false, onClick }) {
+  if (typeof document === 'undefined' || !document.body) return;
+
+  const findMainTopBar = () => {
+    const hudPhai = document.querySelector('#hud .hud-phai');
+    if (!hudPhai) return null;
+    const bar = [...hudPhai.children].find(
+      (el) => el.classList?.contains('hud-cong-cu') && !el.classList.contains('hud-status-nut'),
+    );
+    if (!bar) return null;
+    const hasNv = [...bar.querySelectorAll('button')].some((b) =>
+      (b.textContent || '').includes('Nhân vật'),
+    );
+    if (!hasNv) return null;
+    return { hudPhai, bar };
+  };
+
+  const syncLayout = (hudPhai, bar, group) => {
+    if (!hudPhai || !bar || !group) return;
+    if (getComputedStyle(bar).position === 'fixed') {
+      group.classList.remove('is-inline');
+      group.classList.add('is-mobile-hidden');
+      return;
+    }
+    group.classList.remove('is-mobile-hidden');
+
+    const br = bar.getBoundingClientRect();
+    const leftCol = document.querySelector('#hud .hud-trai');
+    const lr = leftCol ? leftCol.getBoundingClientRect() : { right: 0, width: 0 };
+    const prevInline = group.classList.contains('is-inline');
+    group.classList.remove('is-inline');
+    const gw = group.getBoundingClientRect().width || group.scrollWidth;
+    const canInline = br.width > 0 && br.left - gw - 10 >= (lr.width > 0 ? lr.right : 0) + 14;
+    if (canInline) {
+      group.style.setProperty('--hud-native-w', `${Math.ceil(br.width)}px`);
+      group.classList.add('is-inline');
+    } else if (prevInline) {
+      group.style.removeProperty('--hud-native-w');
+    }
+  };
+
+  const inject = () => {
+    const found = findMainTopBar();
+    if (!found) {
+      document.querySelectorAll('.hud-mod-nav-group').forEach((g) => g.remove());
+      return;
+    }
+    const { hudPhai, bar } = found;
+
+    let group = hudPhai.querySelector(':scope > .hud-mod-nav-group');
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'hud-mod-nav-group';
+      bar.insertAdjacentElement('afterend', group);
+    }
+
+    let btn = group.querySelector(`button[data-nav-id="${id}"]`);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-mod-nav-btn' + (isPrimary ? ' is-primary-nav' : '');
+      btn.dataset.navId = id;
+      btn.dataset.navOrder = String(order);
+      btn.title = tip || label;
+      btn.setAttribute('aria-label', label);
+
+      const icon = document.createElement('span');
+      icon.className = 'icon';
+      icon.innerHTML = iconSvg;
+      const txt = document.createElement('span');
+      txt.className = 'hud-mod-nav-lbl';
+      txt.textContent = label;
+      btn.append(icon, txt);
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        onClick(btn);
+      };
+
+      const siblings = [...group.querySelectorAll('button[data-nav-order]')];
+      const before = siblings.find((s) => Number(s.dataset.navOrder) > order);
+      if (before) group.insertBefore(btn, before);
+      else group.append(btn);
+    }
+    if (typeof ResizeObserver === 'function' && !bar.dataset.modNavRo) {
+      bar.dataset.modNavRo = '1';
+      const ro = new ResizeObserver(schedule);
+      ro.observe(bar);
+      const leftCol = document.querySelector('#hud .hud-trai');
+      if (leftCol) ro.observe(leftCol);
+    }
+    syncLayout(hudPhai, bar, group);
+  };
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      inject();
+    });
+  };
+
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', schedule);
+  inject();
+}
+
 function readOptionsFromMod(opts) {
   const rate = Math.max(10, Math.min(100, Number(opts?.ti_le_khac_an) || 25));
   return {
@@ -163,6 +278,46 @@ let liveCfg = readOptionsFromMod({});
   },
 
   ready(tt, mod) {
+    let linhVanModal = null;
+    const setNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="khac_an_linh_van"]').forEach((b) => {
+        b.classList.toggle('dang-mo', !!on);
+      });
+    };
+    const openLinhVanModal = () => {
+      if (linhVanModal) {
+        try { linhVanModal.close(); } catch {}
+        linhVanModal = null;
+        setNavActive(false);
+        return;
+      }
+      const h = mod.ui.kit.modal({
+        title: 'Khắc Ấn Linh Vận',
+        size: 'md',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountPanel(el, tt);
+        },
+      });
+      linhVanModal = h;
+      setNavActive(true);
+      h?.closed?.then?.(() => {
+        if (linhVanModal === h) {
+          linhVanModal = null;
+          setNavActive(false);
+        }
+      });
+    };
+
+    mountTopHudNavButton({
+      id: 'khac_an_linh_van',
+      order: 20,
+      label: 'Linh vận',
+      tip: 'Khắc Ấn Linh Vận: xem thống kê bậc ấn đang giữ và chỉnh tỉ lệ khắc ấn',
+      iconSvg: ICON_SIGIL_SVG,
+      onClick: openLinhVanModal,
+    });
+
     mod.ui.addPanel({
       id: 'linh_van_panel',
       title: 'Khắc Ấn Linh Vận',

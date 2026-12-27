@@ -1,12 +1,12 @@
 id: so_thuong_hoi
 name: Sổ Thương Hội & Chênh Lệch Giá Vùng
-version: 1.1.1
+version: 1.2.0
 api_version: 1
-game_version: "0.3.5i"
+game_version: "0.3.5k"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |
-  Xem tuyến buôn đặc sản lời nhất, nơi thu mua đồ trong túi giá cao nhất và vùng đang bão hòa. Mở từ nút Giá bán cạnh Dọn túi hoặc khi vào thành, trấn. Không khóa Tỉ thí.
+  Xem tuyến buôn lời nhất, cảnh báo thành chưa mở bản đồ hoặc chưa vượt được biển, tra hàng và tồn kho trực tiếp từng tiệm và tìm nơi bán đồ trong túi giá cao nhất. Mở từ nút Thương hội trên thanh chính hoặc nút Giá bán cạnh Dọn túi. Không khóa Tỉ thí.
 styles:
   - ui/main.css
 script: main.js
