@@ -1,0 +1,12 @@
+id: quan_ly_tich_hop_mod
+name: Quản Lý & Tích Hợp Mod
+version: 1.0.0
+api_version: 1
+game_version: "0.3.5n"
+author: Shi
+devices: [desktop, mobile]
+description: |
+  Đặt ở dưới cùng danh sách mod. Vá xung đột QCBH / Đồng Tu / Độc Hành / Trợ Lý Mèo, Dark Mode bảo vệ bản đồ Sơn Hà Đồ, ưu tiên Chân Dung NPC > Họa Đồ Giám > QCBH, huy hiệu lưu quang Main & NPC, cập nhật hàng loạt, bắt lỗi mod và backup save.
+script: main.js
+styles:
+  - ui/main.css

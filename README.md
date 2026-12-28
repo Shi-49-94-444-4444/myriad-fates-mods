@@ -1,33 +1,42 @@
 # Bộ Mod Vạn Kiếp Tu Tiên
 
-Bộ 12 mod cho *Vạn Kiếp Tu Tiên* bản `0.3.5k`.
+Bộ mod hợp nhất cho *Vạn Kiếp Tu Tiên* bản `0.3.5n` (tác giả: `Shi`).
 
 Trang lấy link cài trực tiếp trong game: https://shi-49-94-444-4444.github.io/myriad-fates-mods/
 
-## Cài đặt
+## Cấu trúc mới (chỉ cần cài 2 mod chính)
 
-Mở trang trên rồi chép link mod bạn cần. Vào game mở Cấu hình -> Mods -> Cài mod, dán link vào là xong. Cài thêm mod số 12 "Cập Nhật Mod Hàng Loạt" để màn hình Mods có thêm thanh `Kiểm tất cả`, `Cập nhật tất cả`, công tắc `Tự động cập nhật` (Bật/Tắt) và nút `Gán link` cho mọi mod (cả bộ mod này lẫn mod ngoài như Họa Đồ Giám, Trợ Lý Mèo...).
+Thay vì cài rời 12 gói dễ chồng lặp vòng quan sát DOM gây nặng máy, toàn bộ tính năng nay gom gọn thành 2 gói chạy trên 1 lõi sự kiện chung:
 
-Nếu dùng thêm Họa Đồ Giám hay Trợ Lý Mèo thì kéo hai mod đó lên trên cùng.
+1. `Thiên Đạo Đại Tu` (`thien-dao-dai-tu.zip`): gộp toàn bộ 11 mod chức năng trước đây (có thẻ Mô-đun để bật hoặc tắt riêng từng phần bên trong) kèm các tính năng mới cho bản `0.3.5n`:
+   - Mở `Sổ Thương Hội` đè thẳng lên màn Tiệm không cần thoát Tiệm, thêm thanh đổi nhanh các tiệm đang có trong cùng thành và hàng chọn số lượng `-10`, `+10`, `+100` hoặc gõ số chính xác.
+   - Bốn chế độ Gian Thương can thiệp đúng giá bán tại Tiệm (Mặc định, Khóa giá không tụt, Khóa giá kèm định mức mỗi tiệm, Trễ hạ giá sau N món) và nút Dọn kho 1-Click bán từ xa theo giá đỉnh.
+   - Động Phủ Luân Hồi (giai đoạn 1): tồn tại qua mọi kiếp với Cấm chế đầu kiếp (cần Trúc Cơ và linh thạch để mở lại), cất đồ kèm nguyên dòng Khắc Ấn Linh Vận và lưu/triệu hồi Bản Mệnh Pháp Bảo, mở rộng không giới hạn ô kho, thêm luống linh điền, ao cá, chuồng chim và Nội các cửa tiệm bán pháp trận cùng khôi lỗi tự tưới, tự thu hoạch.
+   - Đồ Giám Vạn Kiếp gộp dữ liệu trực tiếp của game với 34+ kỳ vật theo kiếp từ cả `WikiVanKiep` lẫn `Vạn Kiếp Cẩm Nang`, kèm bảng Gợi ý đúng cảnh giới hiện tại (đan đột phá, trang bị đầu bảng, bố trí động phủ) có nút `Tìm`.
+   - Hộp Tin Sự Kiện Bản Đồ có chấm đỏ tin chưa đọc trên thanh chính (báo cơ duyên sắp hết hạn, Thế cục, Vô Tự Bia, Cao nhân, kinh mạch tổn, linh thú đủ đồ tiến hóa, kẻ thù ở gần).
+   - Trợ Lý 1-Click cho Động phủ / Sơn trang và Nghị sự / bổ nhiệm Tông môn, Gia tộc.
+   - Tự đọc động danh sách cảnh giới và phẩm chất của game, hỗ trợ thẳng các cảnh giới mở rộng của `Hồng Trần Tiên` và tự nhường cảnh giới của `Thái Hư Đăng Tiên` khi cài chung.
 
-## Danh sách 12 mod
+2. `Quản Lý & Tích Hợp Mod` (`quan-ly-tich-hop-mod.zip`, luôn đặt DƯỚI CÙNG, 100% chỉ đọc):
+   - Giữ các mod ngoài chạy song song để chúng vẫn tự cập nhật từ tác giả gốc, đồng thời xử lý xung đột ở lớp dưới cùng.
+   - Dark Mode thông minh (`Dạ Sắc Mực Đêm` và `Huyền Ngọc Tối`) phủ đồng bộ cả game gốc, `Thiên Đạo Đại Tu` lẫn mod ngoài, đồng thời khóa `#map > canvas` giữ nguyên 100% màu bản đồ `Sơn Hà Đồ` (gỡ bộ lọc `#da-sac-map` của `Đồng Tu`).
+   - Vá `Quỷ Cốc Dị Dung` (giữ khung nền đẹp, tự căn giữa khi thiếu ảnh đại diện và bỏ lớp mờ `backdrop-filter: blur(5px)` gây giật), chặn đổi bản đồ Nam Việt và nút trợ lý trùng của `Đồng Tu`, ổn định tầng hiển thị của `Độc Hành` (giữ Sáng Tạo Công Pháp).
+   - Huy hiệu cảnh giới và danh hiệu lưu quang cho cả Nhân vật chính (ngay đầu màn Nhân vật) lẫn thẻ NPC, tự thích ứng mọi cảnh giới mở rộng.
+   - Thanh `Kiểm tất cả`, `Cập nhật tất cả`, `Tự cập nhật`, `Gán link` ngay trong màn hình `Cấu hình -> Mods`, kèm kiểm tra thứ tự nạp mod, nhật ký bắt lỗi trực tiếp, sao lưu / khôi phục Save (`.json`) và đồng bộ Save sau khi cập nhật mod.
 
-Xếp theo đúng thứ tự từ 1 đến 12. Nhóm 1–5 có sửa luật nên game sẽ tạm khóa Tỉ thí; muốn đánh Tỉ thí thì tắt nhóm này, nhóm 6–12 cứ để bật bình thường.
+## Thứ tự xếp chuẩn khi dùng chung mod ngoài
 
-Nhóm mở rộng và tùy chỉnh (1–5):
+Trên bản `0.3.5n`, mod nằm phía dưới nạp sau nên ghi đè phần trùng của mod nằm trên. Chi tiết link tải và xử lý xung đột của từng mod ngoài xem thêm tại [external-mods/README.md](external-mods/README.md).
 
-1. Thái Hư Đăng Tiên Lục: thêm 3 cảnh giới sau Hóa Thần (Luyện Hư, Hợp Thể, Đại Thừa), 3 bậc đồ mới (Thánh phẩm, Chí Bảo, Đạo Bảo), 8 yêu thú và mật cảnh Thái Hư. Tự gộp thành tab "Đăng tiên" trong Cẩm nang khi cài chung (tự đặt ở Nhân vật -> Mod nếu cài riêng).
-2. Khắc Ấn Linh Vận: công pháp và pháp khí mới nhận có tỉ lệ kèm thêm 1 dòng bị động (Linh Ấn, Đạo Vận, Thái Cổ Ấn). Mở ở Nhân vật -> Mod (tab Linh vận).
-3. Thiên Đạo Biến Số: bật vòng xoay Chu kỳ Linh Khí (Phục Tô, Bình Hòa, Mạt Pháp) và chế độ Nhất Kiếp Thành Tiên. Mở ở Nhân vật -> Mod (tab Biến số) và xem nhanh trên Dock Thiên thời.
-4. Tạo Hóa Thiên Sinh: chọn sẵn linh căn, thể chất, huyết mạch, xuất thân, gia phả và hành trang trước khi mở kiếp. Nút mở đặt ngay màn Khởi đầu.
-5. Thiên Đạo Chỉnh Sửa: chỉnh tốc độ đi đường, sức chứa túi/kho, hàng bán tại tiệm (×1..×10 và cộng dồn), vốn tiệm thu mua (×1..Vô hạn), đồ rơi mọi nguồn, cảnh giới, vật phẩm, nghề, dị hỏa, ngự linh và NPC. Mở nhanh phần Tiện ích từ nút "Tiện ích" trên thanh chính; mở bảng chỉnh đầy đủ từ nút "Chỉnh nhanh" ở góc trên màn Nhân vật hoặc 4 nút nhanh trên thẻ NPC.
+1. Quỷ Cốc Dị Dung · Guigu Visuals
+2. Vạn Kiếp Họa Đồ Giám
+3. Chân Dung NPC Ngẫu Nhiên
+4. Đồng Tu · Nam Việt
+5. Sơn Hà Đồ
+6. Trợ Lý Mèo · Cat Assistant
+7. Độc Hành
+8. Hồng Trần Tiên
+9. Thiên Đạo Đại Tu
+10. Quản Lý & Tích Hợp Mod (luôn ở dưới cùng)
 
-Nhóm hỗ trợ (6–12, không khóa Tỉ thí):
-
-6. Vạn Kiếp Cẩm Nang: sổ tay tra nhanh ngoại tuyến kèm tính % đột phá, luyện chế 4 nghề, khảo hạch thăng bậc Đan/Phù/Khí/Trận sư (điều kiện, thành tích chắc đỗ, % đỗ 3 mức lửa), nâng cấp pháp khí/túi trữ vật, nghi thức Ngự linh, dị hỏa và ngự linh (tự gộp tab Đăng tiên nếu cài Thái Hư). Mở từ nút "Cẩm nang" trên thanh chính.
-7. Thiên Cơ Lựa Chọn: hiện tóm tắt kết quả, mức rủi ro và chú giải khi rê chuột dưới mỗi lựa chọn sự kiện; rê chuột vào quái ở Săn yêu thú hoặc sự kiện để xem chân dung, đánh giá giao đấu, hình ảnh vật phẩm và tỉ lệ % rơi đồ cụ thể. Chỉnh tùy chọn ở Nhân vật -> Mod (tab Thiên cơ).
-8. Kinh Mạch Sách Lược: tối ưu tổ hợp kinh mạch bằng nút bấm 1 chạm có thứ tự ưu tiên #1/#2/#3 theo mục tiêu, hệ, vũ khí/phái, 5 phân hệ Ngự linh (cả Giao chiến, Phòng thủ, Tu luyện), mở kèm 1 ô Ngự linh, lọc Chính/Tà đạo, ngưỡng cảnh giới, công tắc Cân đối Linh lực (Hồi/Dùng) hoặc Dồn full đánh nhau kèm bộ đếm phép tính trực tiếp; chỉnh Cài đặt tự chiến đấu và lưu/đổi bộ trận. Mở ngay trên thanh Kinh mạch.
-9. Gia Tộc Hộ Đạo & Biên Niên Sử: theo dõi tuổi thọ, thương thế người thân và xuất Biên Niên Sử ra file HTML hoặc Markdown. Mở ở màn Nhân mạch.
-10. Sổ Thương Hội: quét thị trường 572 điểm có lọc vốn tiệm và thời gian đi đường kèm xác nhận đi xa (từ 6 tháng trở lên), tra chi tiết hàng và vốn từng tiệm. Trong Tiệm tách hộp Sắp xếp thành 5 nút 1 chạm kèm lọc nhanh Giảm giá / Chưa có / Giá tốt / Đồ thừa / Đồ xịn, gắn nhãn tránh mua trùng quét đủ 6 kho (Đã học / Đủ vẽ / Đang đeo / Đã lắp / Đã có / Yếu hơn — không dán lên đồ stack) và viền lấp lánh đúng màu phẩm cấp cho đồ cực hiếm, mượt khi túi có 250+ món. Mở từ nút "Thương hội" cạnh nút Nhân vật trên thanh chính hoặc nút "Giá bán" cạnh Dọn túi.
-11. Tông Môn Tổng Quản & Lôi Đài: theo dõi môn hạ, oán khí, vây sơn và đấu thử Lôi Đài không tốn khí huyết hay thời gian. Mở từ nút "Tông môn" trên thanh chính, nút "Lôi đài" trên thanh Kinh mạch hoặc khi vào Tông môn.
-12. Cập Nhật Mod Hàng Loạt: thêm thanh Kiểm tất cả, Cập nhật tất cả, công tắc Tự động cập nhật (Bật/Tắt) và nút Gán link cho mod cài từ tệp ngay trong màn hình Mods; tự nhận và kiểm tra mọi mod cài từ link (bao gồm cả mod ngoài cộng đồng, hỗ trợ kiểm nhẹ bằng HTTP Range cho gói `.zip` lớn và file `.js` lẻ).
+Các gói lẻ cũ (`thai-hu-dang-tien.zip`, `so-thuong-hoi.zip`...) vẫn được giữ nguyên trong `docs/latest/` cho những ai chưa chuyển sang bộ 2 mod hợp nhất, hoặc cần cài riêng `thai-hu-dang-tien.zip` khi không dùng `Hồng Trần Tiên`.

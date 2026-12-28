@@ -1,0 +1,23 @@
+id: thien_dao_dai_tu
+name: Thiên Đạo Đại Tu
+version: 1.0.0
+api_version: 1
+game_version: "0.3.5n"
+author: Shi
+devices: [desktop, mobile]
+description: |
+  Bộ mod hợp nhất toàn diện (có bật/tắt từng mô-đun bên trong): Sổ Thương Hội mở ngay trên Tiệm + chuyển tiệm trong thành + 4 chế độ Gian Thương + Dọn kho 1-click, Động Phủ Luân Hồi (giữ đồ Khắc Ấn Linh Vận & Bản Mệnh qua kiếp), Đồ Giám 2 Wiki, Hộp Tin Sự Kiện Bản Đồ, Trợ Lý 1-Click Động Phủ/Tông Môn, Kinh Mạch Sách Lược 120 FPS, Thiên Cơ, Tạo Hóa Thiên Sinh, Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
+script: main.js
+styles:
+  - ui/main.css
+  - bundled/so_thuong_hoi/ui/main.css
+  - bundled/kinh_mach_sach_luoc/ui/main.css
+  - bundled/van_kiep_cam_nang/ui/main.css
+  - bundled/thien_co_lua_chon/ui/main.css
+  - bundled/thien_dao_chinh_sua/ui/main.css
+  - bundled/tao_hoa_thien_sinh/ui/main.css
+  - bundled/tong_mon_tong_quan/ui/main.css
+  - bundled/gia_toc_bien_nien/ui/main.css
+  - bundled/khac_an_linh_van/ui/main.css
+  - bundled/thien_dao_bien_so/ui/main.css
+  - bundled/thai_hu_dang_tien/ui/main.css

@@ -1,0 +1,227 @@
+// Lõi điều phối dùng chung cho Thiên Đạo Đại Tu:
+// - 1 MutationObserver duy nhất (gom nhịp theo rAF, tự tạm nghỉ khi hộp thoại lớn đang mở)
+// - 1 tt.subscribe duy nhất (phân phối sạch, tránh chạy chồng logic gây slow-motion)
+// - Đọc động danh sách cảnh giới (CANH_GIOI) và phẩm chất (PHAM) từ 0.3.5n -> tương thích mọi mod thêm cảnh giới như Hồng Trần Tiên
+
+export const SUITE_ID = 'thien_dao_dai_tu';
+const KEY_MODULES = `mod:${SUITE_ID}:modules`;
+
+export const DEFAULT_MODULE_PREFS = Object.freeze({
+  tao_hoa: true,
+  chinh_sua: true,
+  gian_thuong: true,
+  thuong_hoi: true,
+  cam_nang_do_giam: true,
+  su_kien_hop_tin: true,
+  tro_ly_1click: true,
+  thien_co: true,
+  kinh_mach: true,
+  tong_mon: true,
+  gia_toc: true,
+  linh_van: true,
+  bien_so: true,
+  dang_tien: true,
+  dong_phu_luan_hoi: true,
+});
+
+export const MODULE_CATALOG = Object.freeze([
+  { id: 'thuong_hoi', name: 'Sổ Thương Hội & Tiệm', desc: 'Tra tuyến buôn, nút Thương hội ngay trong Tiệm, chuyển tiệm trong thành, nhãn tránh trùng 6 kho và viền đồ xịn.' },
+  { id: 'gian_thuong', name: '4 Chế Độ Gian Thương & Dọn Kho', desc: 'Khóa giá, khóa lượng theo tiệm, trễ hạ giá, nút +10/+100 và bán nhanh từ xa 1 chạm.' },
+  { id: 'cam_nang_do_giam', name: 'Vạn Kiếp Cẩm Nang & Đồ Giám', desc: 'Tính % 4 nghề + khảo hạch, Đồ Giám 34+ kỳ vật từ 2 Wiki và gợi ý theo đúng cảnh giới.' },
+  { id: 'su_kien_hop_tin', name: 'Hộp Tin Sự Kiện Bản Đồ', desc: 'Cảnh báo Cơ duyên sắp hết hạn, Thế cục, Vô Tự Bia, Cao nhân, Kẻ thù gần, Kinh mạch tổn và Ngự linh tiến hóa.' },
+  { id: 'tro_ly_1click', name: 'Trợ Lý Toàn Năng 1-Click', desc: 'Thu hoạch Động phủ / Sơn trang 1 chạm, xử lý Nghị sự & bổ nhiệm Tông môn / Gia tộc 1 chạm.' },
+  { id: 'dong_phu_luan_hoi', name: 'Động Phủ Luân Hồi', desc: 'Kho, linh điền, ao cá, chuồng chim, Khắc Ấn Linh Vận và Bản Mệnh Pháp Bảo lưu qua mọi kiếp (có Cấm chế đầu kiếp).' },
+  { id: 'kinh_mach', name: 'Kinh Mạch Sách Lược & Tự Chiến', desc: 'Tối ưu kinh mạch 120 FPS theo thứ tự ưu tiên #1/#2/#3, +1 ô Ngự linh, bộ trận và cài đặt Tự chiến.' },
+  { id: 'thien_co', name: 'Thiên Cơ Lựa Chọn', desc: 'Xem trước kết quả lựa chọn, chú giải khi rê chuột và bảng % rơi đồ kèm ảnh khi săn quái.' },
+  { id: 'tong_mon', name: 'Tông Môn Tổng Quản & Lôi Đài', desc: 'Quản lý sơn môn, nhật ký, đối thủ và Lôi Đài giao hữu thử bộ trận.' },
+  { id: 'gia_toc', name: 'Gia Tộc Hộ Đạo & Biên Niên Sử', desc: 'Theo dõi thân quyến, thọ nguyên gia tộc và xuất Biên Niên Sử HTML / Markdown.' },
+  { id: 'chinh_sua', name: 'Thiên Đạo Chỉnh Sửa', desc: 'Chỉnh cảnh giới động (hỗ trợ cả Hồng Trần Tiên), chỉ số, thêm vật phẩm, tiện ích vốn tiệm & hàng tiệm.' },
+  { id: 'tao_hoa', name: 'Tạo Hóa Thiên Sinh', desc: 'Tùy chỉnh linh căn, thể chất, xuất thân, nghề và chỉ số lúc khởi tạo kiếp mới.' },
+  { id: 'linh_van', name: 'Khắc Ấn Linh Vận', desc: '3 tầng Linh Ấn, Đạo Vận, Thái Cổ Ấn có thể cất vào Động Phủ Luân Hồi mang sang kiếp sau.' },
+  { id: 'bien_so', name: 'Thiên Đạo Biến Số', desc: 'Chu kỳ Linh khí Phục Tô / Bình Hòa / Mạt Pháp theo thời đại.' },
+  { id: 'dang_tien', name: 'Thái Hư Đăng Tiên Lục', desc: 'Cảnh giới sau Hóa Thần, Thánh phẩm/Chí Bảo/Đạo Bảo và Mật cảnh (tự nhường cảnh giới nếu cài Hồng Trần Tiên).' },
+]);
+
+export function normalizeModulePrefs(raw) {
+  const out = { ...DEFAULT_MODULE_PREFS };
+  if (raw && typeof raw === 'object') {
+    for (const k of Object.keys(DEFAULT_MODULE_PREFS)) {
+      if (typeof raw[k] === 'boolean') out[k] = raw[k];
+    }
+  }
+  return out;
+}
+
+export function loadModulePrefs() {
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_MODULE_PREFS };
+    return normalizeModulePrefs(JSON.parse(localStorage.getItem(KEY_MODULES) || 'null'));
+  } catch {
+    return { ...DEFAULT_MODULE_PREFS };
+  }
+}
+
+export function saveModulePrefs(prefs) {
+  const clean = normalizeModulePrefs(prefs);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(KEY_MODULES, JSON.stringify(clean));
+    }
+  } catch {}
+  return clean;
+}
+
+const FALLBACK_REALMS = [
+  { index: 0, id: 'pham_nhan', ten: 'Phàm Nhân' },
+  { index: 1, id: 'luyen_khi', ten: 'Luyện Khí' },
+  { index: 2, id: 'truc_co', ten: 'Trúc Cơ' },
+  { index: 3, id: 'ket_dan', ten: 'Kết Đan' },
+  { index: 4, id: 'nguyen_anh', ten: 'Nguyên Anh' },
+  { index: 5, id: 'hoa_than', ten: 'Hóa Thần' },
+];
+
+/**
+ * Đọc danh sách cảnh giới ĐỘNG trực tiếp từ engine 0.3.5n (tự bao gồm cả Hồng Trần Tiên, Thái Hư hay mod tương lai).
+ */
+export function getDynamicRealms(tt) {
+  const mod = tt?.core?.['kernel/realms'] || tt?.core?.['core/kernel/realms'] || tt?.core?.['character/canh_gioi'];
+  const list = mod?.CANH_GIOI;
+  if (Array.isArray(list) && list.length) {
+    return list.map((r, index) => ({
+      index,
+      id: r?.id || `realm_${index}`,
+      ten: r?.ten || `Cảnh giới ${index}`,
+      thoNguyen: Number(r?.thoNguyen) || 0,
+      tuViMoiTieu: Number(r?.tuViMoiTieu) || 0,
+    }));
+  }
+  return [...FALLBACK_REALMS];
+}
+
+export function realmNameOf(tt, realmIdx) {
+  const list = getDynamicRealms(tt);
+  const idx = Math.max(0, Math.min(list.length - 1, Math.floor(Number(realmIdx) || 0)));
+  return list[idx]?.ten || `Cảnh giới ${idx}`;
+}
+
+/**
+ * Đọc danh sách phẩm chất ĐỘNG trực tiếp từ engine 0.3.5n (gồm cả phẩm mod như Chân Tiên Phẩm / Thánh phẩm / Đạo Bảo).
+ */
+export function getDynamicGrades(tt) {
+  const phamMod = tt?.core?.['character/pham'] || tt?.core?.['core/character/pham'];
+  const arr = phamMod?.PHAM;
+  if (Array.isArray(arr) && arr.length) {
+    return arr.map((g, i) => ({
+      num: g?.num ?? (i + 1),
+      id: g?.id || `grade_${i + 1}`,
+      ten: g?.ten || `Phẩm ${i + 1}`,
+      mau: g?.mau || '',
+      canhGioi: Number(g?.canhGioi) || 0,
+    }));
+  }
+  return [
+    { num: 1, id: 'pham', ten: 'Phàm phẩm', canhGioi: 0 },
+    { num: 2, id: 'hoang', ten: 'Hoàng phẩm', canhGioi: 1 },
+    { num: 3, id: 'huyen', ten: 'Huyền phẩm', canhGioi: 2 },
+    { num: 4, id: 'dia', ten: 'Địa phẩm', canhGioi: 3 },
+    { num: 5, id: 'thien', ten: 'Thiên phẩm', canhGioi: 4 },
+    { num: 6, id: 'tien', ten: 'Tiên phẩm', canhGioi: 5 },
+    { num: 7, id: 'than', ten: 'Thần phẩm', canhGioi: 5 },
+    { num: 8, id: 'nghich_thien', ten: 'Nghịch Thiên', canhGioi: 0 },
+  ];
+}
+
+/**
+ * Tự nhận diện xem đã có mod ngoài mở rộng cảnh giới sau Hóa Thần (như Hồng Trần Tiên) hay chưa.
+ */
+export function hasExternalRealmMod(tt) {
+  const realms = getDynamicRealms(tt);
+  if (realms.length > 6) {
+    const ownIds = new Set(['luyen_hu', 'hop_the', 'dai_thua']);
+    const hasForeign = realms.slice(6).some((r) => !ownIds.has(r.id));
+    if (hasForeign) return true;
+  }
+  if (typeof document !== 'undefined') {
+    if (document.querySelector('.hrt-dai-dao-tool, .hrt-has-dai-dao')) return true;
+  }
+  if (typeof window !== 'undefined' && Array.isArray(window.tuTienMods)) {
+    if (window.tuTienMods.some((m) => /hong.?tran|chan.?tien|tien.?de/i.test(String(m?.id || '')))) return true;
+  }
+  return false;
+}
+
+/**
+ * Tạo 1 bộ điều phối DOM + State duy nhất cho toàn bộ Thiên Đạo Đại Tu (thay 16 MutationObserver + 15 tt.subscribe).
+ */
+export function createRuntimeBus(tt) {
+  const domHandlers = new Map();
+  const stateHandlers = new Map();
+  let domQueued = false;
+  let stateTimer = null;
+  let obs = null;
+  let unsub = null;
+
+  const flushDom = () => {
+    domQueued = false;
+    const modalPaused = typeof document !== 'undefined' && document.documentElement.classList.contains('kmsl-modal-open');
+    for (const entry of domHandlers.values()) {
+      if (modalPaused && entry.pauseOnModal) continue;
+      try { entry.fn(); } catch {}
+    }
+  };
+
+  const scheduleDom = () => {
+    if (domQueued) return;
+    domQueued = true;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flushDom);
+    else setTimeout(flushDom, 16);
+  };
+
+  const flushState = () => {
+    stateTimer = null;
+    for (const entry of stateHandlers.values()) {
+      try { entry.fn(); } catch {}
+    }
+  };
+
+  const scheduleState = () => {
+    if (stateTimer !== null) return;
+    stateTimer = setTimeout(flushState, 90);
+  };
+
+  if (typeof document !== 'undefined' && document.body && typeof MutationObserver !== 'undefined') {
+    obs = new MutationObserver(() => {
+      if (!domHandlers.size) return;
+      scheduleDom();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  if (typeof tt?.subscribe === 'function') {
+    unsub = tt.subscribe(() => {
+      if (stateHandlers.size) scheduleState();
+      if (domHandlers.size) scheduleDom();
+    });
+  }
+
+  return {
+    onDom(key, fn, { pauseOnModal = false, immediate = true } = {}) {
+      domHandlers.set(key, { fn, pauseOnModal });
+      if (immediate) scheduleDom();
+      return () => domHandlers.delete(key);
+    },
+    onState(key, fn) {
+      stateHandlers.set(key, { fn });
+      return () => stateHandlers.delete(key);
+    },
+    triggerDom: scheduleDom,
+    triggerState: scheduleState,
+    destroy() {
+      try { obs?.disconnect(); } catch {}
+      try { unsub?.(); } catch {}
+      if (stateTimer !== null) clearTimeout(stateTimer);
+      domHandlers.clear();
+      stateHandlers.clear();
+    },
+  };
+}
