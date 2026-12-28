@@ -294,6 +294,7 @@ function makeToggleRow(label, desc, checked, onChange) {
           { id: 'off', lbl: 'Giấy ngà gốc' },
           { id: 'da_sac_muc', lbl: 'Dạ Sắc Mực Đêm' },
           { id: 'huyen_ngoc', lbl: 'Huyền Ngọc Tối' },
+          { id: 'dracula', lbl: 'Dracula' },
         ]) {
           themeRow.append(makeNativeBtn(opt.lbl, () => { setPref({ darkTheme: opt.id }); render(); }, {
             kind: prefs.darkTheme === opt.id ? 'primary' : 'flat',
@@ -321,7 +322,7 @@ function makeToggleRow(label, desc, checked, onChange) {
 
         const note = document.createElement('div');
         note.className = 'qlth-sub';
-        note.textContent = 'Khuyên dùng: Dạ Sắc Mực Đêm + Giữ màu Sơn Hà Đồ 100% (hoặc Dịu mắt 88%) để bảng chữ tối êm mắt mà bản đồ thủy mặc không bị biến sắc.';
+        note.textContent = 'Mọi bảng màu tối (Dạ Sắc Mực Đêm, Huyền Ngọc Tối, Dracula) đều tự nâng độ tương phản cho màu phẩm chất đồ quý (Hoàng -> Thần -> Nghịch Thiên -> Thánh/Chí/Đạo Bảo) và giữ màu bản đồ Sơn Hà Đồ.';
         card.append(note);
         box.append(card);
       };

@@ -5,7 +5,7 @@
 export const KEY_QLTH_PREFS = 'mod:quan_ly_tich_hop_mod:prefs';
 
 export const DEFAULT_QLTH_PREFS = Object.freeze({
-  darkTheme: 'off', // 'off' | 'da_sac_muc' | 'huyen_ngoc'
+  darkTheme: 'off', // 'off' | 'da_sac_muc' | 'huyen_ngoc' | 'dracula'
   mapMode: 'son_ha_original', // 'son_ha_original' | 'soft_dim' | 'night_tint'
   fixQcbhAvatar: true,
   disableQcbhBlur: true,
@@ -107,14 +107,34 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
   }
 
   const isJade = theme === 'huyen_ngoc';
-  const paper = isJade ? '#121c1d' : '#16181f';
-  const surface = isJade ? '#192628' : '#1e212b';
-  const hud = isJade ? 'rgba(18, 28, 29, 0.95)' : 'rgba(22, 24, 31, 0.95)';
-  const ink = '#ebe5d5';
-  const inkSoft = '#b5ae9d';
-  const line = 'rgba(235, 229, 213, 0.22)';
-  const lineInner = 'rgba(235, 229, 213, 0.13)';
-  const accent = isJade ? '#2dd4bf' : '#e07a5f';
+  const isDracula = theme === 'dracula';
+
+  const paper = isDracula ? '#282a36' : isJade ? '#121c1d' : '#16181f';
+  const surface = isDracula ? '#313444' : isJade ? '#192628' : '#1e212b';
+  const surfaceHover = isDracula ? '#44475a' : isJade ? '#223538' : '#282c3a';
+  const hud = isDracula ? 'rgba(40, 42, 54, 0.96)' : isJade ? 'rgba(18, 28, 29, 0.95)' : 'rgba(22, 24, 31, 0.95)';
+  const ink = isDracula ? '#f8f8f2' : '#ebe5d5';
+  const inkRgb = isDracula ? '248, 248, 242' : '235, 229, 213';
+  const inkSoft = isDracula ? '#b4bfd9' : '#b8b2a2';
+  const line = isDracula ? 'rgba(189, 147, 249, 0.32)' : 'rgba(235, 229, 213, 0.24)';
+  const lineInner = isDracula ? 'rgba(248, 248, 242, 0.14)' : 'rgba(235, 229, 213, 0.14)';
+  const accent = isDracula ? '#bd93f9' : isJade ? '#2dd4bf' : '#e07a5f';
+  const primaryBg = isDracula ? '#6d28d9' : isJade ? '#0f766e' : '#9b2c2c';
+  const primaryBorder = isDracula ? '#bd93f9' : accent;
+
+  // Bảng màu phẩm cấp độ tương phản cao (>= 6.5:1 trên nền tối) để đồ quý / phẩm đặc biệt nổi bật rực rỡ thay vì bị chìm!
+  const p1 = isDracula ? '#e2e8f0' : '#e5e0d5';
+  const p2 = isDracula ? '#50fa7b' : '#6ee7b7'; // Hoàng phẩm
+  const p3 = isDracula ? '#8be9fd' : '#7dd3fc'; // Huyền phẩm
+  const p4 = isDracula ? '#bd93f9' : '#d8b4fe'; // Địa phẩm
+  const p5 = isDracula ? '#ffb86c' : '#fbbf24'; // Thiên phẩm
+  const p6 = isDracula ? '#ff79c6' : '#f9a8d4'; // Tiên phẩm
+  const p7 = isDracula ? '#ff6e6e' : '#fb7185'; // Thần phẩm
+  const p8 = isDracula ? '#f1fa8c' : '#fef08a'; // Nghịch Thiên
+  const greenPos = isDracula ? '#50fa7b' : '#6ee7b7';
+  const cyanOpen = isDracula ? '#8be9fd' : '#5eead4';
+  const warnCol = isDracula ? '#ffb86c' : '#fde68a';
+  const errCol = isDracula ? '#ff6e6e' : '#fca5a5';
 
   return `
 :root, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
@@ -124,34 +144,62 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
   --nen-hud: ${hud} !important;
   --muc: ${ink} !important;
   --ui-ink: ${ink} !important;
-  --ui-ink-rgb: 235, 229, 213 !important;
+  --ui-ink-rgb: ${inkRgb} !important;
   --muc-nhat: ${inkSoft} !important;
   --ui-ink-soft: ${inkSoft} !important;
   --vien-muc: ${line} !important;
+  --vien-hud: ${line} !important;
   --ui-line: ${line} !important;
   --ui-line-inner: ${lineInner} !important;
   --chu-do: ${accent} !important;
   --ui-accent: ${accent} !important;
+  --ui-jade: ${greenPos} !important;
+  --ngoc-luc: ${greenPos} !important;
+  --pham-1: ${p1} !important;
+  --pham-2: ${p2} !important;
+  --pham-3: ${p3} !important;
+  --pham-4: ${p4} !important;
+  --pham-5: ${p5} !important;
+  --pham-6: ${p6} !important;
+  --pham-7: ${p7} !important;
+  --pham-8: ${p8} !important;
 }
-.hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade, .ui-trade-detail,
+.hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade, .ui-trade-detail, .ui-hover-tip,
 .sth-card, .kmsl-card, .tddt-card, .qlth-card {
   background-color: ${paper} !important;
   color: ${ink} !important;
   border-color: ${line} !important;
 }
-.sth-entry, .kmsl-loadout-item, .kmsl-skill-card, .kmsl-filter-bar, .tddt-box {
+.ui-modal-header.co-tranh {
+  background-color: ${paper} !important;
+  background-blend-mode: multiply !important;
+  border-bottom-color: ${line} !important;
+}
+.ui-modal-header.co-tranh::before,
+.ui-modal-header.co-tranh::after {
+  opacity: 0.22 !important;
+}
+.sth-entry, .kmsl-loadout-item, .kmsl-skill-card, .kmsl-filter-bar, .tddt-box, .tddt-shop-top-bar {
   background-color: ${surface} !important;
   color: ${ink} !important;
   border-color: ${lineInner} !important;
 }
-.btn-act, .nut-phu, button[aria-label="Đóng"], .ui-modal-close, .ui-modal-dau button, .ui-modal-head button, .bnv-dau button, .bnv-tab, .bnv-tui-loc button, .bnv-loc button, .ui-chon, .ui-select, .ui-select-nut, .qlth-upd-btn, .kmsl-goal-btn, .kmsl-opt-btn, .kmsl-tag-btn, .sth-qbtn, .sth-shop-chip, select, input[type="text"], input[type="number"] {
-  background-color: ${surface} !important;
+.btn-act, .nut-phu, button[aria-label="Đóng"], .ui-modal-close, .ui-modal-dau button, .ui-modal-head button, .bnv-dau button, .bnv-tab, .bnv-tui-loc button, .bnv-loc button, .ui-chon, .ui-select, .ui-select-nut, .qlth-upd-btn, .kmsl-goal-btn, .kmsl-opt-btn, .kmsl-tag-btn, .sth-qbtn, .sth-shop-chip, .tddt-shop-btn, .tddt-qty-btn, .bo-dem button, select, input[type="text"], input[type="number"] {
+  background: ${surface} !important;
+  background-image: none !important;
   color: ${ink} !important;
   border-color: ${line} !important;
 }
-.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab),
-.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab) {
-  background-color: ${surface} !important;
+.btn-act:hover:not(:disabled), .sth-qbtn:hover:not(:disabled), .tddt-shop-btn:hover:not(:disabled), .tddt-qty-btn:hover:not(:disabled), .bo-dem button:hover:not(:disabled) {
+  background: ${surfaceHover} !important;
+  background-image: none !important;
+  border-color: ${accent} !important;
+  color: ${ink} !important;
+}
+.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab):not(.is-on),
+.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab):not(.is-on) {
+  background: ${surface} !important;
+  background-image: none !important;
   color: ${ink} !important;
   border-color: ${line} !important;
 }
@@ -161,28 +209,95 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
 .ui-modal .ui-tab.chon, .ui-modal .ui-tab[aria-selected="true"], .bnv .ui-tab.chon {
   color: ${accent} !important;
 }
-.btn-primary, .nut-chinh, .qlth-upd-btn.is-primary, .kmsl-goal-btn.is-on, .sth-shop-chip.is-on {
-  background-color: ${isJade ? '#0f766e' : '#9b2c2c'} !important;
-  color: #fffdf7 !important;
+.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .kmsl-goal-btn.is-on, .sth-qbtn.is-on, .sth-shop-chip.is-on, .tddt-city-shop-btn.is-on {
+  background: ${primaryBg} !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: ${primaryBorder} !important;
+}
+.linh-thach b, .ui-shop-facts .linh-thach b {
+  color: ${greenPos} !important;
+}
+.nut-phu, .hud-khung .nut-phu, .ui-modal .nut-phu {
+  background: ${surface} !important;
+  background-image: none !important;
+  color: ${ink} !important;
+  border-color: ${line} !important;
+}
+
+/* Nâng độ tương phản & phát sáng cho toàn bộ màu phẩm chất vật phẩm (Hoàng -> Thần -> Nghịch Thiên -> Thánh/Chí/Đạo Bảo) trên nền tối */
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-2).pham-2 { color: ${p2} !important; }
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-3).pham-3 { color: ${p3} !important; }
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-4).pham-4 { color: ${p4} !important; }
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-5).pham-5 { color: ${p5} !important; }
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-6).pham-6 { color: ${p6} !important; }
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-7).pham-7 { color: ${p7} !important; }
+:is(.bnv-pham, .ten-vat, .bm-pham, .pham-8).pham-8 {
+  color: ${p8} !important;
+  background-image: linear-gradient(100deg, ${p3} 0%, ${p8} 28%, ${p6} 54%, ${p4} 78%, ${p2} 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 0 2px rgba(189, 147, 249, 0.45));
+}
+:is(.bnv-o, .bnv-tt-anh, [data-ui="item_tile"]):is(.pham-2, .pham-3, .pham-4, .pham-5, .pham-6, .pham-7, .pham-8) {
+  background-color: color-mix(in srgb, var(--pc, ${p4}) 18%, ${surface}) !important;
+  border-color: color-mix(in srgb, var(--pc, ${p4}) 82%, #ffffff) !important;
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--pc, ${p4}) 24%, transparent), 0 0 6px color-mix(in srgb, var(--pc, ${p4}) 38%, transparent) !important;
+}
+:is(.bnv-o, .bnv-tt-anh, [data-ui="item_tile"]).pham-8 {
+  border-color: ${p8} !important;
+  box-shadow: 0 0 8px rgba(139, 233, 253, 0.55), 0 0 14px rgba(189, 147, 249, 0.45) !important;
+}
+.km-manh:is(.pham-2, .pham-3, .pham-4, .pham-5, .pham-6, .pham-7, .pham-8) {
+  border-color: color-mix(in srgb, var(--pc, ${p4}) 78%, #ffffff) !important;
+}
+
+/* Nâng tương phản cho màu tiền tệ, mũi tên thương hội, nhãn trạng thái & chữ phụ trên nền tối */
+.sth-tip-row.is-up { color: ${greenPos} !important; }
+.sth-tip-row.is-open { color: ${cyanOpen} !important; }
+.sth-tip-row.is-tribe { color: ${p4} !important; }
+.sth-tip-row.is-down { color: ${errCol} !important; }
+.sth-tip-row.is-gold { color: ${warnCol} !important; }
+.sth-tip-row.is-blue { color: ${p3} !important; }
+.sth-tip-row.is-muted, .sth-qlabel, .tddt-shop-sep { color: ${inkSoft} !important; }
+.sth-tip-tag {
+  background-color: rgba(255, 184, 108, 0.2) !important;
+  color: ${warnCol} !important;
+}
+.sth-badge.is-funds {
+  background-color: rgba(80, 250, 123, 0.16) !important;
+  border-color: rgba(80, 250, 123, 0.45) !important;
+  color: ${greenPos} !important;
+}
+.sth-badge.is-funds-low {
+  background-color: rgba(255, 184, 108, 0.18) !important;
+  border-color: rgba(255, 184, 108, 0.45) !important;
+  color: ${warnCol} !important;
+}
+.sth-travel-time.is-med { color: ${warnCol} !important; }
+.sth-travel-time.is-long { color: ${p6} !important; }
+.tddt-inshop-market-btn {
   border-color: ${accent} !important;
+  color: ${accent} !important;
 }
 .tddt-pill.is-ok {
-  background-color: rgba(16, 185, 129, 0.2) !important;
-  border-color: rgba(110, 231, 183, 0.55) !important;
-  color: #6ee7b7 !important;
+  background-color: rgba(80, 250, 123, 0.18) !important;
+  border-color: rgba(80, 250, 123, 0.5) !important;
+  color: ${greenPos} !important;
 }
 .tddt-pill.is-warn {
-  background-color: rgba(245, 158, 11, 0.2) !important;
-  border-color: rgba(252, 211, 77, 0.55) !important;
-  color: #fde68a !important;
+  background-color: rgba(255, 184, 108, 0.18) !important;
+  border-color: rgba(255, 184, 108, 0.52) !important;
+  color: ${warnCol} !important;
 }
 .tddt-pill.is-seal {
-  background-color: rgba(167, 139, 250, 0.22) !important;
-  border-color: rgba(196, 181, 253, 0.6) !important;
-  color: #ddd6fe !important;
+  background-color: rgba(189, 147, 249, 0.22) !important;
+  border-color: rgba(189, 147, 249, 0.6) !important;
+  color: ${p4} !important;
 }
-.qlth-ok-line { color: #6ee7b7 !important; }
-.qlth-warn-line { color: #fca5a5 !important; }
+.qlth-ok-line { color: ${greenPos} !important; }
+.qlth-warn-line { color: ${errCol} !important; }
 ${mapFilterCss}
 `.trim();
 }

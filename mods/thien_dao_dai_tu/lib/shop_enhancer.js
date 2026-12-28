@@ -101,7 +101,7 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
     const mkBtn = (text, cls, onClick, tip = '') => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `btn-act btn-flat btn-xs ${cls}`;
+      b.className = `tddt-shop-btn ${cls}`;
       b.textContent = text;
       if (tip) b.title = tip;
       b.onclick = (e) => { e.stopPropagation(); onClick(); };
@@ -115,10 +115,13 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
 
     const shops = getShopsInCurrentCity(tt);
     if (shops.length > 1) {
+      const div = document.createElement('span');
+      div.className = 'tddt-shop-divider';
+      div.setAttribute('aria-hidden', 'true');
       const sep = document.createElement('span');
       sep.className = 'tddt-shop-sep';
       sep.textContent = 'Đổi tiệm:';
-      left.append(sep);
+      left.append(div, sep);
       for (const sh of shops) {
         const sb = mkBtn(
           sh.name,
@@ -128,9 +131,9 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
             const ok = switchCityShop(tt, sh);
             if (!ok) tt.ui?.toast?.(`Hãy rời tiệm và vào ${sh.name} tại thành này.`);
           },
-          `Chuyển sang ${sh.name}`,
+          sh.active ? `Đang mở: ${sh.name}` : `Chuyển sang ${sh.name}`,
         );
-        sb.disabled = sh.active;
+        if (sh.active) sb.setAttribute('aria-current', 'page');
         left.append(sb);
       }
     }
@@ -171,10 +174,10 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
       }
     };
 
-    const mkQ = (lbl, fn) => {
+    const mkQ = (lbl, fn, extra = '') => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn-act btn-flat btn-xs tddt-qty-btn';
+      b.className = `tddt-qty-btn${extra ? ` ${extra}` : ''}`;
       b.textContent = lbl;
       b.onclick = (e) => { e.stopPropagation(); fn(); };
       return b;
@@ -183,7 +186,7 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
     const numInp = document.createElement('input');
     numInp.type = 'number';
     numInp.min = '1';
-    numInp.placeholder = 'Nhập số...';
+    numInp.placeholder = 'Số';
     numInp.className = 'tddt-qty-input';
     numInp.title = 'Nhập số lượng chính xác rồi nhấn Enter hoặc bấm Đặt';
 
@@ -198,7 +201,7 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
       mkQ('+10', () => setQty(10)),
       mkQ('+100', () => setQty(100)),
       numInp,
-      mkQ('Đặt', applyExact),
+      mkQ('Đặt', applyExact, 'is-apply'),
     );
     qtyRow.insertAdjacentElement('afterend', qBar);
   }
