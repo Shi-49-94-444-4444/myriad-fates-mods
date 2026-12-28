@@ -76,23 +76,68 @@ function applyDynamicStyleTag(id, cssText) {
   if (tag.textContent !== cssText) tag.textContent = cssText;
 }
 
-function applyAllThemeAndCompat(prefs) {
+function stripDongTuMapColorFilters(tt) {
+  try {
+    const map = tt?.map;
+    const Cmf = tt?.pixi?.ColorMatrixFilter;
+    if (!map) return;
+    const layers = [
+      map.worldLayer,
+      map.screenLayer,
+      map.fog?.root,
+      map.nodes?.texts,
+      map.nodes?.topNames,
+      map.nodes?.pin?.name,
+    ];
+    let stripped = false;
+    for (const layer of layers) {
+      if (!layer || !Array.isArray(layer.filters) || !layer.filters.length) continue;
+      const kept = layer.filters.filter((f) => {
+        if (!f) return false;
+        if (Cmf && f instanceof Cmf) return false;
+        if (f.constructor?.name === 'ColorMatrixFilter') return false;
+        return true;
+      });
+      if (kept.length !== layer.filters.length) {
+        layer.filters = kept.length ? kept : null;
+        stripped = true;
+      }
+    }
+    if (stripped) map.requestRender?.();
+  } catch {}
+}
+
+function applyAllThemeAndCompat(prefs, tt) {
   const darkCss = buildSmartDarkCss({ theme: prefs.darkTheme, mapMode: prefs.mapMode });
   const compatCss = buildCompatCss(prefs);
   applyDynamicStyleTag('qlth-dark-style', darkCss);
   applyDynamicStyleTag('qlth-compat-style', compatCss);
 
-  // Khi người chơi chọn "Sáng gốc (Giấy ngà)", gỡ luôn biến màu tối do da-sac của Đồng Tu gắn trên :root
+  // Khi người chơi chọn "Sáng gốc", gỡ sạch biến inline da-sac của Đồng Tu trên :root (kể cả các biến *-rgb)
   if (prefs.darkTheme === 'off' && typeof document !== 'undefined') {
     const rs = document.documentElement.style;
-    for (const k of ['--giay', '--ui-paper', '--ui-surface', '--nen-hud', '--muc', '--ui-ink', '--ui-ink-rgb', '--muc-nhat', '--ui-ink-soft', '--vien-muc', '--ui-line', '--ui-line-inner', '--chu-do', '--ui-accent']) {
+    for (const k of [
+      '--giay', '--ui-paper', '--ui-paper-rgb', '--ui-surface', '--ui-surface-rgb',
+      '--nen-hud', '--ui-panel', '--muc', '--ui-ink', '--ui-ink-rgb',
+      '--muc-nhat', '--ui-ink-soft', '--ui-ink-soft-rgb', '--ui-muted', '--ui-muted-rgb',
+      '--vien-muc', '--ui-line', '--ui-line-inner', '--ui-line-strong',
+      '--chu-do', '--ui-accent', '--ui-accent-rgb',
+      '--ui-gold', '--ui-gold-rgb', '--ui-jade', '--ui-jade-rgb',
+      '--ui-orange', '--ui-orange-rgb', '--ui-rose', '--ui-rose-rgb',
+    ]) {
       try { rs.removeProperty(k); } catch {}
     }
   }
 
-  // Bảo vệ Sơn Hà Đồ khỏi bộ lọc `#da-sac-map` của Đồng Tu khi người chơi chọn giữ màu bản đồ
-  if (prefs.mapMode === 'son_ha_original' && typeof document !== 'undefined') {
+  // Bảo vệ bản đồ Sơn Hà Đồ khỏi cả SVG `#da-sac-map` lẫn PIXI `ColorMatrixFilter` mà Đồng Tu gắn khi dùng chung Chân Dung
+  if ((prefs.mapMode === 'son_ha_original' || prefs.darkTheme === 'off') && typeof document !== 'undefined') {
     document.querySelectorAll('filter#da-sac-map').forEach((f) => f.closest('svg')?.remove());
+    document.querySelectorAll('style').forEach((st) => {
+      if (st.id !== 'qlth-dark-style' && st.textContent && st.textContent.includes('#da-sac-map')) {
+        st.remove();
+      }
+    });
+    stripDongTuMapColorFilters(tt);
   }
   // Vô hiệu cờ bản đồ Nam Việt của Đồng Tu nếu được bật
   if (prefs.blockDongTuVnMap && typeof localStorage !== 'undefined') {
@@ -147,11 +192,13 @@ function makeToggleRow(label, desc, checked, onChange) {
     window.__qlthLoadedV1 = true;
 
     let prefs = syncQlthPrefsFromModOptions(mod?.options);
-    applyAllThemeAndCompat(prefs);
+    applyAllThemeAndCompat(prefs, tt);
+    // Quét lại 1 nhịp sau khi các mod khác (Đồng Tu da-sac) khởi tạo xong PIXI ColorMatrixFilter
+    setTimeout(() => applyAllThemeAndCompat(prefs, tt), 600);
 
     const setPref = (patch) => {
       prefs = saveQlthPrefs(patch);
-      applyAllThemeAndCompat(prefs);
+      applyAllThemeAndCompat(prefs, tt);
       syncMainBadgesAndDom();
     };
 
@@ -300,7 +347,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         const themeRow = document.createElement('div');
         themeRow.className = 'qlth-row';
         for (const opt of [
-          { id: 'off', lbl: 'Sáng gốc (Giấy ngà)' },
+          { id: 'off', lbl: 'Sáng gốc (Mặc định game)' },
           { id: 'da_sac_muc', lbl: 'Dạ Sắc Mực Đêm' },
           { id: 'huyen_ngoc', lbl: 'Huyền Ngọc Tối' },
           { id: 'dracula', lbl: 'Dracula' },
@@ -308,6 +355,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         ]) {
           themeRow.append(makeNativeBtn(opt.lbl, () => { setPref({ darkTheme: opt.id }); render(); }, {
             kind: prefs.darkTheme === opt.id ? 'primary' : 'flat',
+            extra: prefs.darkTheme === opt.id ? 'is-on' : '',
           }));
         }
         card.append(themeRow);
@@ -326,6 +374,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         ]) {
           mapRow.append(makeNativeBtn(opt.lbl, () => { setPref({ mapMode: opt.id }); render(); }, {
             kind: prefs.mapMode === opt.id ? 'primary' : 'flat',
+            extra: prefs.mapMode === opt.id ? 'is-on' : '',
           }));
         }
         card.append(mapRow);

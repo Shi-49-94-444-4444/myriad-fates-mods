@@ -61,13 +61,34 @@
   justify-content: space-between;
   gap: 6px;
   margin: 4px 0;
-  padding: 5px 8px;
-  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
-  border-left: 3px solid var(--ui-accent, #7a1f1a);
-  background: var(--giay, #f7f1e1);
+  padding: 6px 9px;
+  border: 1px solid rgba(122, 31, 26, 0.34);
+  border-left: 3.5px solid #7a1f1a;
+  background: var(--ui-surface, #f7f1e1);
   border-radius: 3px;
   font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 500;
   color: var(--ui-ink, #2b2b2b);
+}
+
+/* Màn cuộn giấy QCBH luôn dùng giấy sáng (menu/giay.webp), nên cố định mực tối rõ nét kể cả khi bật Dark Mode */
+.cdm .vkcn-inline-banner,
+.cdm .bnv-trai .vkcn-alert {
+  background: rgba(247, 241, 225, 0.94) !important;
+  border-color: rgba(122, 31, 26, 0.42) !important;
+  border-left: 3.5px solid #7a1f1a !important;
+  color: #2b231c !important;
+}
+
+.cdm .vkcn-inline-banner span {
+  color: #2b231c !important;
+}
+
+.cdm .vkcn-inline-banner button {
+  background: #7a1f1a !important;
+  border-color: #7a1f1a !important;
+  color: #fffdf5 !important;
+  font-weight: 600;
 }
 
 .vkcn-inline-btn {

@@ -112,21 +112,41 @@ const FALLBACK_REALMS = [
 ];
 
 /**
- * Đọc danh sách cảnh giới ĐỘNG trực tiếp từ engine 0.3.5n (tự bao gồm cả Hồng Trần Tiên, Thái Hư hay mod tương lai).
+ * Đọc danh sách cảnh giới ĐỘNG trực tiếp từ engine 0.3.5n (CANH_GIOI + CANH_GIOI_MAX + canhGioi(i)
+ * + mọi bậc canh_gioi có trong tt.content.items từ Hồng Trần Tiên, Thái Hư hay mod tương lai).
  */
 export function getDynamicRealms(tt) {
   const mod = tt?.core?.['kernel/realms'] || tt?.core?.['core/kernel/realms'] || tt?.core?.['character/canh_gioi'];
-  const list = mod?.CANH_GIOI;
-  if (Array.isArray(list) && list.length) {
-    return list.map((r, index) => ({
+  const list = Array.isArray(mod?.CANH_GIOI) ? mod.CANH_GIOI : [];
+  const maxFromCore = Number.isFinite(Number(mod?.CANH_GIOI_MAX)) ? Number(mod.CANH_GIOI_MAX) : list.length - 1;
+  let maxIdx = Math.max(list.length - 1, maxFromCore, 5);
+
+  const itemsMap = tt?.content?.items;
+  if (itemsMap && typeof itemsMap.values === 'function') {
+    for (const it of itemsMap.values()) {
+      const cg = Number(it?.canh_gioi);
+      if (Number.isInteger(cg) && cg > maxIdx && cg <= 60) maxIdx = cg;
+    }
+  }
+
+  const out = [];
+  for (let index = 0; index <= maxIdx; index += 1) {
+    let r = list[index];
+    if (!r && typeof mod?.canhGioi === 'function') {
+      try { r = mod.canhGioi(index); } catch {}
+    }
+    const fallback = FALLBACK_REALMS[index];
+    const ten = r?.ten || (typeof mod?.tenCanhGioi === 'function' ? (() => { try { return mod.tenCanhGioi(index); } catch { return ''; } })() : '') || fallback?.ten || `Cảnh giới ${index}`;
+    out.push({
       index,
-      id: r?.id || `realm_${index}`,
-      ten: r?.ten || `Cảnh giới ${index}`,
+      id: r?.id || fallback?.id || `realm_${index}`,
+      ten,
       thoNguyen: Number(r?.thoNguyen) || 0,
       tuViMoiTieu: Number(r?.tuViMoiTieu) || 0,
-    }));
+      isModRealm: index >= 6,
+    });
   }
-  return [...FALLBACK_REALMS];
+  return out;
 }
 
 export function realmNameOf(tt, realmIdx) {

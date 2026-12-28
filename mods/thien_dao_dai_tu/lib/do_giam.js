@@ -1,6 +1,6 @@
-// Đồ Giám Vạn Kiếp — kết hợp trực tiếp tt.content (bao gồm mọi mod ngoài như Hồng Trần Tiên / Thái Hư)
-// cùng dữ liệu cách kiếm từ WikiVanKiep (kdarknessk1402) & Vạn Kiếp Cẩm Nang.
-// Sắp xếp theo Cảnh giới -> Loại, theo dõi chính xác số món đã mở khóa / tổng số.
+// Đồ Giám Vạn Kiếp — đọc trực tiếp 100% dữ liệu thật từ tt.content (game gốc + mọi mod ngoài như Hồng Trần Tiên / Thái Hư / mod tương lai)
+// kết hợp chú giải cách kiếm từ WikiVanKiep (kdarknessk1402) & Vạn Kiếp Cẩm Nang.
+// Sắp xếp theo Cảnh giới -> Loại, hỗ trợ lọc đầy đủ (Cảnh giới, Loại, Kỳ vật, Chưa mở, Đồ Mod, Tìm kiếm) và xem hết không giới hạn.
 
 import { WIKI_CODEX } from './wiki_codex_data.js';
 import { getDynamicRealms, realmNameOf } from './runtime_bus.js';
@@ -8,7 +8,7 @@ import { getCaveState } from './dong_phu_luan_hoi.js';
 
 const KEY_DISCOVERED = 'mod:thien_dao_dai_tu:do_giam_seen';
 
-const KIND_LABELS = {
+export const KIND_LABELS = {
   bao_vat: 'Bảo vật / Kỳ vật',
   cong_phap: 'Công pháp / Tâm pháp',
   phap_khi: 'Pháp khí',
@@ -44,6 +44,16 @@ function saveDiscoveredSet(set) {
       localStorage.setItem(KEY_DISCOVERED, JSON.stringify([...set]));
     }
   } catch {}
+}
+
+export function isModAddedItem(it) {
+  if (!it || !it.id) return false;
+  const id = String(it.id);
+  if ((Number(it.canh_gioi) || 0) >= 6) return true;
+  if ((Number(it.pham_cap) || 0) >= 9) return true;
+  if (id.includes(':')) return true;
+  if (/^(hrt_|thai_hu_|dh_|dt_|qcbh_|mod_)/i.test(id)) return true;
+  return false;
 }
 
 export function collectUnlockedIds(tt) {
@@ -87,7 +97,7 @@ function buildLiveSourceText(tt, it) {
   const parts = [];
   if (WIKI_CODEX.recipeByOut[it.ten]) parts.push(WIKI_CODEX.recipeByOut[it.ten]);
 
-  // Quét nhanh trong tt.content.recipes nếu là đồ mod mới
+  // Quét trực tiếp trong tt.content.recipes nếu là đồ mới hoặc đồ mod ngoài
   if (!parts.length && tt?.content?.recipes) {
     for (const rec of tt.content.recipes.values()) {
       if (rec?.ra === it.id || rec?.ra_cuc === it.id) {
@@ -103,7 +113,52 @@ function buildLiveSourceText(tt, it) {
   return parts.join(' · ') || 'Khám phá thế giới / bí cảnh';
 }
 
-export function buildDoGiamEntries(tt, { onlyRelics = false, realmFilter = -1, kindFilter = 'all', query = '', onlyMissing = false } = {}) {
+/**
+ * Thu thập siêu dữ liệu trực tiếp từ engine (mọi cảnh giới đang nạp, mọi loại vật phẩm, số đồ Mod, trạng thái mod cảnh giới ngoài).
+ */
+export function getDoGiamMeta(tt) {
+  const realms = getDynamicRealms(tt);
+  const itemsMap = tt?.content?.items;
+  const kindCounts = new Map();
+  let totalItems = 0;
+  let modItemCount = 0;
+
+  if (itemsMap && typeof itemsMap.values === 'function') {
+    for (const it of itemsMap.values()) {
+      if (!it || !it.id) continue;
+      totalItems += 1;
+      if (isModAddedItem(it)) modItemCount += 1;
+      const k = it.loai || 'khac';
+      kindCounts.set(k, (kindCounts.get(k) || 0) + 1);
+    }
+  }
+
+  const kinds = [...kindCounts.entries()]
+    .map(([id, count]) => ({ id, label: KIND_LABELS[id] || id, count }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+
+  // Kiểm tra xem có mod cảnh giới ngoài (như Hồng Trần Tiên) đang cài nhưng bị dừng vì lệch bản game không
+  let stoppedRealmMod = '';
+  const modsList = Array.isArray(tt?.mods) ? tt.mods : [];
+  if (realms.length <= 6) {
+    const hrt = modsList.find((m) => /hong.?tran|chan.?tien|tien.?de/i.test(`${m?.id || ''} ${m?.name || ''}`));
+    if (hrt) stoppedRealmMod = hrt.name || hrt.id || 'Hồng Trần Tiên';
+  }
+
+  return {
+    realms,
+    kinds,
+    totalItems,
+    modItemCount,
+    modRealmCount: realms.filter((r) => r.index >= 6).length,
+    stoppedRealmMod,
+  };
+}
+
+export function buildDoGiamEntries(
+  tt,
+  { onlyRelics = false, realmFilter = -1, kindFilter = 'all', onlyMod = false, query = '', onlyMissing = false } = {},
+) {
   const itemsMap = tt?.content?.items;
   if (!itemsMap) return [];
   const unlocked = collectUnlockedIds(tt);
@@ -116,16 +171,28 @@ export function buildDoGiamEntries(tt, { onlyRelics = false, realmFilter = -1, k
     const isRelic = Boolean(it.theo_kiep || Number(it.pham_cap) === 8);
     if (onlyRelics && !isRelic) continue;
 
+    const isMod = isModAddedItem(it);
+    if (onlyMod && !isMod) continue;
+
     const cg = Math.max(0, Number(it.canh_gioi) || 0);
     if (realmFilter >= 0 && cg !== realmFilter) continue;
-    if (kindFilter && kindFilter !== 'all' && it.loai !== kindFilter) continue;
+    if (kindFilter && kindFilter !== 'all' && (it.loai || 'khac') !== kindFilter) continue;
 
     const isUnlocked = unlocked.has(it.id);
     if (onlyMissing && isUnlocked) continue;
 
     const ten = it.ten || it.id;
     const source = buildLiveSourceText(tt, it);
-    if (q && !ten.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q) && !source.toLowerCase().includes(q)) {
+    const realmName = realms[cg]?.ten || realmNameOf(tt, cg);
+    const loaiLabel = KIND_LABELS[it.loai] || it.loai || 'Khác';
+    if (
+      q &&
+      !ten.toLowerCase().includes(q) &&
+      !it.id.toLowerCase().includes(q) &&
+      !source.toLowerCase().includes(q) &&
+      !realmName.toLowerCase().includes(q) &&
+      !loaiLabel.toLowerCase().includes(q)
+    ) {
       continue;
     }
 
@@ -133,12 +200,13 @@ export function buildDoGiamEntries(tt, { onlyRelics = false, realmFilter = -1, k
       id: it.id,
       ten,
       loai: it.loai || 'khac',
-      loaiLabel: KIND_LABELS[it.loai] || it.loai || 'Khác',
+      loaiLabel,
       canhGioi: cg,
-      realmName: realms[cg]?.ten || realmNameOf(tt, cg),
+      realmName,
       phamCap: Number(it.pham_cap) || 1,
       gia: Number(it.gia) || 0,
       isRelic,
+      isMod,
       isUnlocked,
       source,
     });
@@ -158,13 +226,15 @@ export function summarizeDoGiam(entries) {
   let unlocked = 0;
   let relicsTotal = 0;
   let relicsUnlocked = 0;
+  let modTotal = 0;
   for (const e of entries) {
     if (e.isUnlocked) unlocked += 1;
     if (e.isRelic) {
       relicsTotal += 1;
       if (e.isUnlocked) relicsUnlocked += 1;
     }
+    if (e.isMod) modTotal += 1;
   }
   const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
-  return { total, unlocked, missing: total - unlocked, pct, relicsTotal, relicsUnlocked };
+  return { total, unlocked, missing: total - unlocked, pct, relicsTotal, relicsUnlocked, modTotal };
 }

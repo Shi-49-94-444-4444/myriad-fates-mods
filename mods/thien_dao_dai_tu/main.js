@@ -39,7 +39,7 @@ import {
   onNewLifeReincarnation,
   canInviteDaoCompanion,
 } from './lib/dong_phu_luan_hoi.js';
-import { buildDoGiamEntries, summarizeDoGiam } from './lib/do_giam.js';
+import { buildDoGiamEntries, summarizeDoGiam, getDoGiamMeta } from './lib/do_giam.js';
 import { INBOX_CATEGORIES, loadInboxPrefs, saveInboxPrefs, scanWorldInbox } from './lib/hop_tin.js';
 import { runOneClickDongPhu, runOneClickAdmin, getRealmRecommendations } from './lib/tro_ly_1click.js';
 import { enhanceActiveShopDom } from './lib/shop_enhancer.js';
@@ -308,10 +308,13 @@ let activePrefs = loadModulePrefs();
       el.append(root);
 
       let activeTab = defaultTab || 'do_giam';
-      let dgOnlyRelics = true;
+      let dgOnlyRelics = false;
       let dgOnlyMissing = false;
+      let dgOnlyMod = false;
       let dgRealm = -1;
+      let dgKind = 'all';
       let dgQuery = '';
+      let dgLimit = 48;
       let autoSellMode = 'below_realm';
       let adminFocus = 'phat_trien';
 
@@ -334,14 +337,24 @@ let activePrefs = loadModulePrefs();
         );
       };
 
-      // Ảnh vật phẩm thật kiểu ô túi đồ (dùng kit.itemTile gốc của 0.3.5n -> hiện đủ 100% ảnh kể cả Công pháp / Bí phương / Họa Đồ Giám + rê chuột xem đầy đủ thẻ vật phẩm!)
+      // Ảnh vật phẩm thật kiểu ô túi đồ (truyền object { id } đúng chuẩn 0.3.5n -> hiện đủ 100% ảnh Công pháp / Bí phương / Pháp khí / Đan dược / Mod ngoài + rê chuột xem thẻ chi tiết!)
       function makeItemThumb(itemId, fallbackName = '') {
         const item = itemId ? ttApi.content?.items?.get?.(itemId) : null;
         const host = document.createElement('div');
         host.className = 'tddt-item-thumb-host';
         if (itemId && item && typeof kit?.itemTile === 'function') {
           try {
-            host.append(kit.itemTile(itemId));
+            host.append(kit.itemTile({ id: String(itemId), size: 42 }));
+            return host;
+          } catch {}
+        }
+        if (itemId && item && typeof kit?.itemIcon === 'function') {
+          try {
+            const grade = Number(item?.pham_cap) || 1;
+            const wrap = document.createElement('div');
+            wrap.className = `tddt-item-thumb pham-${grade}`;
+            wrap.append(kit.itemIcon({ id: String(itemId), size: 34 }));
+            host.append(wrap);
             return host;
           } catch {}
         }
@@ -363,9 +376,10 @@ let activePrefs = loadModulePrefs();
         return host;
       }
 
-      // --- TAB 1: ĐỒ GIÁM 2 WIKI (CÓ ẢNH VẬT PHẨM THẬT & 0 PX GIẬT CUỘN) + GỢI Ý ĐÚNG CẢNH GIỚI ---
+      // --- TAB 1: ĐỒ GIÁM TRỰC TIẾP (GAME GỐC + MỌI MOD NGOÀI, ẢNH THẬT, XÓA LỌC 1 CHẠM, XEM HẾT KHÔNG GIỚI HẠN) ---
       function renderDoGiamTab(box) {
         const rec = getRealmRecommendations(ttApi);
+        const dgMeta = getDoGiamMeta(ttApi);
         const recCard = document.createElement('div');
         recCard.className = 'tddt-card';
         const recHead = document.createElement('div');
@@ -385,7 +399,7 @@ let activePrefs = loadModulePrefs();
         recHead.append(wikiLinks);
         recCard.append(recHead);
 
-        // Khối Đồ Giám đầy đủ sắp theo Cảnh giới -> Loại (cập nhật tại chỗ, tuyệt đối không gọi render() làm giật cuộn lên đầu!)
+        // Khối Đồ Giám đầy đủ sắp theo Cảnh giới -> Loại (cập nhật tại chỗ, 0px giật cuộn)
         const dgCard = document.createElement('div');
         dgCard.className = 'tddt-card';
         dgCard.id = 'tddt-dogiam-section';
@@ -396,37 +410,115 @@ let activePrefs = loadModulePrefs();
         const pills = document.createElement('div');
         pills.className = 'tddt-row';
 
+        const sourceMetaEl = document.createElement('div');
+        sourceMetaEl.className = 'tddt-sub';
+        sourceMetaEl.textContent = dgMeta.modRealmCount > 0 || dgMeta.modItemCount > 0
+          ? `Đọc trực tiếp từ game & mod đang chạy: ${dgMeta.realms.length} cảnh giới (gồm ${dgMeta.modRealmCount} cảnh giới Mod) · ${dgMeta.totalItems.toLocaleString('vi-VN')} vật phẩm (${dgMeta.modItemCount} đồ Mod).`
+          : `Đọc trực tiếp từ game & mọi mod đang bật: ${dgMeta.realms.length} cảnh giới · ${dgMeta.totalItems.toLocaleString('vi-VN')} vật phẩm.${dgMeta.stoppedRealmMod ? ` (${dgMeta.stoppedRealmMod} đang dừng do lệch phiên bản game nên chưa nạp cảnh giới thêm.)` : ' Khi cài thêm mod cảnh giới, danh sách sẽ tự mở rộng.'}`;
+
         let btnRelics;
         let btnMissing;
+        let btnMod;
+        let btnClear;
         const searchInp = document.createElement('input');
         const realmSel = document.createElement('select');
+        const kindSel = document.createElement('select');
+        const activeFilterBar = document.createElement('div');
+        activeFilterBar.className = 'tddt-row tddt-active-filters';
         const dgList = document.createElement('div');
         dgList.className = 'tddt-scroll-list';
 
-        const refreshDoGiamList = () => {
-          const allEntries = buildDoGiamEntries(ttApi, { onlyRelics: dgOnlyRelics, realmFilter: dgRealm, onlyMissing: dgOnlyMissing, query: dgQuery });
-          const sum = summarizeDoGiam(buildDoGiamEntries(ttApi, { onlyRelics: dgOnlyRelics }));
-          dgTitle.textContent = `Đồ Giám Vạn Kiếp (${sum.unlocked}/${sum.total} đã mở · ${sum.pct}%)`;
+        const hasAnyFilter = () =>
+          Boolean(dgQuery.trim()) || dgRealm >= 0 || dgKind !== 'all' || dgOnlyRelics || dgOnlyMissing || dgOnlyMod;
+
+        const clearAllFilters = () => {
+          dgQuery = '';
+          dgRealm = -1;
+          dgKind = 'all';
+          dgOnlyRelics = false;
+          dgOnlyMissing = false;
+          dgOnlyMod = false;
+          dgLimit = 48;
+          refreshDoGiamList();
+        };
+
+        const refreshDoGiamList = ({ keepScroll = false } = {}) => {
+          const prevListScroll = keepScroll ? dgList.scrollTop : 0;
+          const allEntries = buildDoGiamEntries(ttApi, {
+            onlyRelics: dgOnlyRelics,
+            realmFilter: dgRealm,
+            kindFilter: dgKind,
+            onlyMod: dgOnlyMod,
+            onlyMissing: dgOnlyMissing,
+            query: dgQuery,
+          });
+          const fullSum = summarizeDoGiam(buildDoGiamEntries(ttApi, { onlyRelics: dgOnlyRelics, onlyMod: dgOnlyMod }));
+          dgTitle.textContent = `Đồ Giám Vạn Kiếp (${fullSum.unlocked}/${fullSum.total} đã mở · ${fullSum.pct}%)`;
+
           if (btnRelics) {
-            btnRelics.textContent = dgOnlyRelics ? 'Đang lọc: Kỳ vật theo kiếp' : 'Chỉ Kỳ vật (34+)';
-            btnRelics.className = `btn-act ${dgOnlyRelics ? 'btn-primary nut-chinh' : 'btn-flat'} btn-xs`;
+            btnRelics.textContent = dgOnlyRelics ? 'Kỳ vật: Bật' : 'Chỉ Kỳ vật';
+            btnRelics.className = `btn-act ${dgOnlyRelics ? 'btn-primary nut-chinh is-on' : 'btn-flat'} btn-xs`;
           }
           if (btnMissing) {
-            btnMissing.textContent = dgOnlyMissing ? 'Đang lọc: Chưa mở' : 'Chỉ chưa mở';
-            btnMissing.className = `btn-act ${dgOnlyMissing ? 'btn-primary nut-chinh' : 'btn-flat'} btn-xs`;
+            btnMissing.textContent = dgOnlyMissing ? 'Chưa mở: Bật' : 'Chỉ chưa mở';
+            btnMissing.className = `btn-act ${dgOnlyMissing ? 'btn-primary nut-chinh is-on' : 'btn-flat'} btn-xs`;
+          }
+          if (btnMod) {
+            btnMod.textContent = dgOnlyMod ? `Đồ Mod: Bật` : `Đồ Mod (${dgMeta.modItemCount})`;
+            btnMod.className = `btn-act ${dgOnlyMod ? 'btn-primary nut-chinh is-on' : 'btn-flat'} btn-xs`;
+          }
+          const filtering = hasAnyFilter();
+          if (btnClear) {
+            btnClear.disabled = !filtering;
+            btnClear.hidden = !filtering;
           }
           if (searchInp.value !== dgQuery) searchInp.value = dgQuery;
           if (realmSel.value !== String(dgRealm)) realmSel.value = String(dgRealm);
+          if (kindSel.value !== dgKind) kindSel.value = dgKind;
+
+          // Hiển thị thanh chip bộ lọc đang bật để luôn biết đang lọc gì & bấm bỏ nhanh từng mục hoặc bỏ hết
+          activeFilterBar.replaceChildren();
+          activeFilterBar.hidden = !filtering;
+          if (filtering) {
+            const tags = [];
+            if (dgQuery.trim()) tags.push({ lbl: `Từ khóa: "${dgQuery.trim()}"`, clear: () => { dgQuery = ''; dgLimit = 48; refreshDoGiamList(); } });
+            if (dgRealm >= 0) {
+              const rName = dgMeta.realms[dgRealm]?.ten || `Cảnh giới ${dgRealm}`;
+              tags.push({ lbl: `Cảnh giới: ${rName}`, clear: () => { dgRealm = -1; dgLimit = 48; refreshDoGiamList(); } });
+            }
+            if (dgKind !== 'all') {
+              const kName = dgMeta.kinds.find((k) => k.id === dgKind)?.label || dgKind;
+              tags.push({ lbl: `Loại: ${kName}`, clear: () => { dgKind = 'all'; dgLimit = 48; refreshDoGiamList(); } });
+            }
+            if (dgOnlyRelics) tags.push({ lbl: 'Chỉ Kỳ vật', clear: () => { dgOnlyRelics = false; dgLimit = 48; refreshDoGiamList(); } });
+            if (dgOnlyMissing) tags.push({ lbl: 'Chỉ chưa mở', clear: () => { dgOnlyMissing = false; dgLimit = 48; refreshDoGiamList(); } });
+            if (dgOnlyMod) tags.push({ lbl: 'Chỉ đồ Mod', clear: () => { dgOnlyMod = false; dgLimit = 48; refreshDoGiamList(); } });
+
+            const cnt = document.createElement('span');
+            cnt.className = 'tddt-sub';
+            cnt.textContent = `Khớp ${allEntries.length.toLocaleString('vi-VN')} món:`;
+            activeFilterBar.append(cnt);
+            for (const tg of tags) {
+              activeFilterBar.append(mkBtn(`${tg.lbl} ×`, tg.clear, { title: 'Bấm để bỏ tiêu chí lọc này' }));
+            }
+            activeFilterBar.append(mkBtn('Xóa tất cả bộ lọc', clearAllFilters, { kind: 'danger' }));
+          }
 
           dgList.replaceChildren();
           if (!allEntries.length) {
+            const emBox = document.createElement('div');
+            emBox.className = 'tddt-box';
             const em = document.createElement('div');
             em.className = 'tddt-sub';
             em.textContent = 'Không tìm thấy vật phẩm khớp bộ lọc hiện tại.';
-            dgList.append(em);
+            emBox.append(em);
+            if (filtering) emBox.append(mkBtn('Xóa lọc', clearAllFilters, { kind: 'primary' }));
+            dgList.append(emBox);
             return;
           }
-          for (const e of allEntries.slice(0, 36)) {
+
+          const shown = allEntries.slice(0, dgLimit);
+          for (const e of shown) {
             const row = document.createElement('div');
             row.className = `tddt-box tddt-item-row${e.isUnlocked ? ' is-unlocked' : ''}`;
             const thumb = makeItemThumb(e.id, e.ten);
@@ -436,7 +528,8 @@ let activePrefs = loadModulePrefs();
             top.className = 'tddt-item-head';
             const rawItem = ttApi.content?.items?.get?.(e.id);
             const gCls = rawItem?.pham_cap ? ` pham-${rawItem.pham_cap}` : '';
-            top.innerHTML = `<strong class="ten-vat${gCls}">${e.ten}</strong> <span class="tddt-pill">${e.realmName}</span> <span class="tddt-pill">${e.loaiLabel}</span> <span class="tddt-pill ${e.isUnlocked ? 'is-ok' : 'is-warn'}">${e.isUnlocked ? 'Đã mở' : 'Chưa có'}</span>`;
+            const modBadge = e.isMod ? ' <span class="tddt-pill is-seal">Mod</span>' : '';
+            top.innerHTML = `<strong class="ten-vat${gCls}">${e.ten}</strong> <span class="tddt-pill">${e.realmName}</span> <span class="tddt-pill">${e.loaiLabel}</span>${modBadge} <span class="tddt-pill ${e.isUnlocked ? 'is-ok' : 'is-warn'}">${e.isUnlocked ? 'Đã mở' : 'Chưa có'}</span>`;
             const src = document.createElement('div');
             src.className = 'tddt-sub';
             src.textContent = `Cách kiếm: ${e.source}`;
@@ -447,12 +540,24 @@ let activePrefs = loadModulePrefs();
             }
             dgList.append(row);
           }
-          if (allEntries.length > 36) {
-            const more = document.createElement('div');
-            more.className = 'tddt-sub';
-            more.textContent = `Đang hiện 36/${allEntries.length} món — gõ tên hoặc chọn Cảnh giới để thu gọn nhanh.`;
-            dgList.append(more);
+
+          if (allEntries.length > shown.length) {
+            const pager = document.createElement('div');
+            pager.className = 'tddt-row-between tddt-pager';
+            const stat = document.createElement('span');
+            stat.className = 'tddt-sub';
+            stat.textContent = `Đang hiện ${shown.length.toLocaleString('vi-VN')} / ${allEntries.length.toLocaleString('vi-VN')} món`;
+            const pBtns = document.createElement('div');
+            pBtns.className = 'tddt-row';
+            const step = Math.min(48, allEntries.length - shown.length);
+            pBtns.append(
+              mkBtn(`Xem thêm (+${step})`, () => { dgLimit += 48; refreshDoGiamList({ keepScroll: true }); }, { kind: 'primary' }),
+              mkBtn(`Hiện tất cả (${allEntries.length.toLocaleString('vi-VN')})`, () => { dgLimit = allEntries.length; refreshDoGiamList({ keepScroll: true }); }),
+            );
+            pager.append(stat, pBtns);
+            dgList.append(pager);
           }
+          if (keepScroll) dgList.scrollTop = prevListScroll;
         };
 
         const recGrid = document.createElement('div');
@@ -479,11 +584,14 @@ let activePrefs = loadModulePrefs();
                 r.append(mkBtn('Tìm', () => {
                   dgOnlyRelics = false;
                   dgOnlyMissing = false;
+                  dgOnlyMod = false;
                   dgRealm = -1;
+                  dgKind = 'all';
+                  dgLimit = 48;
                   dgQuery = it.name;
                   refreshDoGiamList();
                   dgCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, { title: 'Tìm vị trí & cách kiếm trong Đồ Giám (không giật cuộn lên đầu)' }));
+                }, { title: 'Tìm trong Đồ Giám (bấm Xóa lọc để xem lại toàn bộ)' }));
               }
               col.append(r);
             }
@@ -501,30 +609,39 @@ let activePrefs = loadModulePrefs();
         recCard.append(recGrid);
         box.append(recCard);
 
-        btnRelics = mkBtn('', () => { dgOnlyRelics = !dgOnlyRelics; refreshDoGiamList(); });
-        btnMissing = mkBtn('', () => { dgOnlyMissing = !dgOnlyMissing; refreshDoGiamList(); });
+        btnRelics = mkBtn('', () => { dgOnlyRelics = !dgOnlyRelics; dgLimit = 48; refreshDoGiamList(); });
+        btnMissing = mkBtn('', () => { dgOnlyMissing = !dgOnlyMissing; dgLimit = 48; refreshDoGiamList(); });
         pills.append(btnRelics, btnMissing);
+        if (dgMeta.modItemCount > 0) {
+          btnMod = mkBtn('', () => { dgOnlyMod = !dgOnlyMod; dgLimit = 48; refreshDoGiamList(); });
+          pills.append(btnMod);
+        }
         head.append(dgTitle, pills);
-        dgCard.append(head);
+        dgCard.append(head, sourceMetaEl);
 
         const filterRow = document.createElement('div');
         filterRow.className = 'tddt-row';
         searchInp.type = 'text';
         searchInp.className = 'tddt-input';
-        searchInp.style.flex = '1';
-        searchInp.placeholder = 'Tìm tên vật phẩm hoặc nguồn rơi (vd: bí cảnh, boss, đan)...';
+        searchInp.style.flex = '1 1 180px';
+        searchInp.placeholder = 'Tìm tên vật phẩm, cảnh giới, loại hoặc nguồn rơi...';
         searchInp.value = dgQuery;
-        searchInp.oninput = () => { dgQuery = searchInp.value; refreshDoGiamList(); };
-        searchInp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); dgQuery = searchInp.value; refreshDoGiamList(); } };
+        searchInp.oninput = () => { dgQuery = searchInp.value; dgLimit = 48; refreshDoGiamList(); };
+        searchInp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); dgQuery = searchInp.value; dgLimit = 48; refreshDoGiamList(); } };
 
         realmSel.className = 'tddt-input';
-        const realms = getDynamicRealms(ttApi);
         realmSel.append(new Option('Mọi cảnh giới', '-1', dgRealm === -1, dgRealm === -1));
-        realms.forEach((r) => realmSel.append(new Option(r.ten, String(r.index), dgRealm === r.index, dgRealm === r.index)));
-        realmSel.onchange = () => { dgRealm = Number(realmSel.value); refreshDoGiamList(); };
+        dgMeta.realms.forEach((r) => realmSel.append(new Option(`${r.ten}${r.isModRealm ? ' [Mod]' : ''}`, String(r.index), dgRealm === r.index, dgRealm === r.index)));
+        realmSel.onchange = () => { dgRealm = Number(realmSel.value); dgLimit = 48; refreshDoGiamList(); };
 
-        filterRow.append(searchInp, realmSel, mkBtn('Lọc', () => { dgQuery = searchInp.value; refreshDoGiamList(); }));
-        dgCard.append(filterRow, dgList);
+        kindSel.className = 'tddt-input';
+        kindSel.append(new Option('Mọi loại', 'all', dgKind === 'all', dgKind === 'all'));
+        dgMeta.kinds.forEach((k) => kindSel.append(new Option(`${k.label} (${k.count})`, k.id, dgKind === k.id, dgKind === k.id)));
+        kindSel.onchange = () => { dgKind = kindSel.value; dgLimit = 48; refreshDoGiamList(); };
+
+        btnClear = mkBtn('Xóa lọc', clearAllFilters, { kind: 'danger', title: 'Xóa toàn bộ từ khóa và bộ lọc để xem lại tất cả vật phẩm' });
+        filterRow.append(searchInp, realmSel, kindSel, mkBtn('Lọc', () => { dgQuery = searchInp.value; dgLimit = 48; refreshDoGiamList(); }), btnClear);
+        dgCard.append(filterRow, activeFilterBar, dgList);
         box.append(dgCard);
         refreshDoGiamList();
       }

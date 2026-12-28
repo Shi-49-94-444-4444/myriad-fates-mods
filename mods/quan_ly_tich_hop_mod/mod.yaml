@@ -1,6 +1,6 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.3
+version: 1.0.4
 api_version: 1
 game_version: "0.3.5n"
 author: Shi
@@ -14,7 +14,7 @@ options:
     type: choice
     default: "off"
     choices:
-      - { value: "off", label: "Sáng gốc (Giấy ngà)" }
+      - { value: "off", label: "Sáng gốc (Mặc định game)" }
       - { value: "da_sac_muc", label: "Dạ Sắc Mực Đêm" }
       - { value: "huyen_ngoc", label: "Huyền Ngọc Tối" }
       - { value: "dracula", label: "Dracula" }

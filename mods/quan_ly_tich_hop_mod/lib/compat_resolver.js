@@ -1,11 +1,12 @@
 // Bộ Xử Lý Xung Đột, Dark Mode Thông Minh (bảo vệ màu bản đồ Sơn Hà Đồ),
-// Vá QCBH (giữ nền UI/UX đẹp + sửa khung avatar nhân vật + bỏ blur gây lag),
-// Dọn Đồng Tu (tắt đổi bản đồ VN + gom trợ lý) & Ổn định Độc Hành (giữ Sáng Tạo Công Pháp)!
+// Vá QCBH (giữ nền cuộn giấy UI đẹp, ẩn art QCBH, căn lề chuẩn không đè cột nút trái, bỏ blur gây lag),
+// Khôi phục Sáng gốc chuẩn 100% màu game gốc (gỡ triệt để bộ lọc & biến RGB của Đồng Tu),
+// Dọn Đồng Tu (tắt đổi bản đồ VN + ẩn thanh nổi) & Ổn định Độc Hành (giữ Sáng Tạo Công Pháp)!
 
 export const KEY_QLTH_PREFS = 'mod:quan_ly_tich_hop_mod:prefs';
 
 export const DEFAULT_QLTH_PREFS = Object.freeze({
-  darkTheme: 'off', // 'off' (Sáng gốc — tắt luôn da-sac Đồng Tu) | 'da_sac_muc' | 'huyen_ngoc' | 'dracula' | 'keep_external'
+  darkTheme: 'off', // 'off' (Sáng gốc chuẩn game) | 'da_sac_muc' | 'huyen_ngoc' | 'dracula' | 'keep_external'
   mapMode: 'son_ha_original', // 'son_ha_original' | 'soft_dim' | 'night_tint'
   fixQcbhAvatar: true,
   disableQcbhBlur: true,
@@ -78,7 +79,7 @@ export function syncQlthPrefsFromModOptions(modOptions) {
 /**
  * Kiểm tra thứ tự nạp mod thực tế theo quy tắc `0.3.5n` ("Mod nạp sau thắng" -> ưu tiên cao hơn nằm DƯỚI):
  * - Chân dung: Quỷ Cốc Dị Dung (trên) -> Vạn Kiếp Họa Đồ Giám (giữa) -> Chân Dung NPC Ngẫu Nhiên (dưới)
- * - Bản đồ / Tích hợp: Sơn Hà Đồ -> Đồng Tu -> Trợ Lý Mèo -> Độc Hành -> Hồng Trần Tiên -> Thiên Đạo Đại Tu -> Quản Lý & Tích Hợp Mod (cuối cùng!)
+ * - Bản đồ / Tích hợp: Đồng Tu -> Sơn Hà Đồ -> Trợ Lý Mèo -> Độc Hành -> Hồng Trần Tiên -> Thiên Đạo Đại Tu -> Quản Lý & Tích Hợp Mod (cuối cùng!)
  */
 export function auditModLoadOrder(installedMods = []) {
   const idxOf = (re) => installedMods.findIndex((m) => re.test(`${m?.id || ''} ${m?.name || ''}`));
@@ -109,7 +110,6 @@ export function auditModLoadOrder(installedMods = []) {
     issues.push('Quản Lý & Tích Hợp Mod cần đặt ở DƯỚI CÙNG danh sách để nạp cuối cùng và vá xung đột cho tất cả mod phía trên.');
   }
 
-  // Cảnh báo nếu còn sót mod lẻ cũ của Shi đang bật song song với Thiên Đạo Đại Tu / Quản Lý & Tích Hợp Mod
   const LEGACY_IN_DAITU = new Set([
     'so_thuong_hoi', 'kinh_mach_sach_luoc', 'van_kiep_cam_nang', 'thien_co_lua_chon',
     'thien_dao_chinh_sua', 'tao_hoa_thien_sinh', 'tong_mon_tong_quan', 'gia_toc_bien_nien',
@@ -131,7 +131,7 @@ export function auditModLoadOrder(installedMods = []) {
     '6. Trợ Lý Mèo · Cat Assistant',
     '7. Độc Hành (giữ Sáng Tạo Công Pháp)',
     '8. Hồng Trần Tiên (mở rộng cảnh giới Tiên Giới)',
-    '9. Thiên Đạo Đại Tu (toàn bộ bộ mod của Shi, tự thích ứng cảnh giới Hồng Trần Tiên)',
+    '9. Thiên Đạo Đại Tu (toàn bộ bộ mod, tự thích ứng cảnh giới Hồng Trần Tiên)',
     '10. Quản Lý & Tích Hợp Mod (LUÔN NẰM DƯỚI CÙNG — vá xung đột, Dark Mode, huy hiệu, cập nhật & backup)',
   ];
 
@@ -144,8 +144,11 @@ export function auditModLoadOrder(installedMods = []) {
 }
 
 /**
- * Sinh CSS Dark Mode thông minh: phủ đồng nhất game gốc + Thiên Đạo Đại Tu + mod ngoài,
- * đồng thời KHÓA & BẢO VỆ `#map > canvas` của Sơn Hà Đồ khỏi bộ lọc `#da-sac-map` phá màu của Đồng Tu!
+ * Sinh CSS giao diện sáng/tối chuẩn xác theo biến màu thật của 0.3.5n (`index-Cet1RmJb.css`):
+ * - `off` (Sáng gốc): Khôi phục ĐÚNG 100% bảng màu gốc của game (gồm cả biến `--ui-*-rgb` để chặn Đồng Tu trộn màu nâu đục / trong suốt!),
+ *   giữ nền hộp thoại giấy ngà đục rõ nét, thẻ tab đang chọn màu đỏ son `#7a1f1a` rõ nét và nút đang chọn nổi bật rõ ràng!
+ * - `da_sac_muc` / `huyen_ngoc` / `dracula`: Phủ đồng nhất, tách biệt rõ 4 trạng thái (nghỉ / rê chuột / nhấn xuống / đang chọn),
+ *   sửa triệt để thẻ tab `.ui-tabs > button[aria-selected="true"]` và đè gọn viền nút tối của QCBH (`html.qc-ao`)!
  */
 export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' } = {}) {
   const mapFilterCss = mapMode === 'son_ha_original'
@@ -159,24 +162,116 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
   }
 
   if (theme === 'off') {
-    // Khôi phục chủ động nền sáng giấy ngà chuẩn của game gốc (gỡ đè da-sac của Đồng Tu nếu người chơi không muốn dùng nền tối!)
+    // Khôi phục ĐÚNG 100% bảng màu Sáng gốc của game (trích thẳng từ index-Cet1RmJb.css) — gỡ hoàn toàn sắc nâu đục / chữ vàng nhạt do Đồng Tu + QCBH trộn nhau!
     return `
-:root, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
-  --giay: #f7f1e1 !important;
-  --ui-paper: #f7f1e1 !important;
-  --ui-surface: #fcf8ed !important;
-  --nen-hud: rgba(247, 241, 225, 0.94) !important;
-  --muc: #2b2620 !important;
-  --ui-ink: #2b2620 !important;
-  --ui-ink-rgb: 43, 38, 32 !important;
-  --muc-nhat: #685f52 !important;
-  --ui-ink-soft: #685f52 !important;
-  --vien-muc: rgba(65, 52, 36, 0.28) !important;
-  --vien-hud: rgba(65, 52, 36, 0.26) !important;
-  --ui-line: rgba(65, 52, 36, 0.24) !important;
-  --ui-line-inner: rgba(65, 52, 36, 0.14) !important;
-  --chu-do: #7a1f1a !important;
+:root, html, body, .hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade {
+  color-scheme: only light !important;
+  --ui-paper: #f0e9d6 !important;
+  --ui-paper-rgb: 240, 233, 214 !important;
+  --ui-surface: #fbf7ec !important;
+  --ui-surface-rgb: 255, 251, 240 !important;
+  --ui-ink: #2b2b2b !important;
+  --ui-ink-rgb: 43, 43, 43 !important;
+  --ui-ink-soft: #6b6558 !important;
+  --ui-ink-soft-rgb: 107, 101, 88 !important;
   --ui-accent: #7a1f1a !important;
+  --ui-accent-rgb: 122, 31, 26 !important;
+  --ui-panel: rgba(240, 233, 214, 0.96) !important;
+  --ui-line: rgba(43, 43, 43, 0.25) !important;
+  --ui-line-strong: rgba(43, 43, 43, 0.55) !important;
+  --ui-line-inner: rgba(43, 43, 43, 0.18) !important;
+  --ui-gold: #9a7322 !important;
+  --ui-gold-rgb: 154, 115, 34 !important;
+  --ui-rose: #b0506a !important;
+  --ui-rose-rgb: 176, 80, 106 !important;
+  --ui-jade: #2f7a5c !important;
+  --ui-jade-rgb: 47, 122, 92 !important;
+  --ui-orange: #b4602a !important;
+  --ui-orange-rgb: 180, 96, 42 !important;
+  --ui-muted: #9a958a !important;
+  --ui-muted-rgb: 154, 149, 138 !important;
+  --giay: #f0e9d6 !important;
+  --muc: #2b2b2b !important;
+  --muc-nhat: #6b6558 !important;
+  --chu-do: #7a1f1a !important;
+  --nen-hud: rgba(240, 233, 214, 0.96) !important;
+  --vien-hud: rgba(43, 43, 43, 0.25) !important;
+  --vien-muc: rgba(43, 43, 43, 0.55) !important;
+  --vien-trong: rgba(43, 43, 43, 0.18) !important;
+  --vang-kim: #9a7322 !important;
+  --ngoc-luc: #2f7a5c !important;
+  --cam-do: #b4602a !important;
+  --hong-dao: #b0506a !important;
+  --xam-nhat: #9a958a !important;
+  --pham-2: #4f8a3c !important;
+  --pham-3: #4a68a6 !important;
+  --pham-4: #7a4ba3 !important;
+  --pham-5: #c9661a !important;
+  --pham-6: #c64a96 !important;
+  --pham-7: #b52a24 !important;
+  --pham-8: #8a4fc0 !important;
+}
+/* Hộp thoại giữ nền giấy ngà đục chuẩn game gốc, không xuyên thấu chữ đằng sau */
+.ui-modal, .ui-modal.mod-kit-modal, .ui-trade {
+  background-color: #f0e9d6 !important;
+  color: #2b2b2b !important;
+}
+.qlth-card, .tddt-card, .sth-card, .kmsl-card {
+  background-color: #faf5e8 !important;
+  border-color: rgba(43, 43, 43, 0.24) !important;
+  color: #2b2b2b !important;
+}
+/* Khóa độ rõ cho thẻ tab & nút đang chọn trong hộp thoại mod (ngăn QCBH html.qc-ao làm chữ tab mờ vàng & nút đen viền vàng rườm rà) */
+html .ui-modal.mod-kit-modal .ui-tabs > button,
+html.qc-ao .ui-modal.mod-kit-modal .ui-tabs > button {
+  color: #5c5346 !important;
+  background: transparent !important;
+  border-bottom: 2.5px solid transparent !important;
+  border-image: none !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+html .ui-modal.mod-kit-modal .ui-tabs > button:hover:not(:disabled),
+html.qc-ao .ui-modal.mod-kit-modal .ui-tabs > button:hover:not(:disabled) {
+  color: #7a1f1a !important;
+  background: rgba(122, 31, 26, 0.07) !important;
+}
+html .ui-modal.mod-kit-modal .ui-tabs > button[aria-selected="true"],
+html.qc-ao .ui-modal.mod-kit-modal .ui-tabs > button[aria-selected="true"],
+html .ui-modal.mod-kit-modal .ui-tab.chon,
+html.qc-ao .ui-modal.mod-kit-modal .ui-tab.chon {
+  color: #7a1f1a !important;
+  background: rgba(122, 31, 26, 0.09) !important;
+  border-bottom: 2.5px solid #7a1f1a !important;
+  font-weight: 700 !important;
+}
+html :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-act, .qlth-upd-btn, .sth-qbtn, .tddt-shop-btn, .tddt-qty-btn),
+html.qc-ao :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-act, .qlth-upd-btn, .sth-qbtn, .tddt-shop-btn, .tddt-qty-btn) {
+  background: #fbf7ec !important;
+  color: #2b2b2b !important;
+  border: 1px solid rgba(43, 43, 43, 0.34) !important;
+  border-image: none !important;
+  box-shadow: 0 1px 2px rgba(43, 43, 43, 0.08) !important;
+}
+html :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-act, .qlth-upd-btn, .sth-qbtn, .tddt-shop-btn, .tddt-qty-btn):hover:not(:disabled),
+html.qc-ao :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-act, .qlth-upd-btn, .sth-qbtn, .tddt-shop-btn, .tddt-qty-btn):hover:not(:disabled) {
+  background: #f2e5d2 !important;
+  border-color: #7a1f1a !important;
+  color: #7a1f1a !important;
+}
+html :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):not(:disabled),
+html.qc-ao :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):not(:disabled) {
+  background: #7a1f1a !important;
+  color: #fffdf5 !important;
+  border: 1.5px solid #5e1713 !important;
+  border-image: none !important;
+  box-shadow: 0 1px 4px rgba(122, 31, 26, 0.32) !important;
+  font-weight: 700 !important;
+}
+html :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):hover:not(:disabled),
+html.qc-ao :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):hover:not(:disabled) {
+  background: #5e1713 !important;
+  color: #ffffff !important;
 }
 ${mapFilterCss}
 `.trim();
@@ -186,37 +281,48 @@ ${mapFilterCss}
   const isDracula = theme === 'dracula';
 
   const paper = isDracula ? '#282a36' : isJade ? '#121c1d' : '#16181f';
+  const paperRgb = isDracula ? '40, 42, 54' : isJade ? '18, 28, 29' : '22, 24, 31';
   const surface = isDracula ? '#313444' : isJade ? '#192628' : '#1e212b';
-  const surfaceHover = isDracula ? '#44475a' : isJade ? '#223538' : '#282c3a';
-  const hud = isDracula ? 'rgba(40, 42, 54, 0.96)' : isJade ? 'rgba(18, 28, 29, 0.95)' : 'rgba(22, 24, 31, 0.95)';
+  const surfaceRgb = isDracula ? '49, 52, 68' : isJade ? '25, 38, 40' : '30, 33, 43';
+  const surfaceBtn = isDracula ? '#393c50' : isJade ? '#213336' : '#262a37';
+  const surfaceHover = isDracula ? '#4c506b' : isJade ? '#2c474c' : '#353b4e';
+  const surfacePress = isDracula ? '#5b6080' : isJade ? '#36585e' : '#434b63';
+  const hud = isDracula ? 'rgba(40, 42, 54, 0.96)' : isJade ? 'rgba(18, 28, 29, 0.96)' : 'rgba(22, 24, 31, 0.96)';
   const ink = isDracula ? '#f8f8f2' : '#ebe5d5';
   const inkRgb = isDracula ? '248, 248, 242' : '235, 229, 213';
   const inkSoft = isDracula ? '#b4bfd9' : '#b8b2a2';
-  const line = isDracula ? 'rgba(189, 147, 249, 0.32)' : 'rgba(235, 229, 213, 0.24)';
+  const line = isDracula ? 'rgba(189, 147, 249, 0.34)' : isJade ? 'rgba(45, 212, 191, 0.28)' : 'rgba(235, 229, 213, 0.26)';
   const lineInner = isDracula ? 'rgba(248, 248, 242, 0.14)' : 'rgba(235, 229, 213, 0.14)';
-  const accent = isDracula ? '#bd93f9' : isJade ? '#2dd4bf' : '#e07a5f';
-  const primaryBg = isDracula ? '#6d28d9' : isJade ? '#0f766e' : '#9b2c2c';
-  const primaryBorder = isDracula ? '#bd93f9' : accent;
+  const accent = isDracula ? '#bd93f9' : isJade ? '#2dd4bf' : '#f08a6c';
+  const accentRgb = isDracula ? '189, 147, 249' : isJade ? '45, 212, 191' : '240, 138, 108';
+  const accentSoft = `rgba(${accentRgb}, 0.2)`;
+  const primaryBg = isDracula ? '#7c3aed' : isJade ? '#0d9488' : '#b91c1c';
+  const primaryHover = isDracula ? '#8b5cf6' : isJade ? '#14b8a6' : '#dc2626';
+  const primaryBorder = isDracula ? '#e9d5ff' : isJade ? '#99f6e4' : '#fecaca';
+  const primaryGlow = isDracula ? 'rgba(189, 147, 249, 0.45)' : isJade ? 'rgba(45, 212, 191, 0.42)' : 'rgba(248, 113, 113, 0.42)';
 
-  // Bảng màu phẩm cấp độ tương phản cao (>= 6.5:1 trên nền tối) để đồ quý / phẩm đặc biệt nổi bật rực rỡ thay vì bị chìm!
   const p1 = isDracula ? '#e2e8f0' : '#e5e0d5';
-  const p2 = isDracula ? '#50fa7b' : '#6ee7b7'; // Hoàng phẩm
-  const p3 = isDracula ? '#8be9fd' : '#7dd3fc'; // Huyền phẩm
-  const p4 = isDracula ? '#bd93f9' : '#d8b4fe'; // Địa phẩm
-  const p5 = isDracula ? '#ffb86c' : '#fbbf24'; // Thiên phẩm
-  const p6 = isDracula ? '#ff79c6' : '#f9a8d4'; // Tiên phẩm
-  const p7 = isDracula ? '#ff6e6e' : '#fb7185'; // Thần phẩm
-  const p8 = isDracula ? '#f1fa8c' : '#fef08a'; // Nghịch Thiên
+  const p2 = isDracula ? '#50fa7b' : '#6ee7b7';
+  const p3 = isDracula ? '#8be9fd' : '#7dd3fc';
+  const p4 = isDracula ? '#bd93f9' : '#d8b4fe';
+  const p5 = isDracula ? '#ffb86c' : '#fbbf24';
+  const p6 = isDracula ? '#ff79c6' : '#f9a8d4';
+  const p7 = isDracula ? '#ff6e6e' : '#fb7185';
+  const p8 = isDracula ? '#f1fa8c' : '#fef08a';
   const greenPos = isDracula ? '#50fa7b' : '#6ee7b7';
   const cyanOpen = isDracula ? '#8be9fd' : '#5eead4';
   const warnCol = isDracula ? '#ffb86c' : '#fde68a';
   const errCol = isDracula ? '#ff6e6e' : '#fca5a5';
 
   return `
-:root, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
+:root, html, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
+  color-scheme: dark !important;
   --giay: ${paper} !important;
   --ui-paper: ${paper} !important;
+  --ui-paper-rgb: ${paperRgb} !important;
   --ui-surface: ${surface} !important;
+  --ui-surface-rgb: ${surfaceRgb} !important;
+  --ui-panel: ${hud} !important;
   --nen-hud: ${hud} !important;
   --muc: ${ink} !important;
   --ui-ink: ${ink} !important;
@@ -229,6 +335,7 @@ ${mapFilterCss}
   --ui-line-inner: ${lineInner} !important;
   --chu-do: ${accent} !important;
   --ui-accent: ${accent} !important;
+  --ui-accent-rgb: ${accentRgb} !important;
   --ui-jade: ${greenPos} !important;
   --ngoc-luc: ${greenPos} !important;
   --pham-1: ${p1} !important;
@@ -260,45 +367,133 @@ ${mapFilterCss}
   color: ${ink} !important;
   border-color: ${lineInner} !important;
 }
+
+/* Màn cuộn giấy QCBH luôn hiển thị tranh giấy sáng (menu/giay.webp) -> giữ mực tối rõ nét bên trong cột Thuộc tính */
+.cdm > .hud-khung.bnv .bnv-trai {
+  --ui-ink: #231f1a !important;
+  --muc: #231f1a !important;
+  --ui-ink-soft: #575044 !important;
+  --muc-nhat: #575044 !important;
+  --ui-surface: rgba(252, 248, 238, 0.92) !important;
+  --giay: #f2ece0 !important;
+  color: #231f1a !important;
+}
+
+/* Nút nghỉ (chưa chọn) — tách biệt rõ khỏi nền thẻ và không đụng vào tab [role="tab"] */
 .btn-act, .nut-phu, button[aria-label="Đóng"], .ui-modal-close, .ui-modal-dau button, .ui-modal-head button, .bnv-dau button, .bnv-tab, .bnv-tui-loc button, .bnv-loc button, .ui-chon, .ui-select, .ui-select-nut, .qlth-upd-btn, .kmsl-goal-btn, .kmsl-opt-btn, .kmsl-tag-btn, .sth-qbtn, .sth-shop-chip, .tddt-shop-btn, .tddt-qty-btn, .bo-dem button, select, input[type="text"], input[type="number"] {
-  background: ${surface} !important;
+  background: ${surfaceBtn} !important;
   background-image: none !important;
+  border-image: none !important;
+  color: ${ink} !important;
+  border: 1px solid ${line} !important;
+  box-shadow: none !important;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease, box-shadow 110ms ease, transform 70ms ease !important;
+}
+.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger),
+.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger) {
+  background: ${surfaceBtn} !important;
+  background-image: none !important;
+  border-image: none !important;
   color: ${ink} !important;
   border-color: ${line} !important;
 }
-.btn-act:hover:not(:disabled), .sth-qbtn:hover:not(:disabled), .tddt-shop-btn:hover:not(:disabled), .tddt-qty-btn:hover:not(:disabled), .bo-dem button:hover:not(:disabled) {
+
+/* Trạng thái RÊ CHUỘT (Hover) & NHẤN XUỐNG (Active) cho nút chưa chọn — không đè lên nút đang bật (.btn-primary / .nut-chinh / .is-on / .btn-danger) */
+html button:not(:disabled):not([role="tab"]):not(.ui-tab):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.btn-primary):not(.nut-chinh):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.btn-danger):hover,
+.btn-act:not(.btn-primary):not(.nut-chinh):not(.is-on):not(.btn-danger):hover:not(:disabled),
+.qlth-upd-btn:not(.is-primary):hover:not(:disabled),
+.sth-qbtn:not(.is-on):hover:not(:disabled),
+.tddt-shop-btn:not(.is-on):hover:not(:disabled),
+.tddt-qty-btn:hover:not(:disabled),
+.bo-dem button:hover:not(:disabled) {
   background: ${surfaceHover} !important;
   background-image: none !important;
   border-color: ${accent} !important;
-  color: ${ink} !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 1px ${accent} !important;
 }
-.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab):not(.is-on),
-.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab):not(.is-on) {
-  background: ${surface} !important;
+html button:not(:disabled):not([role="tab"]):not(.ui-tab):not(.km-o):not(.bnv-o):not([data-tui]):not(.btn-primary):not(.nut-chinh):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.btn-danger):active,
+.btn-act:not(.btn-primary):not(.nut-chinh):not(.is-on):not(.btn-danger):active:not(:disabled) {
+  background: ${surfacePress} !important;
+  transform: translateY(1px) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5) !important;
+}
+html button:focus-visible, .btn-act:focus-visible {
+  outline: 2px solid ${accent} !important;
+  outline-offset: 2px !important;
+}
+
+/* THẺ TAB (.ui-tabs > button / [role="tab"]) — tab đang chọn sáng màu nhấn + nền ánh mờ + gạch chân đậm 2.5px */
+html .ui-tabs > button,
+html.qc-ao .ui-tabs > button,
+.ui-modal .ui-tab,
+.bnv .ui-tab {
+  background: transparent !important;
   background-image: none !important;
-  color: ${ink} !important;
-  border-color: ${line} !important;
-}
-.ui-modal .ui-tab, .bnv .ui-tab {
+  border-image: none !important;
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 2.5px solid transparent !important;
   color: ${inkSoft} !important;
+  font-weight: 500 !important;
+  border-radius: 3px 3px 0 0 !important;
+  box-shadow: none !important;
 }
-.ui-modal .ui-tab.chon, .ui-modal .ui-tab[aria-selected="true"], .bnv .ui-tab.chon {
+html .ui-tabs > button:hover:not(:disabled),
+html.qc-ao .ui-tabs > button:hover:not(:disabled),
+.ui-modal .ui-tab:hover:not(:disabled) {
+  background: ${accentSoft} !important;
+  color: #ffffff !important;
+}
+html .ui-tabs > button[aria-selected="true"],
+html.qc-ao .ui-tabs > button[aria-selected="true"],
+html .ui-tabs > button.dang-chon,
+html.qc-ao .ui-tabs > button.dang-chon,
+.ui-modal .ui-tab.chon,
+.ui-modal .ui-tab[aria-selected="true"],
+.bnv .ui-tab.chon {
+  background: ${accentSoft} !important;
   color: ${accent} !important;
+  font-weight: 700 !important;
+  border-bottom: 2.5px solid ${accent} !important;
+  box-shadow: none !important;
 }
-.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .kmsl-goal-btn.is-on, .sth-qbtn.is-on, .sth-shop-chip.is-on, .tddt-city-shop-btn.is-on {
+
+/* NÚT ĐANG CHỌN / ĐANG BẬT (Active / Selected) — màu đặc rực rỡ + viền sáng + hào quang nhẹ, đè thẳng html.qc-ao */
+html :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .kmsl-goal-btn.is-on, .kmsl-opt-btn.is-on, .kmsl-tag-btn.is-on, .sth-qbtn.is-on, .sth-shop-chip.is-on, .tddt-city-shop-btn.is-on, .vkcn-chip.is-on, .btn-act.is-on, .btn-act[aria-pressed="true"], .hud-mod-nav-btn.dang-mo):not(:disabled),
+html.qc-ao :is(.hud-khung, .ui-modal, .qlth-root, .tddt-root, .sth-root, .kmsl-root) :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):not(:disabled) {
   background: ${primaryBg} !important;
   background-image: none !important;
+  border-image: none !important;
   color: #ffffff !important;
-  border-color: ${primaryBorder} !important;
+  font-weight: 700 !important;
+  border: 1.5px solid ${primaryBorder} !important;
+  box-shadow: 0 0 0 2px ${primaryGlow}, 0 2px 6px rgba(0, 0, 0, 0.35) !important;
 }
+html :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):hover:not(:disabled),
+html.qc-ao :is(.hud-khung, .ui-modal, .qlth-root, .tddt-root, .sth-root, .kmsl-root) :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):hover:not(:disabled) {
+  background: ${primaryHover} !important;
+  border-color: #ffffff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px ${primaryBorder}, 0 3px 10px ${primaryGlow} !important;
+}
+
+/* Nút Xóa lọc / Nguy hiểm trên nền tối */
+html .btn-danger:not(:disabled) {
+  background: rgba(248, 113, 113, 0.16) !important;
+  border: 1px solid ${errCol} !important;
+  color: ${errCol} !important;
+  font-weight: 600 !important;
+}
+html .btn-danger:hover:not(:disabled) {
+  background: #dc2626 !important;
+  border-color: #fecaca !important;
+  color: #ffffff !important;
+}
+
 .linh-thach b, .ui-shop-facts .linh-thach b {
   color: ${greenPos} !important;
-}
-.nut-phu, .hud-khung .nut-phu, .ui-modal .nut-phu {
-  background: ${surface} !important;
-  background-image: none !important;
-  color: ${ink} !important;
-  border-color: ${line} !important;
 }
 
 /* Nâng độ tương phản & phát sáng cho toàn bộ màu phẩm chất vật phẩm (Hoàng -> Thần -> Nghịch Thiên -> Thánh/Chí/Đạo Bảo) trên nền tối */
@@ -375,7 +570,7 @@ ${mapFilterCss}
 .qlth-ok-line { color: ${greenPos} !important; }
 .qlth-warn-line { color: ${errCol} !important; }
 
-/* Đảm bảo toàn bộ thẻ sub-mod (Khắc Ấn Linh Vận, Biến Số, Thiên Cơ, Cẩm Nang...) rõ chữ kể cả khi nằm trong cuộn giấy QCBH */
+/* Đảm bảo toàn bộ thẻ sub-mod rõ chữ trên nền tối */
 .kalv-root, .kalv-card, .kalv-affix-item, .kalv-stat-box,
 .tdbs-root, .tdbs-card, .tclc-root, .tclc-card, .vkcn-root, .vkcn-card,
 .tmtq-root, .tmtq-card, .gtbn-root, .gtbn-card, .tdcs-root, .tdcs-card, .thts-root, .thts-card {
@@ -392,10 +587,6 @@ ${mapFilterCss}
 .kalv-stat-num.tier-linh { color: ${greenPos} !important; }
 .kalv-stat-num.tier-dao { color: ${warnCol} !important; }
 .kalv-stat-num.tier-thai_co { color: ${p6} !important; }
-.cdm-moi .kalv-root label, .cdm-moi .kalv-card label, .cdm-moi .kalv-card span, .cdm-moi .kalv-card div,
-.cdm-moi .tdbs-root div, .cdm-moi .tclc-root div {
-  color: inherit;
-}
 ${mapFilterCss}
 `.trim();
 }
@@ -403,9 +594,9 @@ ${mapFilterCss}
 /**
  * Sinh CSS vá tương thích không xâm lấn cho:
  * - QCBH: giữ nền cuộn giấy UI đẹp, ẩn toàn bộ art nhân vật QCBH (.cd-hinh / .cd-tuong / .cd-qh-hinh / .cd-lon),
- *   xóa khoảng trống 40% bên trái (--rong-hinh: 0px) để nội dung Thuộc tính / Vật phẩm / Kinh lịch / Mod mở rộng đầy khung,
- *   và khôi phục ảnh Chân Dung NPC / Họa Đồ Giám trong Nhân mạch!
- * - Đồng Tu: ẩn thanh nổi .dt-shortcuts (Vào Đồng Tu · Tổ đội · Giao dịch · BXH · La Bàn) khỏi thanh HUD trên cùng.
+ *   xóa cột trống 40% (--rong-hinh: 0px) nhưng giữ khoảng cách chuẩn 42px (118 + 42 = 160px > 138px của .cd-cot!)
+ *   để Thuộc tính / Công pháp / Vật phẩm / Kinh lịch / Nhân mạch / Mod KHÔNG BAO GIỜ đè lên cột icon trái!
+ * - Đồng Tu: ẩn thanh nổi .dt-shortcuts (Vào Đồng Tu · Tổ đội · Giao dịch · BXH · La Bàn).
  * - Độc Hành: khóa tầng z-index không đè hộp thoại.
  */
 export function buildCompatCss({
@@ -428,8 +619,6 @@ export function buildCompatCss({
   }
 
   if (blockQcbhPortraits || fixQcbhAvatar) {
-    // Ẩn art nhân vật / lập hội của QCBH (giữ trọn khung cuộn giấy UI đẹp!), thu hồi 100% khoảng trống 40% bên trái
-    // và khôi phục ảnh Chân Dung NPC / Họa Đồ Giám trong màn Nhân mạch & thẻ NPC!
     parts.push(`
 .cdm .bnv {
   --rong-hinh: 0px !important;
@@ -441,10 +630,19 @@ export function buildCompatCss({
 .cd-lon > .cd-tuong {
   display: none !important;
 }
-.cdm .bnv[data-cd] > .bnv-than,
-.cdm .cd-mod,
-.cdm .cd-kl {
-  margin-left: 16px !important;
+@media (min-width: 1100px) and (min-height: 620px) {
+  /* .cdm > .hud-khung.bnv có padding-left: 118px; .cd-cot nằm left: 54px, width: 84px (kết thúc ở 138px, nhãn tới ~142px).
+     margin-left: 42px -> x = 160px, cách cột nút trái 18-22px thoáng đẹp trên mọi thẻ, không bao giờ đè icon! */
+  .cdm .bnv[data-cd] > .bnv-than,
+  .cdm-moi .bnv[data-cd="mod"] > .cd-mod,
+  .cdm .bnv > .cd-kl,
+  .cdm .bnv > .cd-qh {
+    margin-left: 42px !important;
+  }
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-trai > .bnv-trai-cuon {
+    columns: 3 220px !important;
+    column-gap: 24px !important;
+  }
 }
 .cd-qh-hinh + .rel-detail-npc .rel-detail-dau :is(.rel-face, .cd-vien) {
   display: inline-flex !important;
@@ -465,7 +663,6 @@ export function buildCompatCss({
   }
 
   if (hideDongTuNav) {
-    // Ẩn thanh nổi Đồng Tu ("Vào Đồng Tu · Tổ đội · Giao dịch · BXH · La Bàn") để không che Hộp tin / Động phủ LH
     parts.push(`
 .dt-shortcuts,
 [aria-label="Đồng Tu"].dt-shortcuts,
