@@ -29,7 +29,7 @@
   z-index: 80 !important;
 }
 
-.ui-modal.mod-kit-modal:has(.tmtq-root) {
+.ui-modal.mod-kit-modal:has(.tmtq-root):not(:has(.tddt-root)) {
   width: min(760px, 94vw);
   background: var(--giay, #f7f1e1) !important;
   box-sizing: border-box;

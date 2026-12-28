@@ -152,11 +152,34 @@
   border-radius: 3px;
   background: var(--giay, #f7f1e1);
   min-width: 0;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
 .thts-stat-cell > span {
   white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thts-stat-cell > .ui-input-box,
+.thts-stat-cell > input,
+.thts-stat-cell input {
+  width: 72px !important;
+  min-width: 0 !important;
+  max-width: 72px !important;
+  flex: 0 0 72px !important;
+  box-sizing: border-box !important;
+}
+
+.thts-extra-cell > .ui-input-box,
+.thts-extra-cell input {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .thts-extra-grid {

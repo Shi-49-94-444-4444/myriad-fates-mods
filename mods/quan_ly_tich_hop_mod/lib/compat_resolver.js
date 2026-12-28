@@ -8,6 +8,8 @@ export const KEY_QLTH_PREFS = 'mod:quan_ly_tich_hop_mod:prefs';
 export const DEFAULT_QLTH_PREFS = Object.freeze({
   darkTheme: 'off', // 'off' (Sáng gốc chuẩn game) | 'da_sac_muc' | 'huyen_ngoc' | 'dracula' | 'keep_external'
   mapMode: 'son_ha_original', // 'son_ha_original' | 'soft_dim' | 'night_tint'
+  disableQcbhCharUi: false, // Tắt riêng giao diện cuộn Nhân vật của QCBH (về khung gốc gọn nhẹ, giữ mọi phần khác của QCBH)
+  compactOnePageStats: true, // Thu gọn thẻ Thuộc tính vừa 1 trang không cần cuộn dọc
   fixQcbhAvatar: true,
   disableQcbhBlur: true,
   blockQcbhPortraits: true,
@@ -45,6 +47,8 @@ export function syncQlthPrefsFromModOptions(modOptions) {
   const MAP = [
     ['dark_theme', 'darkTheme', 'string'],
     ['map_mode', 'mapMode', 'string'],
+    ['disable_qcbh_char_ui', 'disableQcbhCharUi', 'boolean'],
+    ['compact_one_page_stats', 'compactOnePageStats', 'boolean'],
     ['enable_prestige_badges', 'enablePrestigeBadges', 'boolean'],
     ['animate_prestige_badges', 'animatePrestigeBadges', 'boolean'],
     ['fix_qcbh_avatar', 'fixQcbhAvatar', 'boolean'],
@@ -426,6 +430,38 @@ html.qc-ao .qlth-upd-sw-wrap {
   border: 0 !important;
   box-shadow: none !important;
   padding: 2px 0 !important;
+}
+/* Sửa triệt để lỗi chữ số trắng chìm vô hình trong tooltip khi rê chuột ở chế độ Sáng (QCBH đổi nền tooltip sang giấy sáng nhưng .so-ti/.so-dam vẫn là #fff) */
+.ui-hover-tip:not(:has(.ui-the-vat)) {
+  background: #faf5e8 !important;
+  color: #2b2b2b !important;
+  border: 1px solid rgba(43, 43, 43, 0.34) !important;
+  border-left: 3.5px solid #7a1f1a !important;
+  box-shadow: 0 4px 16px rgba(43, 43, 43, 0.22) !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu) {
+  color: #7a1f1a !important;
+  font-weight: 700 !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
+  color: #9b1c1c !important;
+  font-weight: 600 !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) .so-kh,
+.ui-hover-tip:not(:has(.ui-the-vat)) .linh-thach b {
+  color: #166534 !important;
+  font-weight: 700 !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) .so-ll {
+  color: #1d4ed8 !important;
+  font-weight: 700 !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt) {
+  color: #92400e !important;
+  font-weight: 700 !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) .ten-vat {
+  filter: none !important;
 }
 ${mapFilterCss}
 `.trim();
@@ -940,6 +976,31 @@ html .btn-danger:hover:not(:disabled) {
 .kalv-stat-num.tier-linh { color: ${greenPos} !important; }
 .kalv-stat-num.tier-dao { color: ${warnCol} !important; }
 .kalv-stat-num.tier-thai_co { color: ${p6} !important; }
+/* Tooltip khi rê chuột ở chế độ Tối luôn nổi rõ cả chữ thường lẫn con số (.so-ti/.so-dam/.so-kh/.so-ll) */
+.ui-hover-tip:not(:has(.ui-the-vat)) {
+  background: ${surface} !important;
+  color: ${ink} !important;
+  border: 1px solid ${line} !important;
+  border-left: 3.5px solid ${accent} !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5) !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu) {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
+  color: ${errCol} !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) .so-kh,
+.ui-hover-tip:not(:has(.ui-the-vat)) .linh-thach b {
+  color: ${greenPos} !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) .so-ll {
+  color: ${p3} !important;
+}
+.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt) {
+  color: ${warnCol} !important;
+}
 ${mapFilterCss}
 `.trim();
 }
@@ -953,6 +1014,8 @@ ${mapFilterCss}
  * - Độc Hành: khóa tầng z-index không đè hộp thoại.
  */
 export function buildCompatCss({
+  disableQcbhCharUi = false,
+  compactOnePageStats = true,
   fixQcbhAvatar = true,
   blockQcbhPortraits = true,
   disableQcbhBlur = true,
@@ -968,6 +1031,129 @@ export function buildCompatCss({
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: rgba(10, 13, 14, 0.72) !important;
+}`);
+  }
+
+  if (disableQcbhCharUi) {
+    parts.push(`
+/* Tắt riêng giao diện cuộn giấy Nhân vật của QCBH -> dùng khung Nhân vật phẳng gọn nhẹ, giữ mọi phần khác của QCBH */
+.cdm > .hud-khung.bnv,
+html .cdm > .hud-khung.bnv {
+  background-image: none !important;
+  background-color: var(--giay, #f0e9d6) !important;
+  background-blend-mode: normal !important;
+  border-image: none !important;
+  border: 1px solid var(--vien-muc, rgba(43, 43, 43, 0.42)) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36) !important;
+  padding: 12px 16px !important;
+  width: min(1160px, 95vw) !important;
+  max-width: 95vw !important;
+  max-height: 92dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.cdm > .hud-khung.bnv::before,
+.cdm > .hud-khung.bnv::after,
+.cdm .cd-truc,
+.cdm .cd-hinh,
+.cdm .cd-tuong,
+.cdm .cd-ky-ten {
+  display: none !important;
+}
+/* Biến cột nút dọc .cd-cot của QCBH thành hàng thẻ ngang gọn trên đầu khung để mọi tab (Thuộc tính..Mod) bấm mượt và không chiếm bề ngang */
+.cdm .cd-cot {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: auto !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 0 36px 8px 0 !important;
+  margin: 0 0 8px 0 !important;
+  border-bottom: 1px solid var(--vien-hud, rgba(43, 43, 43, 0.24)) !important;
+  background: none !important;
+}
+.cdm .cd-cot > button {
+  position: static !important;
+  width: auto !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border-radius: 3px !important;
+  border-image: none !important;
+  background-image: none !important;
+  font-size: calc(13px * var(--co-chu, 1)) !important;
+}
+.cdm .cd-cot > button :is(img, .cd-cot-anh, .cd-icon, picture) {
+  display: none !important;
+}
+.cdm .bnv[data-cd] > .bnv-than,
+.cdm-moi .bnv[data-cd="mod"] > .cd-mod,
+.cdm .bnv > .cd-kl,
+.cdm .bnv > .cd-qh {
+  margin-left: 0 !important;
+}`);
+  }
+
+  if (compactOnePageStats) {
+    parts.push(`
+/* Thu gọn thẻ Thuộc tính để hiển thị trọn vẹn trong 1 trang mà không cần cuộn dọc (cả khung gốc lẫn QCBH) */
+@media (min-width: 1100px) and (min-height: 620px) {
+  .bnv .bnv-trai > .bnv-trai-cuon,
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-trai > .bnv-trai-cuon {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    column-gap: 24px !important;
+    font-size: calc(12.5px * var(--co-chu, 1)) !important;
+    line-height: 1.24 !important;
+  }
+  .bnv .bnv-trai-cuon .ui-collapse,
+  .cdm .bnv[data-cd="thuoc_tinh"] .ui-collapse {
+    margin: 0 0 5px !important;
+  }
+  .bnv .bnv-trai-cuon .ui-collapse-dau,
+  .cdm .bnv[data-cd="thuoc_tinh"] .ui-collapse-dau {
+    padding: 2px 6px !important;
+    margin-bottom: 3px !important;
+    min-height: 22px !important;
+  }
+  .bnv .bnv-trai-cuon .bnv-dong,
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-dong {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+    line-height: 1.24 !important;
+  }
+  .bnv .bnv-trai-cuon .bnv-radar,
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-radar {
+    max-height: 142px !important;
+    margin: 2px auto 4px !important;
+  }
+  .bnv .bnv-trai-cuon .bnv-radar svg,
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-radar svg {
+    max-height: 138px !important;
+    width: auto !important;
+  }
+  .bnv .bnv-trai-cuon .qlth-main-badge-host {
+    margin-bottom: 4px !important;
+  }
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-trai-cuon img {
+    max-height: 112px !important;
+    width: auto !important;
+  }
+  .cdm .bnv[data-cd="thuoc_tinh"] .vkcn-inline-banner {
+    padding: 4px 8px !important;
+    margin-top: 4px !important;
+  }
 }`);
   }
 

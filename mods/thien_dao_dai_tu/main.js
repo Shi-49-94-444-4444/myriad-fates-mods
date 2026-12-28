@@ -10,6 +10,7 @@ import {
   syncModulePrefsFromModOptions,
   getDynamicRealms,
   hasExternalRealmMod,
+  commitStateSync,
   createRuntimeBus,
 } from './lib/runtime_bus.js';
 import {
@@ -122,15 +123,35 @@ function restoreLinhVanSeal(itemId, sealData) {
 
 let activePrefs = loadModulePrefs();
 
+const BUILTIN_DANG_TIEN_REALMS = [
+  { id: 'luyen_hu', ten: 'Luyện Hư', thoNguyen: 4500, tuViMoiTieu: 12000, tiLeDotPha: 0.06, namXungKich: 20, mocBeQuan: [50, 200, 500, 1000, 2000], tocDoDiLai: 45, tamDiLai: 580, cachDi: 'Phá Không Độn' },
+  { id: 'hop_the', ten: 'Hợp Thể', thoNguyen: 9500, tuViMoiTieu: 32000, tiLeDotPha: 0.04, namXungKich: 35, mocBeQuan: [100, 500, 1000, 2500, 5000], tocDoDiLai: 80, tamDiLai: 780, cachDi: 'Pháp Tướng Đạp Hư' },
+  { id: 'dai_thua', ten: 'Đại Thừa', thoNguyen: 22000, tuViMoiTieu: 85000, tiLeDotPha: 0.025, namXungKich: 50, mocBeQuan: [200, 1000, 2500, 5000, 10000], tocDoDiLai: 140, tamDiLai: 1000, cachDi: 'Tung Hoành Thiên Địa' },
+];
+
 (window.tuTienMods ??= []).push({
   id: SUITE_ID,
   boot(tt, mod) {
     activePrefs = syncModulePrefsFromModOptions(mod?.options);
+    if (typeof window !== 'undefined') {
+      window.__tddtGetDynamicRealms = getDynamicRealms;
+      window.__tddtCommitStateSync = commitStateSync;
+    }
     // 1. Gắn 4 Chế Độ Gian Thương trực tiếp tại ranh giới core/world/phong_tho + core/encounter/shop/trade
     installGianThuongPatches(mod, () => activePrefs.gian_thuong !== false);
 
-    // 2. Boot từng mô-đun nền tảng đang bật (cô lập lỗi từng mô-đun để 1 chỗ không làm sập toàn bộ Đại Tu)
+    // 2. Nếu chưa có mod cảnh giới ngoài (như Hồng Trần Tiên) và bật mô-đun Đăng Tiên, đăng ký động Luyện Hư / Hợp Thể / Đại Thừa qua addRealm chuẩn 0.3.5n
     const extRealmModBoot = hasExternalRealmMod(tt);
+    if (activePrefs.dang_tien && !extRealmModBoot) {
+      const rMod = tt?.core?.['kernel/realms'];
+      if (Array.isArray(rMod?.CANH_GIOI) && rMod.CANH_GIOI.length <= 6 && typeof rMod.addRealm === 'function') {
+        for (const r of BUILTIN_DANG_TIEN_REALMS) {
+          try { rMod.addRealm(r); } catch {}
+        }
+      }
+    }
+
+    // 3. Boot từng mô-đun nền tảng đang bật (cô lập lỗi từng mô-đun để 1 chỗ không làm sập toàn bộ Đại Tu)
     const hasCustomRealms = getDynamicRealms(tt).length > 6;
     for (const entry of SUB_MODULES) {
       if (!activePrefs[entry.key] || !entry.mod?.boot) continue;
@@ -144,13 +165,16 @@ let activePrefs = loadModulePrefs();
   },
   ready(tt, mod) {
     activePrefs = syncModulePrefsFromModOptions(mod?.options);
+    // 1. Tạo 1 Runtime Bus duy nhất TRƯỚC khi chạy sub-mod để toàn bộ 11 mô-đun dùng chung 1 MutationObserver (giảm tối đa lag!)
+    const bus = createRuntimeBus(tt);
+
     const extRealmMod = hasExternalRealmMod(tt);
     const hasCustomRealms = getDynamicRealms(tt).length > 6;
 
-    // 1. Khởi chạy ready() các mô-đun nền tảng đang bật
+    // 2. Khởi chạy ready() các mô-đun nền tảng đang bật
     for (const entry of SUB_MODULES) {
       if (!activePrefs[entry.key] || !entry.mod?.ready) continue;
-      // Nếu Hồng Trần Tiên đang cài hoặc chưa mở gói cảnh giới riêng, Thái Hư Đăng Tiên tự nhường để tránh đè!
+      // Nếu Hồng Trần Tiên đang cài, Thái Hư Đăng Tiên tự nhường để tránh đè cảnh giới!
       if (entry.key === 'dang_tien' && (extRealmMod || !hasCustomRealms)) {
         try {
           if (typeof window !== 'undefined') window.__tddtDangTienYielded = true;
@@ -164,10 +188,10 @@ let activePrefs = loadModulePrefs();
       }
     }
 
-    // 2. Tạo 1 Runtime Bus duy nhất (1 MutationObserver + 1 tt.subscribe) cho toàn bộ tính năng Đại Tu mới
-    const bus = createRuntimeBus(tt);
-
-    // State bền cho bộ lọc Đồ Giám & Trợ lý & Gian thương khi gắn vào Cẩm nang / Động phủ / Thương hội / Tiện ích
+    // State bền cho bộ lọc Đồ Giám & Trợ lý & Gian thương & Động Phủ Luân Hồi
+    let caveSubTab = 'vault';
+    let caveBagQuery = '';
+    let caveDepositQty = 1;
     let dgOnlyRelics = false;
     let dgOnlyMissing = false;
     let dgOnlyMod = false;
@@ -844,7 +868,7 @@ let activePrefs = loadModulePrefs();
         box.append(card);
       }
 
-      // --- ĐỘNG PHỦ LUÂN HỒI (THẺ 1 CỦA NÚT ĐỘNG PHỦ) ---
+      // --- ĐỘNG PHỦ LUÂN HỒI (THẺ 1 CỦA NÚT ĐỘNG PHỦ — PHONG CÁCH LƯỚI Ô ĐỘNG PHỦ GỐC CỦA GAME) ---
       function renderDongPhuLuanHoiTab(box, ttApi, render) {
         const kit = ttApi.ui.kit;
         const st = ttApi.state?.();
@@ -857,158 +881,227 @@ let activePrefs = loadModulePrefs();
         const cave = getCaveState(meta);
         const sealed = isCaveSealedForRun(meta, run);
 
-        // Khối 1: Trạng thái phong ấn / Cấm chế & Thành tựu Luân Hồi
+        // Đầu phủ kiểu estate-modal: trạng thái Cấm chế, Ấn Luân Hồi & ô Bản Mệnh Pháp Bảo
         const headCard = document.createElement('div');
-        headCard.className = 'tddt-card';
+        headCard.className = 'tddt-card tddt-estate-head';
         const topRow = document.createElement('div');
         topRow.className = 'tddt-row-between';
-        topRow.append(makeHeading('Động Phủ Luân Hồi · Bậc 1 (tồn tại qua mọi kiếp)'));
+        const titleWrap = document.createElement('div');
+        titleWrap.append(makeHeading('Động Phủ Luân Hồi · Bậc 1'));
+        const subLine = document.createElement('div');
+        subLine.className = 'tddt-sub';
+        subLine.textContent = `Ấn Luân Hồi: ${cave.milestones.karmaTokens} · Nguyên Anh: ${cave.milestones.nguyenAnhLives} · Hóa Thần: ${cave.milestones.hoaThanLives} · Tiên cảnh: ${cave.milestones.immortalLives}`;
+        titleWrap.append(subLine);
+
+        const rightPills = document.createElement('div');
+        rightPills.className = 'tddt-row';
         const badge = document.createElement('span');
         badge.className = `tddt-pill ${sealed ? 'is-warn' : 'is-ok'}`;
-        badge.textContent = sealed ? 'Đang phong ấn Cấm chế' : `Đã giải phong · Kho ${cave.vault.length}/${cave.slotCap} ô`;
-        topRow.append(badge);
+        badge.textContent = sealed ? 'Cấm chế đang phong ấn' : `Kho ${cave.vault.length}/${cave.slotCap} ô`;
+        rightPills.append(badge);
+        topRow.append(titleWrap, rightPills);
         headCard.append(topRow);
-
-        const metaInfo = document.createElement('div');
-        metaInfo.className = 'tddt-sub';
-        metaInfo.textContent = `Ấn Luân Hồi: ${cave.milestones.karmaTokens} · Kiếp đạt Nguyên Anh: ${cave.milestones.nguyenAnhLives} · Hóa Thần: ${cave.milestones.hoaThanLives} · Tiên cảnh: ${cave.milestones.immortalLives} · Lưu ý: Động Phủ Luân Hồi không cho mời đạo lữ vào.`;
-        headCard.append(metaInfo);
 
         if (sealed) {
           const cost = getUnsealCost(meta);
-          const sealRow = document.createElement('div');
-          sealRow.className = 'tddt-row';
-          sealRow.append(
-            mkBtn(`Phá cấm chế (cần Trúc Cơ+ & ${cost.toLocaleString('vi-VN')} LT)`, () => {
+          const sealBox = document.createElement('div');
+          sealBox.className = 'tddt-box is-gold';
+          const sInfo = document.createElement('div');
+          sInfo.innerHTML = '<strong>Động Phủ đang khóa Cấm chế đầu kiếp</strong><div class="tddt-sub">Đạt Trúc Cơ trở lên và dùng linh thạch để giải phong toàn bộ kho, linh điền và Bản Mệnh kiếp trước.</div>';
+          sealBox.append(
+            sInfo,
+            mkBtn(`Phá cấm chế (${cost.toLocaleString('vi-VN')} LT)`, () => {
               const r = tryUnsealCave(meta, run);
-              try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
+              commitStateSync(ttApi);
               ttApi.ui?.toast?.(r.msg);
               render();
             }, { kind: 'primary' }),
           );
-          headCard.append(sealRow);
-        } else {
-          const expCost = getSlotExpandCost(meta, 1);
-          const actRow = document.createElement('div');
-          actRow.className = 'tddt-row';
-          actRow.append(
-            mkBtn(`Mở +1 ô kho (${expCost.toLocaleString('vi-VN')} LT)`, () => {
-              const r = expandCaveSlots(meta, run, 1);
-              try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
-              ttApi.ui?.toast?.(r.msg);
-              render();
-            }),
-            mkBtn(`Dùng 1 Ấn Luân Hồi (+1 ô)`, () => {
-              const r = expandCaveSlots(meta, run, 1, { useKarma: true });
-              ttApi.ui?.toast?.(r.msg);
-              render();
-            }, { disabled: (cave.milestones.karmaTokens || 0) <= 0 }),
-            mkBtn('Khắc lưu Bản Mệnh Pháp Bảo', () => {
-              const r = bindNatalArtifactToCave(meta, run);
-              ttApi.ui?.toast?.(r.msg);
-              render();
-            }),
-            mkBtn('Triệu hồi Bản Mệnh kiếp trước', () => {
-              const r = restoreNatalArtifactFromCave(meta, run);
-              try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
-              ttApi.ui?.toast?.(r.msg);
-              render();
-            }, { disabled: !cave.savedNatal }),
-          );
-          headCard.append(actRow);
+          headCard.append(sealBox);
+          box.append(headCard);
+          return;
         }
+
+        // Thanh Bản Mệnh Pháp Bảo & Mở ô kho nhanh
+        const expCost = getSlotExpandCost(meta, 1);
+        const natalRow = document.createElement('div');
+        natalRow.className = 'tddt-box tddt-item-row';
+        const natalId = cave.savedNatal?.id || run.nhanVat?.natal?.id || '';
+        const natalThumb = makeItemThumb(ttApi, natalId, 'BM');
+        const natalInfo = document.createElement('div');
+        natalInfo.className = 'tddt-item-info';
+        const savedNatalName = cave.savedNatal?.ten || ttApi.content?.items?.get?.(cave.savedNatal?.id)?.ten || '';
+        natalInfo.innerHTML = `<strong>Bản Mệnh Pháp Bảo</strong><div class="tddt-sub">${savedNatalName ? `Đang lưu ấn: ${savedNatalName}` : 'Chưa khắc lưu Bản Mệnh kiếp trước · Động Phủ Luân Hồi không mời đạo lữ.'}</div>`;
+        const natalActs = document.createElement('div');
+        natalActs.className = 'tddt-row';
+        natalActs.append(
+          mkBtn('Khắc lưu', () => {
+            const r = bindNatalArtifactToCave(meta, run);
+            commitStateSync(ttApi);
+            ttApi.ui?.toast?.(r.msg);
+            render();
+          }),
+          mkBtn('Triệu hồi', () => {
+            const r = restoreNatalArtifactFromCave(meta, run);
+            commitStateSync(ttApi);
+            ttApi.ui?.toast?.(r.msg);
+            render();
+          }, { kind: cave.savedNatal ? 'primary' : 'flat', disabled: !cave.savedNatal }),
+          mkBtn(`+1 ô (${expCost.toLocaleString('vi-VN')} LT)`, () => {
+            const r = expandCaveSlots(meta, run, 1);
+            commitStateSync(ttApi);
+            ttApi.ui?.toast?.(r.msg);
+            render();
+          }),
+          ...(cave.milestones.karmaTokens > 0
+            ? [mkBtn(`Dùng 1 Ấn (+1 ô)`, () => {
+                const r = expandCaveSlots(meta, run, 1, { useKarma: true });
+                commitStateSync(ttApi);
+                ttApi.ui?.toast?.(r.msg);
+                render();
+              }, { kind: 'primary' })]
+            : []),
+        );
+        natalRow.append(natalThumb, natalInfo, natalActs);
+        headCard.append(natalRow);
         box.append(headCard);
 
-        if (!sealed) {
-          // Khối 2: Kho Luân Hồi (Rút về túi & Cất từ túi kèm bảo toàn Khắc Ấn Linh Vận!)
+        // Thanh chuyển khu vực kiểu estate-tabs gốc của game: Kho Luân Hồi · Linh Điền / Ao / Chuồng · Nội Các Cửa Tiệm
+        const subNav = document.createElement('div');
+        subNav.className = 'tddt-row tddt-estate-subtabs';
+        const subDefs = [
+          ['vault', `Kho Luân Hồi (${cave.vault.length}/${cave.slotCap})`],
+          ['plots', `Linh Điền · Ao · Chuồng (${(cave.extraPlots?.field || 0) + (cave.extraPlots?.pond || 0) + (cave.extraPlots?.coop || 0)} ô)`],
+          ['shop', `Nội Các Cửa Tiệm (${cave.ownedShopItems.length}/${CAVE_SHOP_ITEMS.length})`],
+        ];
+        for (const [sid, slbl] of subDefs) {
+          subNav.append(mkBtn(slbl, () => { caveSubTab = sid; render(); }, { kind: caveSubTab === sid ? 'primary' : 'flat' }));
+        }
+        box.append(subNav);
+
+        if (caveSubTab === 'vault') {
+          // KHU 1: Lưới ô Kho Luân Hồi kiểu ô túi/kho thật của game
           const vaultCard = document.createElement('div');
           vaultCard.className = 'tddt-card';
-          vaultCard.append(makeHeading(`Kho Luân Hồi (${cave.vault.length}/${cave.slotCap} ô — giữ nguyên Khắc Ấn Linh Vận)`));
+          vaultCard.append(makeHeading(`Lưới Kho Luân Hồi (${cave.vault.length}/${cave.slotCap} ô — bảo toàn Khắc Ấn Linh Vận)`));
 
-          if (!cave.vault.length) {
-            const em = document.createElement('div');
-            em.className = 'tddt-sub';
-            em.textContent = 'Kho Luân Hồi đang trống. Chọn vật phẩm bên dưới để cất mang sang kiếp sau.';
-            vaultCard.append(em);
-          } else {
-            cave.vault.forEach((entry, idx) => {
+          const vGrid = document.createElement('div');
+          vGrid.className = 'tddt-estate-grid';
+          for (let idx = 0; idx < cave.slotCap; idx++) {
+            const entry = cave.vault[idx];
+            const tile = document.createElement('div');
+            if (!entry) {
+              tile.className = 'tddt-plot-tile is-empty';
+              tile.innerHTML = `<div class="tddt-plot-title">Ô kho #${idx + 1}</div><div class="tddt-sub">Trống · chọn đồ bên dưới để cất</div>`;
+            } else {
               const it = ttApi.content?.items?.get?.(entry.itemId);
-              const row = document.createElement('div');
-              row.className = 'tddt-box';
-              const sealBadge = entry.sealData ? ` <span class="tddt-pill is-seal">${entry.sealData.label || entry.sealData.tier}</span>` : '';
-              const left = document.createElement('div');
-              left.innerHTML = `<strong>${it?.ten || entry.itemId} ×${entry.qty}</strong>${sealBadge}<div class="tddt-sub">Cất năm ${entry.storedYear}</div>`;
-              row.append(
-                left,
-                mkBtn('Rút về túi', () => {
-                  const r = withdrawFromCave(meta, run, idx);
-                  if (r.ok && r.sealData) restoreLinhVanSeal(r.itemId, r.sealData);
-                  try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
+              const gCls = it?.pham_cap ? ` pham-${it.pham_cap}` : '';
+              tile.className = `tddt-plot-tile is-filled${entry.sealData ? ' is-gold' : ''}`;
+              const top = document.createElement('div');
+              top.className = 'tddt-plot-top';
+              top.append(makeItemThumb(ttApi, entry.itemId, it?.ten || entry.itemId));
+              const metaCol = document.createElement('div');
+              metaCol.className = 'tddt-item-info';
+              metaCol.innerHTML = `<div class="tddt-plot-title ten-vat${gCls}">${it?.ten || entry.itemId} ×${entry.qty}</div>` +
+                `<div class="tddt-sub">${entry.sealData ? `${entry.sealData.label || entry.sealData.tier} · ` : ''}Cất năm ${entry.storedYear}</div>`;
+              top.append(metaCol);
+              const foot = document.createElement('div');
+              foot.className = 'tddt-plot-foot';
+              foot.append(mkBtn('Rút về túi', () => {
+                const r = withdrawFromCave(meta, run, idx);
+                if (r.ok && r.sealData) restoreLinhVanSeal(r.itemId, r.sealData);
+                commitStateSync(ttApi);
+                ttApi.ui?.toast?.(r.msg);
+                render();
+              }, { kind: 'primary' }));
+              tile.append(top, foot);
+            }
+            vGrid.append(tile);
+          }
+          vaultCard.append(vGrid);
+
+          // Khay chọn đồ từ túi kiểu lưới trực quan (thay cho thẻ <select> khô cứng)
+          const depHead = document.createElement('div');
+          depHead.className = 'tddt-row-between';
+          depHead.style.marginTop = '6px';
+          depHead.append(makeHeading('Cất nhanh từ túi đồ vào Kho Luân Hồi'));
+          const depCtrl = document.createElement('div');
+          depCtrl.className = 'tddt-row';
+          const qSearch = document.createElement('input');
+          qSearch.type = 'text';
+          qSearch.className = 'tddt-input';
+          qSearch.style.width = '180px';
+          qSearch.placeholder = 'Lọc tên đồ trong túi...';
+          qSearch.value = caveBagQuery;
+          const qQty = document.createElement('input');
+          qQty.type = 'number';
+          qQty.min = '1';
+          qQty.className = 'tddt-input tddt-input-num';
+          qQty.value = String(caveDepositQty);
+          qQty.title = 'Số lượng mỗi lần cất';
+          qQty.onchange = () => { caveDepositQty = Math.max(1, Math.floor(Number(qQty.value) || 1)); };
+          depCtrl.append(qSearch, qQty);
+          depHead.append(depCtrl);
+          vaultCard.append(depHead);
+
+          const bagGrid = document.createElement('div');
+          bagGrid.className = 'tddt-bag-strip';
+          const renderBagGrid = () => {
+            bagGrid.replaceChildren();
+            const q = caveBagQuery.trim().toLowerCase();
+            const bagIds = Object.keys(run.nhanVat?.tuiDo || {})
+              .filter((id) => (Number(run.nhanVat.tuiDo[id]) || 0) > 0)
+              .filter((id) => {
+                if (!q) return true;
+                const it = ttApi.content?.items?.get?.(id);
+                return (it?.ten || id).toLowerCase().includes(q);
+              })
+              .slice(0, 36);
+            if (!bagIds.length) {
+              const em = document.createElement('div');
+              em.className = 'tddt-sub';
+              em.textContent = 'Không tìm thấy vật phẩm phù hợp trong túi.';
+              bagGrid.append(em);
+              return;
+            }
+            for (const id of bagIds) {
+              const it = ttApi.content?.items?.get?.(id);
+              const qty = Number(run.nhanVat.tuiDo[id]) || 0;
+              const seal = readLinhVanSeal(id);
+              const chip = document.createElement('div');
+              chip.className = 'tddt-bag-chip';
+              chip.append(makeItemThumb(ttApi, id, it?.ten || id));
+              const info = document.createElement('div');
+              info.className = 'tddt-item-info';
+              const gCls = it?.pham_cap ? ` pham-${it.pham_cap}` : '';
+              info.innerHTML = `<div class="tddt-bag-name ten-vat${gCls}">${it?.ten || id}</div><div class="tddt-sub">Có ×${qty}${seal ? ` · ${seal.label || seal.tier}` : ''}</div>`;
+              chip.append(
+                info,
+                mkBtn('Cất', () => {
+                  const take = Math.max(1, Math.min(qty, caveDepositQty));
+                  const r = depositToCave(meta, run, id, take, { sealData: seal });
+                  commitStateSync(ttApi);
                   ttApi.ui?.toast?.(r.msg);
                   render();
                 }, { kind: 'primary' }),
               );
-              vaultCard.append(row);
-            });
-          }
-
-          // Cất đồ từ túi vào Kho Luân Hồi
-          const bagIds = Object.keys(run.nhanVat?.tuiDo || {}).filter((id) => (Number(run.nhanVat.tuiDo[id]) || 0) > 0);
-          if (bagIds.length) {
-            const depRow = document.createElement('div');
-            depRow.className = 'tddt-row';
-            const sel = document.createElement('select');
-            sel.className = 'tddt-input';
-            sel.style.flex = '1';
-            for (const id of bagIds) {
-              const it = ttApi.content?.items?.get?.(id);
-              const seal = readLinhVanSeal(id);
-              sel.append(new Option(`${it?.ten || id} (×${run.nhanVat.tuiDo[id]})${seal ? ` [${seal.label || seal.tier}]` : ''}`, id));
+              bagGrid.append(chip);
             }
-            const qtyInp = document.createElement('input');
-            qtyInp.type = 'number';
-            qtyInp.min = '1';
-            qtyInp.value = '1';
-            qtyInp.className = 'tddt-input tddt-input-num';
-            depRow.append(
-              sel,
-              qtyInp,
-              mkBtn('Cất vào Động Phủ LH', () => {
-                const id = sel.value;
-                const q = Math.max(1, Math.floor(Number(qtyInp.value) || 1));
-                const sealData = readLinhVanSeal(id);
-                const r = depositToCave(meta, run, id, q, { sealData });
-                try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
-                ttApi.ui?.toast?.(r.msg);
-                render();
-              }, { kind: 'primary' }),
-            );
-            vaultCard.append(depRow);
-          }
+          };
+          qSearch.oninput = () => { caveBagQuery = qSearch.value; renderBagGrid(); };
+          renderBagGrid();
+          vaultCard.append(bagGrid);
           box.append(vaultCard);
-
-          // Khối 3: Khu Nuôi Trồng Luân Hồi & Nội Các Cửa Tiệm (mua item mới bật được Tự tưới / Tự thu hoạch!)
-          const shopCard = document.createElement('div');
-          shopCard.className = 'tddt-card';
-          shopCard.append(makeHeading('Khu Nuôi Trồng & Nội Các Cửa Tiệm (mở vĩnh viễn qua các kiếp)'));
-
-          const plotRow = document.createElement('div');
-          plotRow.className = 'tddt-row';
-          for (const [zk, zlbl] of [['field', 'Linh điền'], ['pond', 'Ao linh ngư'], ['coop', 'Chuồng linh cầm']]) {
-            const cur = cave.extraPlots?.[zk] || 0;
-            const cost = Math.round(2500 * Math.pow(1.45, cur));
-            plotRow.append(mkBtn(`${zlbl} (${cur} ô) · +1 (${cost.toLocaleString('vi-VN')} LT)`, () => {
-              const r = upgradeCaveZonePlot(meta, run, zk);
-              try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
-              ttApi.ui?.toast?.(r.msg);
-              render();
-            }));
-          }
-          shopCard.append(plotRow);
-
-          const autoRow = document.createElement('div');
-          autoRow.className = 'tddt-row';
-          autoRow.append(
+        } else if (caveSubTab === 'plots') {
+          // KHU 2: Linh Điền, Ao Linh Ngư, Chuồng Linh Cầm theo đúng thẻ ô estate-grid gốc
+          const plotCard = document.createElement('div');
+          plotCard.className = 'tddt-card';
+          const autoBar = document.createElement('div');
+          autoBar.className = 'tddt-row-between';
+          autoBar.append(makeHeading('Khu Nuôi Trồng Vĩnh Viễn (tự mang sang kiếp sau)'));
+          const autoBtns = document.createElement('div');
+          autoBtns.className = 'tddt-row';
+          autoBtns.append(
             mkBtn(`Tự tưới nước: ${cave.automation.autoWater ? 'Bật' : 'Tắt'}`, () => {
               const r = toggleCaveAutomation(meta, 'autoWater', !cave.automation.autoWater);
               if (!r.ok) ttApi.ui?.toast?.(r.msg);
@@ -1020,27 +1113,81 @@ let activePrefs = loadModulePrefs();
               render();
             }, { kind: cave.automation.autoHarvest ? 'primary' : 'flat' }),
           );
-          shopCard.append(autoRow);
+          autoBar.append(autoBtns);
+          plotCard.append(autoBar);
 
+          const hasYield = cave.ownedShopItems.includes('phap_tran_phong_nien');
+          const hasSpeed = cave.ownedShopItems.includes('thoi_quang_tran');
+          const buffLine = document.createElement('div');
+          buffLine.className = 'tddt-sub';
+          buffLine.textContent = `Hiệu lực trận pháp: Sản lượng ${hasYield ? '+50% (Phong Niên)' : 'cơ bản'} · Tốc độ chín ${hasSpeed ? '-35% thời gian (Thời Quang)' : 'cơ bản'}.`;
+          plotCard.append(buffLine);
+
+          const zoneDefs = [
+            { key: 'field', title: 'Linh điền Luân Hồi', slotLabel: 'Luống đất', emptyDesc: 'Đã xới đất linh thổ, sẵn sàng nhân giống linh dược.' },
+            { key: 'pond', title: 'Ao linh ngư Luân Hồi', slotLabel: 'Ô mặt nước', emptyDesc: 'Nước linh tuyền trong suốt, nuôi giống linh ngư bền bỉ.' },
+            { key: 'coop', title: 'Chuồng linh cầm Luân Hồi', slotLabel: 'Tổ linh cầm', emptyDesc: 'Tổ ấm linh khí dày, ấp dưỡng linh cầm qua nhiều kiếp.' },
+          ];
+          for (const z of zoneDefs) {
+            const cnt = Number(cave.extraPlots?.[z.key]) || 0;
+            const nextCost = Math.round(2500 * Math.pow(1.45, cnt));
+            const secH = document.createElement('div');
+            secH.className = 'tddt-row-between';
+            secH.style.marginTop = '4px';
+            secH.innerHTML = `<strong>${z.title} (${cnt} ô)</strong>`;
+            plotCard.append(secH);
+
+            const grid = document.createElement('div');
+            grid.className = 'tddt-estate-grid';
+            for (let i = 0; i < cnt; i++) {
+              const pt = document.createElement('div');
+              pt.className = 'tddt-plot-tile is-filled';
+              pt.innerHTML = `<div class="tddt-plot-title">${z.slotLabel} #${i + 1}</div><div class="tddt-sub">${z.emptyDesc}</div>`;
+              grid.append(pt);
+            }
+            const addTile = document.createElement('div');
+            addTile.className = 'tddt-plot-tile is-empty';
+            const addInfo = document.createElement('div');
+            addInfo.innerHTML = `<div class="tddt-plot-title">Mở rộng +1 ${z.slotLabel.toLowerCase()}</div><div class="tddt-sub">Giữ vĩnh viễn sang mọi kiếp</div>`;
+            const addFoot = document.createElement('div');
+            addFoot.className = 'tddt-plot-foot';
+            addFoot.append(mkBtn(`Mở (${nextCost.toLocaleString('vi-VN')} LT)`, () => {
+              const r = upgradeCaveZonePlot(meta, run, z.key);
+              commitStateSync(ttApi);
+              ttApi.ui?.toast?.(r.msg);
+              render();
+            }, { kind: 'primary' }));
+            addTile.append(addInfo, addFoot);
+            grid.append(addTile);
+            plotCard.append(grid);
+          }
+          box.append(plotCard);
+        } else {
+          // KHU 3: Nội Các Cửa Tiệm & Lộ trình nâng bậc
+          const shopCard = document.createElement('div');
+          shopCard.className = 'tddt-card';
+          shopCard.append(makeHeading('Nội Các Cửa Tiệm (mở vĩnh viễn qua các kiếp)'));
+          const sGrid = document.createElement('div');
+          sGrid.className = 'tddt-grid-2';
           for (const item of CAVE_SHOP_ITEMS) {
             const owned = !item.repeatable && cave.ownedShopItems.includes(item.id);
-            const row = document.createElement('div');
-            row.className = `tddt-box${owned ? ' is-unlocked' : ''}`;
-            const left = document.createElement('div');
-            left.innerHTML = `<strong>${item.name}</strong><div class="tddt-sub">${item.desc}</div>`;
-            row.append(
-              left,
-              mkBtn(owned ? 'Đã mở' : `Mua (${item.cost.toLocaleString('vi-VN')} LT)`, () => {
-                const r = buyCaveShopItem(meta, run, item.id);
-                try { ttApi.game?.store?.setState?.((s) => ({ ...s })); } catch {}
-                ttApi.ui?.toast?.(r.msg);
-                render();
-              }, { kind: owned ? 'flat' : 'primary', disabled: owned }),
-            );
-            shopCard.append(row);
+            const tile = document.createElement('div');
+            tile.className = `tddt-plot-tile${owned ? ' is-filled is-gold' : ''}`;
+            const info = document.createElement('div');
+            info.innerHTML = `<div class="tddt-plot-title">${item.name}</div><div class="tddt-sub">${item.desc}</div>`;
+            const foot = document.createElement('div');
+            foot.className = 'tddt-plot-foot';
+            foot.append(mkBtn(owned ? 'Đã sở hữu' : `Mua (${item.cost.toLocaleString('vi-VN')} LT)`, () => {
+              const r = buyCaveShopItem(meta, run, item.id);
+              commitStateSync(ttApi);
+              ttApi.ui?.toast?.(r.msg);
+              render();
+            }, { kind: owned ? 'flat' : 'primary', disabled: owned }));
+            tile.append(info, foot);
+            sGrid.append(tile);
           }
+          shopCard.append(sGrid);
 
-          // Lộ trình bậc tiến hóa (khóa cho giai đoạn sau)
           const road = document.createElement('div');
           road.className = 'tddt-sub';
           road.textContent = 'Lộ trình nâng bậc sau này: ' + CAVE_FUTURE_TIERS.map((t) => `${t.name} (${t.req})`).join(' -> ');

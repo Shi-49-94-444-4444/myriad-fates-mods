@@ -308,33 +308,47 @@ __subModQueue.push({
     // 2. Họa sĩ canvas cho mật cảnh Thái Hư Cổ Chiến Trường
     registerSecretRealmPainter(tt);
 
-    // 3. Bảng cân bằng cho cảnh giới tầng 6–8
-    mod.setBalance({
-      'combat.ENEMY_BASE_STAT.6': 36,
-      'combat.ENEMY_BASE_STAT.7': 42,
-      'combat.ENEMY_BASE_STAT.8': 50,
-      'combat.ENEMY_PHYSIQUE.thuong.6': 72,
-      'combat.ENEMY_PHYSIQUE.thuong.7': 95,
-      'combat.ENEMY_PHYSIQUE.thuong.8': 125,
-      'combat.ENEMY_PHYSIQUE.tinh_anh.6': 86,
-      'combat.ENEMY_PHYSIQUE.tinh_anh.7': 112,
-      'combat.ENEMY_PHYSIQUE.tinh_anh.8': 148,
-      'combat.ENEMY_PHYSIQUE.boss.6': 105,
-      'combat.ENEMY_PHYSIQUE.boss.7': 138,
-      'combat.ENEMY_PHYSIQUE.boss.8': 180,
-      'cultivation.DAN_DIEN.6': 24,
-      'cultivation.DAN_DIEN.7': 34,
-      'cultivation.DAN_DIEN.8': 48,
-      'cultivation.QI_SENSE_BY_REALM.6': 1.8,
-      'cultivation.QI_SENSE_BY_REALM.7': 2.1,
-      'cultivation.QI_SENSE_BY_REALM.8': 2.5,
-      'breakthrough.REALM_BREAKTHROUGH_BASE.6': 0.06,
-      'breakthrough.REALM_BREAKTHROUGH_BASE.7': 0.04,
-      'breakthrough.REALM_BREAKTHROUGH_BASE.8': 0.025,
-      'familiar.NPC_SENSE_BY_REALM.6': 36,
-      'familiar.NPC_SENSE_BY_REALM.7': 42,
-      'familiar.NPC_SENSE_BY_REALM.8': 50,
-    });
+    // 3. Bảng cân bằng cho cảnh giới tầng 6–8 (chỉ gọi mod.setBalance khi khóa tầng 6 đã tồn tại sẵn để tránh toast cảnh báo withBalance)
+    const combatBal = tt?.core?.['balance/combat'];
+    const cultBal = tt?.core?.['balance/cultivation'];
+    const btBal = tt?.core?.['balance/breakthrough'];
+    const famBal = tt?.core?.['balance/familiar'];
+    if (combatBal?.ENEMY_BASE_STAT && 6 in combatBal.ENEMY_BASE_STAT) {
+      mod.setBalance({
+        'combat.ENEMY_BASE_STAT.6': 36,
+        'combat.ENEMY_BASE_STAT.7': 42,
+        'combat.ENEMY_BASE_STAT.8': 50,
+        'combat.ENEMY_PHYSIQUE.thuong.6': 72,
+        'combat.ENEMY_PHYSIQUE.thuong.7': 95,
+        'combat.ENEMY_PHYSIQUE.thuong.8': 125,
+        'combat.ENEMY_PHYSIQUE.tinh_anh.6': 86,
+        'combat.ENEMY_PHYSIQUE.tinh_anh.7': 112,
+        'combat.ENEMY_PHYSIQUE.tinh_anh.8': 148,
+        'combat.ENEMY_PHYSIQUE.boss.6': 105,
+        'combat.ENEMY_PHYSIQUE.boss.7': 138,
+        'combat.ENEMY_PHYSIQUE.boss.8': 180,
+        'cultivation.DAN_DIEN.6': 24,
+        'cultivation.DAN_DIEN.7': 34,
+        'cultivation.DAN_DIEN.8': 48,
+        'cultivation.QI_SENSE_BY_REALM.6': 1.8,
+        'cultivation.QI_SENSE_BY_REALM.7': 2.1,
+        'cultivation.QI_SENSE_BY_REALM.8': 2.5,
+        'breakthrough.REALM_BREAKTHROUGH_BASE.6': 0.06,
+        'breakthrough.REALM_BREAKTHROUGH_BASE.7': 0.04,
+        'breakthrough.REALM_BREAKTHROUGH_BASE.8': 0.025,
+        'familiar.NPC_SENSE_BY_REALM.6': 36,
+        'familiar.NPC_SENSE_BY_REALM.7': 42,
+        'familiar.NPC_SENSE_BY_REALM.8': 50,
+      });
+    } else {
+      try {
+        if (Array.isArray(combatBal?.ENEMY_BASE_STAT)) { combatBal.ENEMY_BASE_STAT[6] = 36; combatBal.ENEMY_BASE_STAT[7] = 42; combatBal.ENEMY_BASE_STAT[8] = 50; }
+        if (Array.isArray(cultBal?.DAN_DIEN)) { cultBal.DAN_DIEN[6] = 24; cultBal.DAN_DIEN[7] = 34; cultBal.DAN_DIEN[8] = 48; }
+        if (Array.isArray(cultBal?.QI_SENSE_BY_REALM)) { cultBal.QI_SENSE_BY_REALM[6] = 1.8; cultBal.QI_SENSE_BY_REALM[7] = 2.1; cultBal.QI_SENSE_BY_REALM[8] = 2.5; }
+        if (Array.isArray(btBal?.REALM_BREAKTHROUGH_BASE)) { btBal.REALM_BREAKTHROUGH_BASE[6] = 0.06; btBal.REALM_BREAKTHROUGH_BASE[7] = 0.04; btBal.REALM_BREAKTHROUGH_BASE[8] = 0.025; }
+        if (Array.isArray(famBal?.NPC_SENSE_BY_REALM)) { famBal.NPC_SENSE_BY_REALM[6] = 36; famBal.NPC_SENSE_BY_REALM[7] = 42; famBal.NPC_SENSE_BY_REALM[8] = 50; }
+      } catch {}
+    }
 
     // 4. Đẩy 9 hiểm địa hoang dã / yêu sào lên tầng 6–8
     if (cfg.upgradeZones) {

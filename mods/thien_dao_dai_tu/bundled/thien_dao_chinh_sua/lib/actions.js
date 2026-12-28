@@ -297,7 +297,9 @@ export function installBoot(tt, mod) {
     } else if (op === 'grant_enlightenment') {
       nv.pendingEnlightenment = nv.obstacle?.id || 'sat';
     } else if (op === 'set_realm') {
-      const maxCg = Math.max(5, ((tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6) - 1);
+      const dynRealms = typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function' ? window.__tddtGetDynamicRealms(tt) : null;
+      const coreLen = (tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6;
+      const maxCg = Math.max(5, (dynRealms?.length || coreLen) - 1);
       const cg = Math.max(0, Math.min(maxCg, Math.round(Number(args.canhGioi) || 0)));
       const tcg = cg === 0 ? 0 : Math.max(0, Math.min(3, Math.round(Number(args.tieuCanhGioi) || 0)));
       nv.canhGioi = cg;
@@ -328,7 +330,9 @@ export function installBoot(tt, mod) {
         }
       }
     } else if (op === 'set_grade') {
-      const maxCg = Math.max(5, ((tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6) - 1);
+      const dynRealms = typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function' ? window.__tddtGetDynamicRealms(tt) : null;
+      const coreLen = (tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6;
+      const maxCg = Math.max(5, (dynRealms?.length || coreLen) - 1);
       const cg = Math.max(2, Math.min(maxCg, Math.round(Number(args.canhGioi) || nv.canhGioi)));
       nv.phamChat ??= {};
       nv.phamChat[cg] = args.pham;
@@ -596,7 +600,9 @@ export function installBoot(tt, mod) {
     if (op === 'full_exp') {
       fam.exp = Math.max(fam.exp || 0, 999999);
     } else if (op === 'set_realm') {
-      const maxCg = Math.max(5, ((tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6) - 1);
+      const dynRealms = typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function' ? window.__tddtGetDynamicRealms(tt) : null;
+      const coreLen = (tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6;
+      const maxCg = Math.max(5, (dynRealms?.length || coreLen) - 1);
       fam.realm = Math.max(0, Math.min(maxCg, Math.round(Number(args.realm) || 0)));
       fam.stage = Math.max(0, Math.min(3, Math.round(Number(args.stage) || 0)));
     } else if (op === 'set_aptitude') {
@@ -668,7 +674,9 @@ export function installBoot(tt, mod) {
       npc.danhPhan = args.role;
       npc.namDanhPhan = ctx.run.nam;
     } else if (op === 'set_realm') {
-      const maxCg = Math.max(5, ((tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6) - 1);
+      const dynRealms = typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function' ? window.__tddtGetDynamicRealms(tt) : null;
+      const coreLen = (tt.core?.['kernel/realms']?.CANH_GIOI || tt.core?.['core/kernel/realms']?.CANH_GIOI || tt.core?.['character/canh_gioi']?.CANH_GIOI)?.length || 6;
+      const maxCg = Math.max(5, (dynRealms?.length || coreLen) - 1);
       npc.canhGioi = Math.max(0, Math.min(maxCg, Math.round(Number(args.realm) || 0)));
       npc.tieuCanhGioi = Math.max(0, Math.min(3, Math.round(Number(args.stage) || 0)));
     } else if (op === 'add_lifespan') {

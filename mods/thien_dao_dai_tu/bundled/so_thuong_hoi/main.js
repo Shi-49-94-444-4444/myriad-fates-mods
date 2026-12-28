@@ -139,19 +139,22 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     if (added) syncLayout(hudPhai, bar, group);
   };
 
-  let queued = false;
-  const schedule = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      inject();
-    });
-  };
-
-  const obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
-  inject();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtBus.onDom(`nav:${id}`, inject);
+  } else {
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        inject();
+      });
+    };
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+    inject();
+  }
 }
 
 __subModQueue.push({
@@ -670,15 +673,23 @@ __subModQueue.push({
         });
       };
 
-      const obs = new MutationObserver(() => {
+      const runTileTick = () => {
         if (document.documentElement.classList.contains('kmsl-modal-open')) return;
         if (!document.querySelector('.ui-trade, .bnv-tui, .bnv-tieu-de-tui-nut')) return;
         scheduleTileSync(false);
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      tt.subscribe(() => {
-        if (document.querySelector('.ui-trade, .bnv-tui')) scheduleTileSync(false);
-      });
+      };
+      if (typeof window !== 'undefined' && window.__tddtBus) {
+        window.__tddtBus.onDom('sth:tiles', runTileTick, { pauseOnModal: true });
+        window.__tddtBus.onState('sth:tiles', () => {
+          if (document.querySelector('.ui-trade, .bnv-tui')) scheduleTileSync(false);
+        });
+      } else {
+        const obs = new MutationObserver(runTileTick);
+        obs.observe(document.body, { childList: true, subtree: true });
+        tt.subscribe(() => {
+          if (document.querySelector('.ui-trade, .bnv-tui')) scheduleTileSync(false);
+        });
+      }
       uiListeners.add(() => scheduleTileSync(true));
       scheduleTileSync(true);
     }

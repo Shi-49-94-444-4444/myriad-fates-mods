@@ -149,14 +149,18 @@ __subModQueue.push({
         };
         tabBar.append(btn);
       };
-      let queued = false;
-      const obs = new MutationObserver(() => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => { queued = false; inject(); });
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      inject();
+      if (typeof window !== 'undefined' && window.__tddtBus) {
+        window.__tddtBus.onDom('gtbn:relBtn', inject, { pauseOnModal: true });
+      } else {
+        let queued = false;
+        const obs = new MutationObserver(() => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => { queued = false; inject(); });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        inject();
+      }
     }
   },
 });

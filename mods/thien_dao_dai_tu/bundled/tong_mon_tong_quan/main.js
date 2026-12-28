@@ -116,19 +116,22 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     if (added) syncLayout(hudPhai, bar, group);
   };
 
-  let queued = false;
-  const schedule = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      inject();
-    });
-  };
-
-  const obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
-  inject();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtBus.onDom(`nav:${id}`, inject);
+  } else {
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        inject();
+      });
+    };
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+    inject();
+  }
 }
 
 __subModQueue.push({
@@ -259,14 +262,18 @@ __subModQueue.push({
         if (helpBtn) bar.insertBefore(btn, helpBtn);
         else bar.append(btn);
       };
-      let queued = false;
-      const obs = new MutationObserver(() => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => { queued = false; inject(); });
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      inject();
+      if (typeof window !== 'undefined' && window.__tddtBus) {
+        window.__tddtBus.onDom('tmtq:kmBtn', inject, { pauseOnModal: true });
+      } else {
+        let queued = false;
+        const obs = new MutationObserver(() => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => { queued = false; inject(); });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        inject();
+      }
     }
 
     // 4. Gắn ngay trong khung Vào Tông Môn của chính mình (placeInfo)

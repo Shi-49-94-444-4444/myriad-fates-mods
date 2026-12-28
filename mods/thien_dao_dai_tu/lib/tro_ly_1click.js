@@ -1,7 +1,7 @@
 // Trợ Lý Toàn Năng 1-Click (Động phủ / Sơn trang + Tông môn / Gia tộc)
 // & Gợi Ý Theo Ngữ Cảnh Đúng Cảnh Giới Hiện Tại (kèm nút Tìm)
 
-import { getDynamicRealms, realmNameOf } from './runtime_bus.js';
+import { getDynamicRealms, realmNameOf, commitStateSync } from './runtime_bus.js';
 
 /**
  * Chọn phương án Nghị sự tối ưu nhất theo mục tiêu ưu tiên (`phat_trien`, `linh_thach`, `an_toan`).
@@ -80,7 +80,7 @@ export function runOneClickDongPhu(tt) {
     } catch {}
   }
 
-  try { tt.game?.store?.setState?.((s) => ({ ...s })); } catch {}
+  commitStateSync(tt);
 
   if (!actions.length) {
     return { ok: true, actions, msg: 'Động phủ hiện không có luống chín hay sản vật chờ thu.' };
@@ -131,7 +131,7 @@ export function runOneClickAdmin(tt, { focus = 'phat_trien', clan = false } = {}
     }
   } catch {}
 
-  try { tt.game?.store?.setState?.((s) => ({ ...s })); } catch {}
+  commitStateSync(tt);
 
   return {
     ok: true,

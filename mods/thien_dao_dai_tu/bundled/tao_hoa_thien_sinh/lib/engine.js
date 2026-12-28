@@ -138,7 +138,7 @@ export function buildMergedTheChat(content, primaryId, extraIds, customKhuonId) 
 // Đồng bộ dữ liệu Đa Thể Chất từ run.modData sang thuộc tính tạm trên run.nhanVat (để theChatCua đọc nhanh 0 chi phí)
 export function syncRunMultiTheChat(run) {
   if (!run?.nhanVat) return;
-  const saved = run.modData?.[MOD_ID];
+  const saved = run.modData?.[MOD_ID] || run.modData?.thien_dao_dai_tu?.thts;
   if (!saved) return;
   const nv = run.nhanVat;
   if (Array.isArray(saved.extraTheChat) && saved.extraTheChat.length) {
@@ -482,8 +482,9 @@ export function installBootPatches(tt, mod) {
       if (cfg.duongTu) nv.path = cfg.duongTu;
       if (cfg.linhThachThem > 0) nv.linhThach = (nv.linhThach || 0) + Math.round(cfg.linhThachThem);
 
-      // Cảnh giới khởi đầu (nếu > Phàm nhân; tự nhận diện thêm cảnh giới từ mod mở rộng)
-      const maxCg = Math.max(5, (tt.core?.['kernel/realms']?.CANH_GIOI?.length || 6) - 1);
+      // Cảnh giới khởi đầu (nếu > Phàm nhân; tự nhận diện mọi cảnh giới từ mod mở rộng như Hồng Trần Tiên / Thái Hư)
+      const dynRealms = typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function' ? window.__tddtGetDynamicRealms(tt) : null;
+      const maxCg = Math.max(5, ((dynRealms?.length || tt.core?.['kernel/realms']?.CANH_GIOI?.length) || 6) - 1);
       const startRealm = Math.max(0, Math.min(maxCg, Math.round(Number(cfg.canhGioiKhoiDau) || 0)));
       if (startRealm > 0) {
         nv.canhGioi = startRealm;

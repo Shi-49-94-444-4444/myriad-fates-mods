@@ -64,10 +64,37 @@ function resolveNavigableSlot(world, candidates) {
 }
 
 function getRealmName(tt, idx) {
+  if (typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function') {
+    const dyn = window.__tddtGetDynamicRealms(tt);
+    if (Array.isArray(dyn) && dyn[idx]?.ten) return dyn[idx].ten;
+  }
   const list = tt?.core?.['kernel/realms']?.CANH_GIOI;
   if (Array.isArray(list) && list[idx]?.ten) return list[idx].ten;
   const fallback = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Hợp Thể', 'Đại Thừa'];
   return fallback[idx] || `Cảnh giới ${idx}`;
+}
+
+function resolveFactionName(tt, run, world, key, st) {
+  if (!key) return '';
+  try {
+    const fn = tt?.core?.['world/faction_name']?.factionDisplayName || tt?.core?.['core/world/faction_name']?.factionDisplayName;
+    if (typeof fn === 'function') {
+      const n = fn(run, key) || fn(key, run);
+      if (n && typeof n === 'string' && n !== key && !/^new:\d+$/i.test(n)) return n;
+    }
+  } catch {}
+  if (st?.ten) return st.ten;
+  if (st?.name) return st.name;
+  const fromRun = run?.customFactions?.[key]?.ten || run?.factions?.[key]?.ten || run?.theLuc?.[key]?.ten || run?.admin?.[key]?.ten;
+  if (fromRun) return fromRun;
+  const placeName = safePlaceName(world, key, '');
+  if (placeName && placeName !== key && !/^new:\d+$/i.test(placeName)) return placeName;
+  if (String(key).startsWith('new:')) {
+    const ho = run?.nhanVat?.ho || (run?.nhanVat?.ten || '').trim().split(/\s+/)[0] || '';
+    if (st?.kind === 'clan' && ho) return `${ho} gia`;
+    return st?.kind === 'clan' ? 'Gia tộc tự lập' : 'Tông môn tự lập';
+  }
+  return key;
 }
 
 function loadAllLogs() {
@@ -136,7 +163,7 @@ export function inspectSectStatus(tt) {
     treasury = typeof st.treasury === 'number' ? Math.round(st.treasury) : null;
     openMattersCount = Array.isArray(st.matters) ? st.matters.length : 0;
     roleLabel = st.role === 'ancestor' ? 'Thái thượng lão tổ' : st.kind === 'clan' ? 'Tộc trưởng' : 'Chưởng môn';
-    sectName = safePlaceName(world, sectKey, sectKey);
+    sectName = resolveFactionName(tt, run, world, sectKey, st);
   }
 
   if (tm?.slot) {

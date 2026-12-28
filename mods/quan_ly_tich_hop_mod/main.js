@@ -208,36 +208,34 @@ function makeToggleRow(label, desc, checked, onChange) {
       syncMainBadgesAndDom();
     };
 
-    // 1. Đẩy mọi bảng / thanh thông báo nổi của mod ngoài (như Trợ Lý Mèo `.htt-win`, `.htt-phieu-chet`, `.htt-giat`, hay mọi khối fixed/absolute đè góc phải trên) xuống dưới thanh 5 nút mod để không bao giờ bị đè che!
+    // 1. Đẩy mọi bảng / thanh thông báo nổi của mod ngoài (Trợ Lý Mèo `.htt-win`, `.htt-phieu-chet`, `.htt-giat`...) xuống dưới hàng 5 nút mod mà KHÔNG gây forced reflow khi không có hộp nổi!
     const watchedTopWidgets = new WeakSet();
     let adjustingTopWidgets = false;
-    const adjustOverlappingTopWidgets = () => {
+    let lastBodyChildCount = -1;
+    const adjustOverlappingTopWidgets = (forceScan = false) => {
       if (adjustingTopWidgets) return;
       const navGroup = document.querySelector('#hud .hud-phai > .hud-mod-nav-group');
       if (!navGroup || navGroup.classList.contains('is-inline')) return;
+
+      const known = document.querySelectorAll('.htt-win, .htt-phieu-chet, .htt-giat, .hud-error-toast, #hud > .hud-anchor.at-top');
+      const bodyLen = document.body.children.length;
+      if (!forceScan && !known.length && bodyLen === lastBodyChildCount) return;
+      lastBodyChildCount = bodyLen;
+
+      const candidates = new Set([...known]);
+      if (forceScan || bodyLen !== lastBodyChildCount || !known.length) {
+        for (const child of document.body.children) {
+          if (!child || child.id === 'hud' || child.id === 'root' || child.id === 'app') continue;
+          const cl = child.classList;
+          if (cl?.contains('hud-man') || cl?.contains('ui-modal-backdrop') || cl?.contains('mo-dau-goc-man') || cl?.contains('ui-hover-tip') || cl?.contains('tclc-tip') || cl?.contains('htt-tip') || cl?.contains('htt-fab') || cl?.contains('htt-tsn')) continue;
+          if (child.style?.position === 'fixed') candidates.add(child);
+        }
+      }
+      if (!candidates.size) return;
+
       const nr = navGroup.getBoundingClientRect();
       if (nr.height < 8 || nr.width < 20) return;
       const safeTop = Math.ceil(nr.bottom) + 8;
-
-      const candidates = new Set([
-        ...document.querySelectorAll('.htt-win, .htt-phieu-chet, .htt-giat, .hud-error-toast, #hud > .hud-anchor.at-top'),
-      ]);
-      for (const child of document.body.children) {
-        if (!child || child.id === 'hud' || child.id === 'root' || child.id === 'app') continue;
-        if (child.classList?.contains('hud-man') || child.classList?.contains('ui-modal-backdrop') || child.classList?.contains('mo-dau-goc-man')) continue;
-        if (child.classList?.contains('htt-fab') || child.classList?.contains('htt-tsn')) continue;
-        const pos = child.style?.position || getComputedStyle(child).position;
-        if (pos === 'fixed') candidates.add(child);
-      }
-      const hudRoot = document.getElementById('hud');
-      if (hudRoot) {
-        for (const child of hudRoot.children) {
-          if (!child) continue;
-          if (child.classList?.contains('hud-trai') || child.classList?.contains('hud-phai') || child.classList?.contains('hud-giua-khung') || child.classList?.contains('hud-chu-giai') || child.classList?.contains('hud-man')) continue;
-          const pos = child.style?.position || getComputedStyle(child).position;
-          if (pos === 'fixed' || pos === 'absolute') candidates.add(child);
-        }
-      }
 
       adjustingTopWidgets = true;
       try {
@@ -253,12 +251,11 @@ function makeToggleRow(label, desc, checked, onChange) {
               const maxH = Math.max(280, window.innerHeight - safeTop - 16);
               if (r.height > maxH) el.style.height = `${maxH}px`;
             }
-            // Giữ ổn định nếu mod ngoài (ví dụ Trợ Lý Mèo keep()) tự gán lại top cũ ngay sau đó
             if (!watchedTopWidgets.has(el) && typeof MutationObserver === 'function') {
               watchedTopWidgets.add(el);
               const wmo = new MutationObserver(() => {
                 if (!el.isConnected) { wmo.disconnect(); return; }
-                adjustOverlappingTopWidgets();
+                adjustOverlappingTopWidgets(true);
               });
               wmo.observe(el, { attributes: true, attributeFilter: ['style'] });
             }
@@ -462,7 +459,9 @@ function makeToggleRow(label, desc, checked, onChange) {
         h1.textContent = 'Vá xung đột trực tiếp (giữ nguyên mod ngoài để chúng tự cập nhật)';
         card.append(
           h1,
-          makeToggleRow('Ẩn art nhân vật QCBH & xóa cột trống bên trái', 'Giữ nền cuộn giấy đẹp của QCBH nhưng tắt toàn bộ hình lập hội QCBH ở màn Nhân vật, Nhân mạch và thẻ NPC, mở rộng nội dung full cuộn giấy và hiện lại ảnh Chân Dung NPC / Họa Đồ Giám.', prefs.blockQcbhPortraits, (on) => setPref({ blockQcbhPortraits: on, fixQcbhAvatar: on })),
+          makeToggleRow('Ẩn giao diện Nhân vật của QCBH (dùng khung Nhân vật gốc)', 'Tắt riêng khung cuộn giấy cồng kềnh của QCBH ở màn Nhân vật và chuyển cột tab sang hàng ngang gọn nhẹ; vẫn giữ nguyên mọi tính năng khác của QCBH.', prefs.disableQcbhCharUi, (on) => setPref({ disableQcbhCharUi: on })),
+          makeToggleRow('Thu gọn Thuộc tính vừa 1 trang (hết cuộn dọc)', 'Tối ưu khoảng cách dòng và biểu đồ Radar ở thẻ Thuộc tính để nhìn trọn bộ chỉ số trên 1 màn hình không cần lăn chuột.', prefs.compactOnePageStats, (on) => setPref({ compactOnePageStats: on })),
+          makeToggleRow('Ẩn art nhân vật QCBH & xóa cột trống bên trái', 'Giữ nền cuộn giấy của QCBH nhưng tắt toàn bộ lập hội QCBH ở màn Nhân vật, Nhân mạch và thẻ NPC, mở rộng nội dung full khung và trả lại ảnh Chân Dung NPC / Họa Đồ Giám.', prefs.blockQcbhPortraits, (on) => setPref({ blockQcbhPortraits: on, fixQcbhAvatar: on })),
           makeToggleRow('Tắt hiệu ứng mờ nền nặng của QCBH (tăng FPS)', 'Gỡ backdrop-filter: blur(5px) trên màn Nhân vật giúp bỏ hiện tượng slow-motion khi mở tủ đồ/kinh mạch.', prefs.disableQcbhBlur, (on) => setPref({ disableQcbhBlur: on })),
           makeToggleRow('Ẩn thanh nổi Đồng Tu (Vào Đồng Tu · Tổ đội · BXH)', 'Ẩn thanh đen dài của Đồng Tu hay che nút Hộp tin / Động phủ LH. Khi nào cần mở Đồng Tu chỉ cần tắt mục này hoặc bấm nút bên dưới.', prefs.hideDongTuNav, (on) => setPref({ hideDongTuNav: on })),
           makeToggleRow('Chặn đổi bản đồ Nam Việt của Đồng Tu', 'Giữ tên địa danh và bản đồ chuẩn (ưu tiên Sơn Hà Đồ), vẫn giữ phòng Đồng Tu & Bảng xếp hạng.', prefs.blockDongTuVnMap, (on) => setPref({ blockDongTuVnMap: on })),
@@ -917,22 +916,38 @@ function makeToggleRow(label, desc, checked, onChange) {
       refreshCounts();
     };
 
-    // 1 MutationObserver duy nhất nhẹ gọn cho Quản Lý & Tích Hợp Mod
-    let queued = false;
-    const onTick = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
+    // 1 MutationObserver duy nhất nhẹ gọn cho Quản Lý & Tích Hợp Mod — bỏ qua hoàn toàn thay đổi tooltip khi rê chuột & gom nhịp 80ms
+    const isTooltipOnlyMut = (muts) => {
+      if (!Array.isArray(muts) || !muts.length) return false;
+      for (const m of muts) {
+        if (m.type !== 'childList') return false;
+        const nodes = [...m.addedNodes, ...m.removedNodes];
+        for (const nd of nodes) {
+          if (nd.nodeType === 3) continue;
+          const cl = nd.classList;
+          if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip'))) return false;
+        }
+      }
+      return true;
+    };
+    let tickTimer = null;
+    const onTick = (forceScan = false) => {
+      if (tickTimer !== null) return;
+      tickTimer = setTimeout(() => {
+        tickTimer = null;
         injectModsBar();
         syncMainBadgesAndDom();
-      });
+        if (forceScan) adjustOverlappingTopWidgets(true);
+      }, 75);
     };
-    const obs = new MutationObserver(onTick);
+    const obs = new MutationObserver((muts) => {
+      if (isTooltipOnlyMut(muts)) return;
+      onTick(false);
+    });
     obs.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener('resize', onTick);
-    tt.subscribe?.(() => onTick());
-    onTick();
+    window.addEventListener('resize', () => onTick(true));
+    tt.subscribe?.(() => onTick(false));
+    onTick(true);
 
     // Tự động cập nhật chạy ngầm 1 lần mỗi phiên nếu đang bật
     if (isAutoUpdateEnabled() && typeof sessionStorage !== 'undefined') {

@@ -65,10 +65,13 @@ function shouldApplySource(source, cfg) {
 }
 
 let liveCfg = readOptionsFromMod({});
+let activeModId = MOD_ID;
+const isOwnVariantMod = (m) => m === MOD_ID || m === activeModId || m === 'thien_dao_dai_tu';
 
 __subModQueue.push({
   id: MOD_ID,
   boot(tt, mod) {
+    if (mod?.id) activeModId = mod.id;
     liveCfg = loadLiveConfig(mod.options);
 
     // 1. Móc nhận vật phẩm: khắc Linh Vận lên công pháp / pháp khí mới nhận
@@ -85,7 +88,7 @@ __subModQueue.push({
       if (baseItem.pham_cap === 8) return;
 
       // Bảo vệ ngưỡng trần 2000 biến thể / kiếp của engine
-      const ownedCount = Object.values(ctx.run?.itemVariants || {}).filter((v) => v?.mod === MOD_ID).length;
+      const ownedCount = Object.values(ctx.run?.itemVariants || {}).filter((v) => isOwnVariantMod(v?.mod)).length;
       if (ownedCount >= MAX_SAFE_VARIANTS) return;
 
       const chance = Math.max(0, Math.min(1, (Number(liveCfg.rate) || 0) / 100));
@@ -118,7 +121,7 @@ __subModQueue.push({
       const variants = ctx.run?.itemVariants;
       if (!variants) return;
       for (const [vid, rec] of Object.entries(variants)) {
-        if (rec?.mod !== MOD_ID) continue;
+        if (!isOwnVariantMod(rec?.mod)) continue;
         try {
           h.removeItemVariant(vid);
         } catch {
@@ -164,6 +167,7 @@ __subModQueue.push({
   },
 
   ready(tt, mod) {
+    if (mod?.id) activeModId = mod.id;
     mod.ui.addPanel({
       id: 'linh_van_panel',
       title: 'Khắc ấn & Thống kê',
@@ -188,7 +192,7 @@ function countOwnedByTier(tt) {
   if (!run?.itemVariants) return counts;
   const tui = run.nhanVat?.tuiDo || {};
   for (const [vid, rec] of Object.entries(run.itemVariants)) {
-    if (rec?.mod !== MOD_ID) continue;
+    if (!isOwnVariantMod(rec?.mod)) continue;
     const item = tt.content?.items?.get?.(vid);
     const meta = detectVariantMeta(item);
     if (!meta) continue;

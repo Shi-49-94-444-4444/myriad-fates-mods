@@ -1,6 +1,6 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.7
+version: 1.0.8
 api_version: 1
 game_version: "0.3.5n"
 author: Shi
@@ -28,6 +28,16 @@ options:
       - { value: "son_ha_original", label: "Giữ màu Sơn Hà Đồ 100%" }
       - { value: "soft_dim", label: "Dịu mắt 88%" }
       - { value: "night_tint", label: "Đêm dịu 76%" }
+  - key: disable_qcbh_char_ui
+    label: Ẩn giao diện Nhân vật của QCBH (dùng khung Nhân vật gốc)
+    hint: Tắt riêng cuộn giấy Nhân vật cồng kềnh của QCBH để chuyển về khung phẳng gọn nhẹ, vẫn giữ mọi tính năng khác của QCBH.
+    type: bool
+    default: false
+  - key: compact_one_page_stats
+    label: Thu gọn thẻ Thuộc tính vừa 1 trang (hết cuộn dọc)
+    hint: Giảm khoảng thừa và chiều cao biểu đồ Radar ở màn Thuộc tính để xem trọn chỉ số trong 1 trang duy nhất.
+    type: bool
+    default: true
   - key: block_qcbh_portraits
     label: Ẩn art nhân vật QCBH & xóa cột trống bên trái
     hint: Giữ nền cuộn giấy đẹp của QCBH nhưng tắt toàn bộ lập hội QCBH, mở rộng nội dung full khung và trả lại ảnh Chân Dung NPC / Họa Đồ Giám ở Nhân mạch.

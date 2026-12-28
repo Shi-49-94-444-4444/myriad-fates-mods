@@ -103,14 +103,18 @@ __subModQueue.push({
         }
       };
 
-      let queued = false;
-      const obs = new MutationObserver(() => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => { queued = false; inject(); });
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      inject();
+      if (typeof window !== 'undefined' && window.__tddtBus) {
+        window.__tddtBus.onDom('kmsl:kmBtns', inject, { pauseOnModal: true });
+      } else {
+        let queued = false;
+        const obs = new MutationObserver(() => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => { queued = false; inject(); });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        inject();
+      }
     }
   },
 });

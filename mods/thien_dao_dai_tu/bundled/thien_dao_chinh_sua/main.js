@@ -20,6 +20,10 @@ import { installBoot } from './lib/actions.js';
 
 const BASE_CANH_GIOI = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần'];
 function getRealmNames(tt) {
+  if (typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function') {
+    const dyn = window.__tddtGetDynamicRealms(tt);
+    if (Array.isArray(dyn) && dyn.length >= 6) return dyn.map((r) => r.ten);
+  }
   const list = tt?.core?.['kernel/realms']?.CANH_GIOI || tt?.core?.['core/kernel/realms']?.CANH_GIOI || tt?.core?.['character/canh_gioi']?.CANH_GIOI;
   if (Array.isArray(list) && list.length >= 6) {
     return list.map((r, i) => (typeof r?.ten === 'string' && r.ten) || BASE_CANH_GIOI[i] || `Cảnh giới ${i}`);
@@ -201,29 +205,35 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     if (added) syncLayout(hudPhai, bar, group);
   };
 
-  let queued = false;
-  const schedule = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      inject();
-    });
-  };
-
-  const obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
-  inject();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtBus.onDom(`nav:${id}`, inject);
+  } else {
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        inject();
+      });
+    };
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+    inject();
+  }
 }
 
 let lastSeed = null;
+let activeModId = MOD_ID;
 
 __subModQueue.push({
   id: MOD_ID,
   boot(tt, mod) {
+    if (mod?.id) activeModId = mod.id;
     installBoot(tt, mod);
   },
   ready(tt, mod) {
+    if (mod?.id) activeModId = mod.id;
     const syncWithRun = () => {
       try {
         const run = tt.state()?.run;
@@ -344,14 +354,18 @@ __subModQueue.push({
         };
         gonBtn.parentElement.insertBefore(btn, gonBtn);
       };
-      let queued = false;
-      const obs = new MutationObserver(() => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => { queued = false; inject(); });
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      inject();
+      if (typeof window !== 'undefined' && window.__tddtBus) {
+        window.__tddtBus.onDom('tdcs:charBtn', inject, { pauseOnModal: true });
+      } else {
+        let queued = false;
+        const obs = new MutationObserver(() => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => { queued = false; inject(); });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        inject();
+      }
     }
 
     // Gắn nút chỉnh nhanh ngay trên thẻ chi tiết NPC (màn Nhân mạch & nơi chốn)
@@ -382,7 +396,7 @@ __subModQueue.push({
 
 function callAct(tt, name, args, okMsg) {
   try {
-    tt.game.modAction(MOD_ID, name, args || {});
+    tt.game.modAction(activeModId, name, args || {});
     if (okMsg) tt.ui.toast(okMsg);
     return true;
   } catch (e) {

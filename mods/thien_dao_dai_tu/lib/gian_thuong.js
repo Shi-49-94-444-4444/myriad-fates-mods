@@ -1,5 +1,6 @@
 // 4 Chế Độ Gian Thương + Tính Giá Bán Lô Thực Tế + Auto Bán / Dọn Kho 1-Click Kiểu B
 // Khớp chính xác công thức `core/world/phong_tho` (giaBan, daBanTai) & `core/encounter/shop/trade` (shopSell) của 0.3.5n
+import { commitStateSync } from './runtime_bus.js';
 
 export const KEY_GT_CFG = 'mod:thien_dao_dai_tu:gian_thuong';
 
@@ -251,9 +252,7 @@ export function executeRemoteAutoSell(tt, preview) {
     soldQty += take;
   }
   nv.linhThach = (Number(nv.linhThach) || 0) + earned;
-  try {
-    tt.game?.store?.setState?.((s) => ({ ...s }));
-  } catch {}
+  commitStateSync(tt);
   return {
     ok: true,
     soldQty,

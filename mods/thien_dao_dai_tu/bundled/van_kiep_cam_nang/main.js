@@ -154,19 +154,22 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
     if (added) syncLayout(hudPhai, bar, group);
   };
 
-  let queued = false;
-  const schedule = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      inject();
-    });
-  };
-
-  const obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
-  inject();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtBus.onDom(`nav:${id}`, inject);
+  } else {
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        inject();
+      });
+    };
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+    inject();
+  }
 }
 
 function stripVi(s) {
@@ -286,6 +289,95 @@ function attachContextualObserver(tt, openHandbook) {
     return bar;
   };
 
+  const detectCraftBannerText = (craftPane) => {
+    const dlg = craftPane.closest('.ui-modal, .hud-popup, [role="dialog"]') || craftPane.parentElement;
+    const headTxt = (dlg?.querySelector('h1, h2, .ui-modal-title, .ui-tabs [aria-selected="true"]')?.textContent || '').toLowerCase();
+    const hoaTxt = (craftPane.querySelector('.lc-hoa, .lc-dd-hoa')?.textContent || '').toLowerCase();
+    if (headTxt.includes('chế phù') || headTxt.includes('phù') || hoaTxt.includes('vẽ') || hoaTxt.includes('bút')) {
+      return 'Xem tỉ lệ thành công, phản phệ và hạng Thượng theo 3 mức vẽ phù';
+    }
+    if (headTxt.includes('trận') || hoaTxt.includes('khắc trận') || hoaTxt.includes('bày trận')) {
+      return 'Xem tỉ lệ thành công, hỏng trận và hạng Thượng theo 3 mức khắc trận';
+    }
+    if (headTxt.includes('luyện bảo') || headTxt.includes('luyện khí')) {
+      return 'Xem tỉ lệ thành công, hỏng nặng và hạng Thượng theo 3 mức rèn lửa';
+    }
+    return 'Xem tỉ lệ thành công, hỏng nặng và hạng Thượng theo 3 mức lửa';
+  };
+
+  const attachBestCatalystBtn = (craftPane) => {
+    const dl = craftPane.querySelector('.lc-lieu');
+    if (!dl) return;
+    const dts = [...dl.querySelectorAll('dt')];
+    const danDt = dts.find((d) => (d.textContent || '').trim().toLowerCase().includes('dẫn dược'));
+    if (!danDt) return;
+    const dd = danDt.nextElementSibling;
+    if (!dd || dd.tagName !== 'DD') return;
+    const selBtn = dd.querySelector('button.ui-select');
+    if (!selBtn) {
+      dd.querySelector('.vkcn-auto-dan-btn')?.remove();
+      return;
+    }
+    if (dd.querySelector('.vkcn-auto-dan-btn')) return;
+
+    dd.style.display = 'flex';
+    dd.style.alignItems = 'center';
+    dd.style.gap = '6px';
+    dd.style.flexWrap = 'wrap';
+    selBtn.style.flex = '1 1 160px';
+
+    const autoBtn = document.createElement('button');
+    autoBtn.type = 'button';
+    autoBtn.className = 'btn-act btn-flat btn-xs vkcn-auto-dan-btn';
+    autoBtn.textContent = 'Chọn hợp nhất';
+    autoBtn.title = 'Tự quét túi và chọn dẫn dược cùng hệ (giảm hỏng) hoặc tương sinh (tăng ra hạng Trung), bỏ qua đồ khắc hệ';
+    autoBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      // Mở danh sách thả xuống gốc của game rồi chọn đúng mục tối ưu nhất theo nhãn quan hệ thật của 0.3.5n
+      selBtn.click();
+      requestAnimationFrame(() => {
+        const menus = [...document.querySelectorAll('.ui-select-menu, .ui-popup [role="listbox"], [role="listbox"]')];
+        const menu = menus[menus.length - 1];
+        if (!menu) return;
+        const opts = [...menu.querySelectorAll('[role="option"], button')];
+        if (!opts.length) return;
+
+        let bestEl = null;
+        let bestScore = -999;
+        let noneEl = null;
+        for (const opt of opts) {
+          const tx = (opt.textContent || '').trim();
+          const low = tx.toLowerCase();
+          if (low.includes('không dùng') || tx === '—' || !tx) {
+            noneEl = opt;
+            continue;
+          }
+          if (low.includes('khắc hệ') || low.includes('không có tác dụng')) continue;
+          let score = 0;
+          if (low.includes('cùng hệ')) score = 100;
+          else if (low.includes('hạng hạ thành trung') || low.includes('tương sinh') || low.includes('hợp hệ')) score = 60;
+          else score = 10;
+          if (score > bestScore) {
+            bestScore = score;
+            bestEl = opt;
+          }
+        }
+        if (bestEl && bestScore > 0) {
+          const pickedLabel = (bestEl.textContent || '').trim();
+          bestEl.click();
+          tt.ui?.toast?.(`Đã chọn dẫn dược hợp nhất: ${pickedLabel}`);
+        } else if (noneEl) {
+          noneEl.click();
+          tt.ui?.toast?.('Không có dẫn dược hợp hệ trong túi — giữ "không dùng" để tránh tăng tỉ lệ hỏng.');
+        } else {
+          selBtn.click();
+          tt.ui?.toast?.('Trong túi hiện không có dẫn dược hợp hệ cho món này.');
+        }
+      });
+    };
+    dd.append(autoBtn);
+  };
+
   const scan = () => {
     const craftPane = document.querySelector('.lc-than');
     const dpAnchor = document.querySelector('.dp-tabs, .dp-nguon');
@@ -295,10 +387,18 @@ function attachContextualObserver(tt, openHandbook) {
 
     const alerts = collectAlerts(tt, alertCfg);
 
-    // 1. Màn Luyện chế (.lc-than)
-    if (craftPane && craftPane.parentElement && !craftPane.parentElement.querySelector(`.${MARK}`)) {
-      const bar = makeBanner('Xem tỉ lệ thành công, hỏng nặng và hạng Thượng theo 3 mức lửa', 'Tính %', 'tinh_pct');
-      craftPane.parentElement.insertBefore(bar, craftPane);
+    // 1. Màn Luyện chế (.lc-than) — tự đổi câu theo đúng nghề (không báo "lửa" ở Chế phù / Trận pháp) + nút Chọn hợp nhất cho Dẫn dược
+    if (craftPane && craftPane.parentElement) {
+      const wantLabel = detectCraftBannerText(craftPane);
+      const existing = craftPane.parentElement.querySelector(`.${MARK}`);
+      if (!existing) {
+        const bar = makeBanner(wantLabel, 'Tính %', 'tinh_pct');
+        craftPane.parentElement.insertBefore(bar, craftPane);
+      } else {
+        const span = existing.querySelector('span');
+        if (span && span.textContent !== wantLabel) span.textContent = wantLabel;
+      }
+      attachBestCatalystBtn(craftPane);
     }
 
     // 2. Màn Đột phá (.dp-tabs / .dp-nguon — bỏ qua nếu đang nằm bên trong màn Luyện chế .lc-than)
@@ -322,16 +422,20 @@ function attachContextualObserver(tt, openHandbook) {
     }
   };
 
-  let queued = false;
-  const obs = new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      scan();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtBus.onDom('vkcn:ctx', scan, { pauseOnModal: true });
+  } else {
+    let queued = false;
+    const obs = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        scan();
+      });
     });
-  });
-  obs.observe(document.body, { childList: true, subtree: true });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
 }
 
 function mountHandbookPanel(el, tt) {

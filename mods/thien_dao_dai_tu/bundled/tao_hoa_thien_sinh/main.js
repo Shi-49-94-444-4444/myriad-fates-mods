@@ -136,17 +136,21 @@ function attachScreenButtonObserver(openWideModal) {
     }
   };
 
-  let scheduled = false;
-  const obs = new MutationObserver(() => {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      tryInject();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtBus.onDom('thts:startBtn', tryInject);
+  } else {
+    let scheduled = false;
+    const obs = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        tryInject();
+      });
     });
-  });
-  obs.observe(document.body, { childList: true, subtree: true });
-  tryInject();
+    obs.observe(document.body, { childList: true, subtree: true });
+    tryInject();
+  }
 }
 
 // =========================================================================

@@ -78,10 +78,10 @@ export const runtime = {
   baseBal: null,
 };
 
-// Đọc cấu hình hiệu lực của kiếp hiện tại (ưu tiên cấu hình riêng lưu trong save nếu có, fallback về mặc định toàn cục)
+// Đọc cấu hình hiệu lực của kiếp hiện tại (ưu tiên cấu hình riêng lưu trong save nếu có, hỗ trợ cả khóa gộp thien_dao_dai_tu lẫn khóa độc lập)
 export function resolveActiveSettings(run) {
   const globalCfg = loadGlobalSettings();
-  const savedInRun = run?.modData?.[MOD_ID]?.cfg;
+  const savedInRun = run?.modData?.thien_dao_dai_tu?.cfg || run?.modData?.[MOD_ID]?.cfg;
   if (savedInRun && typeof savedInRun === 'object') {
     return { ...globalCfg, ...savedInRun };
   }

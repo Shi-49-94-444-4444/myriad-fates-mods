@@ -130,6 +130,22 @@ export function getDynamicRealms(tt) {
           if (Number.isInteger(cg) && cg > maxIdx && cg <= 60) maxIdx = cg;
         }
       }
+      const enemiesMap = tt.content?.enemies;
+      if (enemiesMap && typeof enemiesMap.values === 'function') {
+        for (const en of enemiesMap.values()) {
+          const cg = Number(en?.canh_gioi ?? en?.realm);
+          if (Number.isInteger(cg) && cg > maxIdx && cg <= 60) maxIdx = cg;
+        }
+      }
+      const run = tt.state?.()?.run;
+      const nvCg = Number(run?.nhanVat?.canhGioi);
+      if (Number.isInteger(nvCg) && nvCg > maxIdx && nvCg <= 60) maxIdx = nvCg;
+      if (run?.npc && typeof run.npc === 'object') {
+        for (const n of Object.values(run.npc)) {
+          const cg = Number(n?.canhGioi);
+          if (Number.isInteger(cg) && cg > maxIdx && cg <= 60) maxIdx = cg;
+        }
+      }
     } catch {}
   }
 
@@ -151,6 +167,32 @@ export function getDynamicRealms(tt) {
     });
   }
   return out;
+}
+
+/**
+ * Đồng bộ tức thì cả HUD trái (#hud .hud-trai), Nhân vật và Túi đồ sau các thao tác sửa trực tiếp
+ * (nhân bản nông run / nhanVat / tuiDo / meta để mọi selector Zustand của 0.3.5n đều nhận thay đổi ngay lập tức).
+ */
+export function commitStateSync(tt) {
+  try {
+    tt?.game?.store?.setState?.((s) => {
+      if (!s || typeof s !== 'object') return s;
+      const next = { ...s };
+      if (s.run && typeof s.run === 'object') {
+        const nextNv = s.run.nhanVat && typeof s.run.nhanVat === 'object'
+          ? {
+              ...s.run.nhanVat,
+              tuiDo: s.run.nhanVat.tuiDo ? { ...s.run.nhanVat.tuiDo } : s.run.nhanVat.tuiDo,
+            }
+          : s.run.nhanVat;
+        next.run = { ...s.run, nhanVat: nextNv };
+      }
+      if (s.meta && typeof s.meta === 'object') {
+        next.meta = { ...s.meta };
+      }
+      return next;
+    });
+  } catch {}
 }
 
 export function realmNameOf(tt, realmIdx) {
@@ -205,19 +247,37 @@ export function hasExternalRealmMod(tt) {
   return false;
 }
 
+function isPureTooltipMutation(mutations) {
+  if (!Array.isArray(mutations) || !mutations.length) return false;
+  for (const m of mutations) {
+    if (m.type !== 'childList') return false;
+    const nodes = [...m.addedNodes, ...m.removedNodes];
+    if (!nodes.length) continue;
+    for (const nd of nodes) {
+      if (nd.nodeType === 3) continue;
+      const cl = nd.classList;
+      if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip'))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /**
- * Tạo 1 bộ điều phối DOM + State duy nhất cho toàn bộ Thiên Đạo Đại Tu (thay 16 MutationObserver + 15 tt.subscribe).
+ * Tạo 1 bộ điều phối DOM + State duy nhất cho toàn bộ Thiên Đạo Đại Tu (thay 12+ MutationObserver rời rạc).
+ * Bỏ qua các thay đổi thuần tooltip khi rê chuột và gom nhịp gọn ở 60ms để mở Nhân vật / Chỉnh sửa mượt mà.
  */
 export function createRuntimeBus(tt) {
   const domHandlers = new Map();
   const stateHandlers = new Map();
-  let domQueued = false;
+  let domTimer = null;
   let stateTimer = null;
   let obs = null;
   let unsub = null;
 
   const flushDom = () => {
-    domQueued = false;
+    domTimer = null;
     const modalPaused = typeof document !== 'undefined' && document.documentElement.classList.contains('kmsl-modal-open');
     for (const entry of domHandlers.values()) {
       if (modalPaused && entry.pauseOnModal) continue;
@@ -226,10 +286,8 @@ export function createRuntimeBus(tt) {
   };
 
   const scheduleDom = () => {
-    if (domQueued) return;
-    domQueued = true;
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flushDom);
-    else setTimeout(flushDom, 16);
+    if (domTimer !== null) return;
+    domTimer = setTimeout(flushDom, 55);
   };
 
   const flushState = () => {
@@ -241,12 +299,13 @@ export function createRuntimeBus(tt) {
 
   const scheduleState = () => {
     if (stateTimer !== null) return;
-    stateTimer = setTimeout(flushState, 90);
+    stateTimer = setTimeout(flushState, 110);
   };
 
   if (typeof document !== 'undefined' && document.body && typeof MutationObserver !== 'undefined') {
-    obs = new MutationObserver(() => {
+    obs = new MutationObserver((mutations) => {
       if (!domHandlers.size) return;
+      if (isPureTooltipMutation(mutations)) return;
       scheduleDom();
     });
     obs.observe(document.body, { childList: true, subtree: true });
@@ -259,7 +318,7 @@ export function createRuntimeBus(tt) {
     });
   }
 
-  return {
+  const bus = {
     onDom(key, fn, { pauseOnModal = false, immediate = true } = {}) {
       domHandlers.set(key, { fn, pauseOnModal });
       if (immediate) scheduleDom();
@@ -274,9 +333,17 @@ export function createRuntimeBus(tt) {
     destroy() {
       try { obs?.disconnect(); } catch {}
       try { unsub?.(); } catch {}
+      if (domTimer !== null) clearTimeout(domTimer);
       if (stateTimer !== null) clearTimeout(stateTimer);
       domHandlers.clear();
       stateHandlers.clear();
     },
   };
+
+  if (typeof window !== 'undefined') {
+    window.__tddtBus = bus;
+    window.__tddtGetDynamicRealms = getDynamicRealms;
+    window.__tddtCommitStateSync = commitStateSync;
+  }
+  return bus;
 }

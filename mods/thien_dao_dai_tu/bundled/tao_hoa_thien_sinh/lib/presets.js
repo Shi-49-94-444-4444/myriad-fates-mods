@@ -34,6 +34,10 @@ export const CANH_GIOI_TEN = [
 ];
 
 export function getRealmNames(tt) {
+  if (typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function') {
+    const dyn = window.__tddtGetDynamicRealms(tt);
+    if (Array.isArray(dyn) && dyn.length >= 6) return dyn.map((r) => r.ten);
+  }
   const list = tt?.core?.['kernel/realms']?.CANH_GIOI;
   if (Array.isArray(list) && list.length >= 6) {
     return list.map((r, i) => (typeof r?.ten === 'string' && r.ten) || CANH_GIOI_TEN[i] || `Cảnh giới ${i}`);
