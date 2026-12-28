@@ -76,38 +76,179 @@ export function syncQlthPrefsFromModOptions(modOptions) {
   return loadQlthPrefs();
 }
 
+export const GAME_MODS_CFG_KEY = 'tu-tien:mods';
+
+export function readGameModsConfig() {
+  try {
+    if (typeof localStorage === 'undefined') return { order: [], enabled: {}, options: {} };
+    const raw = JSON.parse(localStorage.getItem(GAME_MODS_CFG_KEY) || 'null');
+    return {
+      order: Array.isArray(raw?.order) ? raw.order.filter((x) => typeof x === 'string') : [],
+      enabled: raw?.enabled && typeof raw.enabled === 'object' ? { ...raw.enabled } : {},
+      options: raw?.options && typeof raw.options === 'object' ? { ...raw.options } : {},
+    };
+  } catch {
+    return { order: [], enabled: {}, options: {} };
+  }
+}
+
+export function writeGameModsOrder(nextOrder) {
+  const cfg = readGameModsConfig();
+  cfg.order = Array.isArray(nextOrder) ? [...new Set(nextOrder.filter((x) => typeof x === 'string' && x))] : [];
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(GAME_MODS_CFG_KEY, JSON.stringify(cfg));
+  }
+  return cfg;
+}
+
 /**
- * Kiểm tra thứ tự nạp mod thực tế theo quy tắc `0.3.5n` ("Mod nạp sau thắng" -> ưu tiên cao hơn nằm DƯỚI):
- * - Chân dung: Quỷ Cốc Dị Dung (trên) -> Vạn Kiếp Họa Đồ Giám (giữa) -> Chân Dung NPC Ngẫu Nhiên (dưới)
- * - Bản đồ / Tích hợp: Đồng Tu -> Sơn Hà Đồ -> Trợ Lý Mèo -> Độc Hành -> Hồng Trần Tiên -> Thiên Đạo Đại Tu -> Quản Lý & Tích Hợp Mod (cuối cùng!)
+ * Xếp tầng ưu tiên chuẩn cho `0.3.5n` ("mod nằm DƯỚI nạp sau nên thắng"):
+ * 10 QCBH -> 20 Họa Đồ Giám -> 30 Chân Dung NPC -> 40 Đồng Tu -> 50 Sơn Hà Đồ
+ * -> 60 Trợ Lý Mèo -> 65 Độc Hành -> 70 Hồng Trần Tiên -> 75 mod ngoài khác
+ * -> 90 Thiên Đạo Đại Tu -> 100 Quản Lý & Tích Hợp Mod (luôn dưới cùng).
+ */
+export function classifyModOrderTier(mod) {
+  const id = String(mod?.id || '').trim();
+  const hay = `${id} ${mod?.name || ''}`;
+  if (id === 'quan_ly_tich_hop_mod' || /quan.?ly.?tich.?hop/i.test(hay)) return 100;
+  if (id === 'thien_dao_dai_tu' || /thien.?dao.?dai.?tu/i.test(hay)) return 90;
+  if (id === 'chan_dung' || /guigu|quy.?coc|chan.?dung.?tao.?hinh/i.test(hay)) return 10;
+  if (/hoa.?do.?giam/i.test(hay)) return 20;
+  if (/chan.?dung.?npc|npc.?portrait/i.test(hay)) return 30;
+  if (id === 'dong_tu' || /dong.?tu|nam.?viet/i.test(hay)) return 40;
+  if (/son.?ha.?do/i.test(hay)) return 50;
+  if (id === 'ho_tro_tan_thu_hd' || /cat.?assist|tro.?ly.?meo/i.test(hay)) return 60;
+  if (/doc.?hanh/i.test(hay)) return 65;
+  if (id === 'cuu_kiep_tu_tien' || /hong.?tran.?tien/i.test(hay)) return 70;
+  return 75;
+}
+
+/**
+ * Ghép danh sách mod THỰC TẾ đang cài (cả thư mục app qua `tt.mods` lẫn kho trình duyệt IndexedDB)
+ * và sắp đúng theo mảng `tu-tien:mods -> order` của game `0.3.5n` (không dùng thứ tự chữ cái của IndexedDB!).
+ */
+export function buildRealOrderedModList(tt, storedMods = [], gameCfg = readGameModsConfig()) {
+  const byId = new Map();
+  const liveIds = new Set();
+
+  // 1. Mod đang chạy trực tiếp trong engine (gồm cả mod thư mục app như Thiên Đạo Đại Tu, Quản Lý & Tích Hợp Mod)
+  const liveMods = Array.isArray(tt?.mods) ? tt.mods : [];
+  for (const m of liveMods) {
+    if (!m?.id) continue;
+    liveIds.add(m.id);
+    byId.set(m.id, {
+      id: m.id,
+      name: m.name || m.id,
+      version: m.version || '',
+      source: 'live',
+    });
+  }
+
+  // 2. Mod lưu trong IndexedDB (kể cả mod đang tắt hoặc dừng vì lệch bản như Hồng Trần Tiên)
+  for (const m of Array.isArray(storedMods) ? storedMods : []) {
+    if (!m?.id) continue;
+    const prev = byId.get(m.id);
+    byId.set(m.id, {
+      id: m.id,
+      name: m.name || prev?.name || m.id,
+      version: m.version || prev?.version || '',
+      source: m.source || prev?.source || 'stored',
+    });
+  }
+
+  // 3. Nếu đang mở màn Cấu hình -> Mods, đọc thêm tên/id từ thứ tự đã lưu để không bỏ sót mod nào
+  const order = Array.isArray(gameCfg?.order) ? gameCfg.order : [];
+  const enabledMap = gameCfg?.enabled || {};
+  const list = [...byId.values()].map((m) => ({
+    ...m,
+    enabled: m.id in enabledMap ? enabledMap[m.id] !== false : (liveIds.has(m.id) || m.source === 'url' || m.source === 'file' || m.source === 'stored'),
+  }));
+
+  // Đúng thuật toán O5r của 0.3.5n: xếp theo vị trí trong gameCfg.order, giữ nguyên vị trí tương đối với mod chưa có trong order
+  const posOf = (id) => {
+    const idx = order.indexOf(id);
+    return idx < 0 ? Number.POSITIVE_INFINITY : idx;
+  };
+  return list
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => posOf(a.x.id) - posOf(b.x.id) || a.i - b.i)
+    .map((a) => a.x);
+}
+
+/**
+ * Tính danh sách thứ tự nạp tối ưu cho đúng các mod đang cài của người chơi và ghi thẳng vào `tu-tien:mods`.
+ */
+export function computeAutoSortedOrder(orderedMods = [], existingOrder = []) {
+  const knownIds = new Set(orderedMods.map((m) => m.id));
+  const sorted = orderedMods
+    .map((m, idx) => ({ m, idx, tier: classifyModOrderTier(m) }))
+    .sort((a, b) => a.tier - b.tier || a.idx - b.idx)
+    .map((entry) => entry.m);
+
+  // Giữ nguyên ở cuối mọi ID lạ có thể tồn tại trong existingOrder nhưng không nằm trong danh sách quét được
+  const extras = (Array.isArray(existingOrder) ? existingOrder : []).filter((id) => id && !knownIds.has(id));
+  const nextOrder = [...sorted.map((m) => m.id), ...extras];
+  const prevIds = orderedMods.map((m) => m.id);
+  const changed = prevIds.length !== sorted.length || prevIds.some((id, i) => id !== sorted[i].id) ||
+    !existingOrder.length || nextOrder.some((id, i) => existingOrder[i] !== id);
+
+  return { sortedMods: sorted, nextOrder, changed };
+}
+
+export function autoSortInstalledMods(tt, storedMods = []) {
+  const cfg = readGameModsConfig();
+  const current = buildRealOrderedModList(tt, storedMods, cfg);
+  if (!current.length) {
+    return { ok: false, changed: false, count: 0, msg: 'Chưa phát hiện mod nào để sắp xếp.' };
+  }
+  const { sortedMods, nextOrder, changed } = computeAutoSortedOrder(current, cfg.order);
+  writeGameModsOrder(nextOrder);
+  return {
+    ok: true,
+    changed,
+    count: sortedMods.length,
+    sortedMods,
+    nextOrder,
+    msg: changed
+      ? `Đã sắp xếp lại ${sortedMods.length} mod đúng thứ tự chuẩn — bấm Tải lại để game áp dụng.`
+      : `Thứ tự ${sortedMods.length} mod hiện đã đúng chuẩn sẵn rồi.`,
+  };
+}
+
+/**
+ * Kiểm tra thứ tự nạp mod THỰC TẾ theo quy tắc `0.3.5n` ("Mod nạp sau / nằm DƯỚI thắng"):
+ * Chỉ xét các mod đang BẬT (`enabled !== false`) theo đúng mảng thứ tự thật `tu-tien:mods -> order`.
  */
 export function auditModLoadOrder(installedMods = []) {
-  const idxOf = (re) => installedMods.findIndex((m) => re.test(`${m?.id || ''} ${m?.name || ''}`));
+  const activeMods = installedMods.filter((m) => m && m.enabled !== false);
+  const idxOf = (fn) => activeMods.findIndex(fn);
   const issues = [];
 
-  const iQcbh = idxOf(/guigu|quy.?coc|chan.?dung.?tao.?hinh/i);
-  const iHdg = idxOf(/hoa.?do.?giam/i);
-  const iNpc = idxOf(/chan.?dung.?npc/i);
-  const iDongTu = idxOf(/dong.?tu|nam.?viet/i);
-  const iSonHa = idxOf(/son.?ha.?do/i);
-  const iHrt = idxOf(/hong.?tran.?tien/i);
-  const iDaiTu = idxOf(/thien.?dao.?dai.?tu/i);
-  const iQlth = idxOf(/quan.?ly.?tich.?hop/i);
+  const iQcbh = idxOf((m) => classifyModOrderTier(m) === 10);
+  const iHdg = idxOf((m) => classifyModOrderTier(m) === 20);
+  const iNpc = idxOf((m) => classifyModOrderTier(m) === 30);
+  const iDongTu = idxOf((m) => classifyModOrderTier(m) === 40);
+  const iSonHa = idxOf((m) => classifyModOrderTier(m) === 50);
+  const iHrt = idxOf((m) => classifyModOrderTier(m) === 70);
+  const iDaiTu = idxOf((m) => classifyModOrderTier(m) === 90);
+  const iQlth = idxOf((m) => classifyModOrderTier(m) === 100);
 
   if (iQcbh >= 0 && iHdg >= 0 && iQcbh > iHdg) {
-    issues.push('Quỷ Cốc Dị Dung đang nằm DƯỚI Vạn Kiếp Họa Đồ Giám -> hãy kéo QCBH lên TRÊN để Họa Đồ Giám đè thắng.');
+    issues.push('Quỷ Cốc Dị Dung đang nằm DƯỚI Vạn Kiếp Họa Đồ Giám -> bấm Tự sắp xếp để đưa QCBH lên TRÊN.');
   }
   if (iQcbh >= 0 && iNpc >= 0 && iQcbh > iNpc) {
-    issues.push('Quỷ Cốc Dị Dung đang nằm DƯỚI Chân Dung NPC -> hãy kéo QCBH lên TRÊN để Chân Dung NPC đè thắng.');
+    issues.push('Quỷ Cốc Dị Dung đang nằm DƯỚI Chân Dung NPC -> bấm Tự sắp xếp để đưa QCBH lên TRÊN.');
   }
   if (iHdg >= 0 && iNpc >= 0 && iHdg > iNpc) {
-    issues.push('Vạn Kiếp Họa Đồ Giám đang nằm DƯỚI Chân Dung NPC -> hãy xếp Họa Đồ Giám ở TRÊN Chân Dung NPC để Chân Dung NPC ưu tiên cao nhất.');
+    issues.push('Vạn Kiếp Họa Đồ Giám đang nằm DƯỚI Chân Dung NPC -> bấm Tự sắp xếp để đặt Họa Đồ Giám TRÊN Chân Dung NPC.');
   }
   if (iSonHa >= 0 && iDongTu >= 0 && iSonHa < iDongTu) {
-    issues.push('Sơn Hà Đồ đang nằm TRÊN Đồng Tu -> hãy đưa Sơn Hà Đồ xuống DƯỚI Đồng Tu (nạp sau thắng) để không bị Đồng Tu đè bản đồ.');
+    issues.push('Sơn Hà Đồ đang nằm TRÊN Đồng Tu -> bấm Tự sắp xếp để đưa Sơn Hà Đồ xuống DƯỚI Đồng Tu (giữ bản đồ chuẩn).');
   }
-  if (iQlth >= 0 && iQlth !== installedMods.length - 1) {
-    issues.push('Quản Lý & Tích Hợp Mod cần đặt ở DƯỚI CÙNG danh sách để nạp cuối cùng và vá xung đột cho tất cả mod phía trên.');
+  if (iDaiTu >= 0 && iQlth >= 0 && iDaiTu > iQlth) {
+    issues.push('Thiên Đạo Đại Tu đang nằm DƯỚI Quản Lý & Tích Hợp Mod -> hãy đặt Quản Lý & Tích Hợp Mod ở DƯỚI CÙNG.');
+  } else if (iQlth >= 0 && iQlth !== activeMods.length - 1) {
+    issues.push('Quản Lý & Tích Hợp Mod chưa nằm ở DƯỚI CÙNG danh sách -> bấm Tự sắp xếp để đặt xuống cuối cùng.');
   }
 
   const LEGACY_IN_DAITU = new Set([
@@ -116,7 +257,7 @@ export function auditModLoadOrder(installedMods = []) {
     'khac_an_linh_van', 'thien_dao_bien_so', 'cap_nhat_mod_hang_loat',
   ]);
   if (iDaiTu >= 0 || iQlth >= 0) {
-    const dupes = installedMods.filter((m) => m && LEGACY_IN_DAITU.has(String(m.id || '')));
+    const dupes = activeMods.filter((m) => m && LEGACY_IN_DAITU.has(String(m.id || '')));
     if (dupes.length) {
       issues.push(`Đang có ${dupes.length} mod lẻ cũ đã gộp vào Thiên Đạo Đại Tu (${dupes.map((d) => d.name || d.id).join(', ')}) -> nên gỡ các mod lẻ cũ để tránh chạy trùng 2 lần.`);
     }
@@ -138,6 +279,12 @@ export function auditModLoadOrder(installedMods = []) {
   return {
     ok: issues.length === 0,
     issues,
+    currentOrder: installedMods.map((m, idx) => ({
+      pos: idx + 1,
+      id: m.id,
+      name: m.name || m.id,
+      enabled: m.enabled !== false,
+    })),
     recommendedOrder,
     detected: { iQcbh, iHdg, iNpc, iDongTu, iSonHa, iHrt, iDaiTu, iQlth },
   };
@@ -263,15 +410,22 @@ html :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-b
 html.qc-ao :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):not(:disabled) {
   background: #7a1f1a !important;
   color: #fffdf5 !important;
-  border: 1.5px solid #5e1713 !important;
+  border: 1px solid #5e1713 !important;
   border-image: none !important;
-  box-shadow: 0 1px 4px rgba(122, 31, 26, 0.32) !important;
+  box-shadow: 0 1px 3px rgba(122, 31, 26, 0.28) !important;
   font-weight: 700 !important;
 }
 html :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):hover:not(:disabled),
 html.qc-ao :is(.qlth-root, .tddt-root, .sth-root, .kmsl-root, .vkcn-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .is-on, .is-primary, [aria-pressed="true"]):hover:not(:disabled) {
   background: #5e1713 !important;
   color: #ffffff !important;
+}
+html .qlth-upd-sw-wrap,
+html.qc-ao .qlth-upd-sw-wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
 }
 ${mapFilterCss}
 `.trim();
@@ -389,8 +543,8 @@ ${mapFilterCss}
   box-shadow: none !important;
   transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease, box-shadow 110ms ease, transform 70ms ease !important;
 }
-.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger),
-.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger) {
+.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger),
+.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger) {
   background: ${surfaceBtn} !important;
   background-image: none !important;
   border-image: none !important;
@@ -467,23 +621,35 @@ html.qc-ao .ui-tabs > button.dang-chon,
   box-shadow: none !important;
 }
 
-/* NÚT ĐANG CHỌN / ĐANG BẬT (Active / Selected) — màu đặc rực rỡ + viền sáng + hào quang nhẹ, đè thẳng html.qc-ao */
+/* NÚT ĐANG CHỌN / ĐANG BẬT (Active / Selected) — đồng nhất kích thước, màu đặc rực rỡ + viền sáng, không phình khung */
 html :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .kmsl-goal-btn.is-on, .kmsl-opt-btn.is-on, .kmsl-tag-btn.is-on, .sth-qbtn.is-on, .sth-shop-chip.is-on, .tddt-city-shop-btn.is-on, .vkcn-chip.is-on, .btn-act.is-on, .btn-act[aria-pressed="true"], .hud-mod-nav-btn.dang-mo):not(:disabled),
-html.qc-ao :is(.hud-khung, .ui-modal, .qlth-root, .tddt-root, .sth-root, .kmsl-root) :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):not(:disabled) {
+html.qc-ao :is(.hud-khung, .ui-modal, .qlth-root, .tddt-root, .sth-root, .kmsl-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):not(:disabled) {
   background: ${primaryBg} !important;
   background-image: none !important;
   border-image: none !important;
   color: #ffffff !important;
   font-weight: 700 !important;
-  border: 1.5px solid ${primaryBorder} !important;
-  box-shadow: 0 0 0 2px ${primaryGlow}, 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid ${primaryBorder} !important;
+  box-shadow: 0 1px 4px ${primaryGlow} !important;
 }
 html :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):hover:not(:disabled),
-html.qc-ao :is(.hud-khung, .ui-modal, .qlth-root, .tddt-root, .sth-root, .kmsl-root) :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):hover:not(:disabled) {
+html.qc-ao :is(.hud-khung, .ui-modal, .qlth-root, .tddt-root, .sth-root, .kmsl-root, .qlth-mods-bar) :is(.btn-primary, .nut-chinh, .btn-act.btn-primary, .qlth-upd-btn.is-primary, .is-on, [aria-pressed="true"]):hover:not(:disabled) {
   background: ${primaryHover} !important;
   border-color: #ffffff !important;
   color: #ffffff !important;
-  box-shadow: 0 0 0 2px ${primaryBorder}, 0 3px 10px ${primaryGlow} !important;
+  box-shadow: 0 2px 8px ${primaryGlow} !important;
+}
+/* Công tắc Tự cập nhật giữ nền trong suốt không đóng khung nút */
+html .qlth-upd-sw-wrap,
+html.qc-ao .qlth-upd-sw-wrap,
+html .qlth-upd-sw-wrap:hover,
+html.qc-ao .qlth-upd-sw-wrap:hover {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: ${ink} !important;
+  padding: 2px 0 !important;
 }
 
 /* Nút Xóa lọc / Nguy hiểm trên nền tối */

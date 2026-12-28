@@ -18,6 +18,8 @@ import {
   loadQlthPrefs,
   saveQlthPrefs,
   syncQlthPrefsFromModOptions,
+  buildRealOrderedModList,
+  autoSortInstalledMods,
   auditModLoadOrder,
   buildSmartDarkCss,
   buildCompatCss,
@@ -52,6 +54,10 @@ const ICON_DOWNLOAD =
 const ICON_SHIELD =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+
+const ICON_SORT =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>';
 
 function formatBytes(n) {
   const v = Number(n) || 0;
@@ -414,44 +420,92 @@ function makeToggleRow(label, desc, checked, onChange) {
 
         const ordCard = document.createElement('div');
         ordCard.className = 'qlth-card';
+        const ohRow = document.createElement('div');
+        ohRow.className = 'qlth-row-between';
         const oh = document.createElement('div');
         oh.className = 'qlth-section-h';
-        oh.textContent = 'Kiểm tra thứ tự nạp mod (0.3.5n: mod nạp SAU / nằm DƯỚI thắng)';
-        ordCard.append(oh);
+        oh.textContent = 'Kiểm tra & Tự sắp xếp thứ tự nạp mod (0.3.5n: nằm DƯỚI nạp sau nên thắng)';
+        const ordBtns = document.createElement('div');
+        ordBtns.className = 'qlth-row';
 
         const listBox = document.createElement('div');
         listBox.className = 'qlth-sub';
-        listBox.textContent = 'Đang quét danh sách mod đã cài...';
-        ordCard.append(listBox);
+        listBox.textContent = 'Đang đọc thứ tự nạp thực tế từ game...';
 
-        readAllStoredMods().then((mods) => {
-          if (!listBox.isConnected) return;
-          const audit = auditModLoadOrder(mods || []);
-          listBox.replaceChildren();
-          if (audit.issues.length) {
-            for (const iss of audit.issues) {
-              const p = document.createElement('div');
-              p.className = 'qlth-warn-line';
-              p.textContent = `! ${iss}`;
-              listBox.append(p);
+        const refreshAuditBox = async () => {
+          try {
+            const stored = await readAllStoredMods();
+            if (!listBox.isConnected) return;
+            const realList = buildRealOrderedModList(ttApi, stored);
+            const audit = auditModLoadOrder(realList);
+            listBox.replaceChildren();
+            if (audit.issues.length) {
+              for (const iss of audit.issues) {
+                const p = document.createElement('div');
+                p.className = 'qlth-warn-line';
+                p.textContent = `! ${iss}`;
+                listBox.append(p);
+              }
+            } else {
+              const ok = document.createElement('div');
+              ok.className = 'qlth-ok-line';
+              ok.textContent = `Đã kiểm tra ${realList.length} mod đang cài: thứ tự nạp thực tế đúng chuẩn (Chân Dung NPC > Họa Đồ Giám > QCBH, Sơn Hà Đồ > Đồng Tu, Quản Lý & Tích Hợp ở dưới cùng).`;
+              listBox.append(ok);
             }
-          } else {
-            const ok = document.createElement('div');
-            ok.className = 'qlth-ok-line';
-            ok.textContent = 'Thứ tự nạp mod hiện tại đúng ưu tiên (Chân Dung NPC > Họa Đồ Giám > QCBH, Sơn Hà Đồ > Đồng Tu, Quản Lý & Tích Hợp ở dưới cùng).';
-            listBox.append(ok);
-          }
-          const recHead = document.createElement('div');
-          recHead.style.marginTop = '6px';
-          recHead.style.fontWeight = '700';
-          recHead.textContent = 'Thứ tự chuẩn (từ trên xuống dưới):';
-          listBox.append(recHead);
-          for (const line of audit.recommendedOrder) {
-            const d = document.createElement('div');
-            d.textContent = line;
-            listBox.append(d);
-          }
-        }).catch(() => {});
+
+            if (audit.currentOrder.length) {
+              const curHead = document.createElement('div');
+              curHead.style.marginTop = '8px';
+              curHead.style.fontWeight = '700';
+              curHead.textContent = `Thứ tự thực tế đang lưu trong game (${audit.currentOrder.length} mod, từ trên xuống dưới):`;
+              listBox.append(curHead);
+              for (const item of audit.currentOrder) {
+                const d = document.createElement('div');
+                d.textContent = `${item.pos}. ${item.name}${item.enabled ? '' : ' (đang tắt)'}`;
+                if (!item.enabled) d.style.opacity = '0.6';
+                listBox.append(d);
+              }
+            }
+
+            const recHead = document.createElement('div');
+            recHead.style.marginTop = '8px';
+            recHead.style.fontWeight = '700';
+            recHead.textContent = 'Quy tắc chuẩn khi tự sắp xếp:';
+            listBox.append(recHead);
+            for (const line of audit.recommendedOrder) {
+              const d = document.createElement('div');
+              d.textContent = line;
+              listBox.append(d);
+            }
+          } catch {}
+        };
+
+        let reloadBtn = null;
+        ordBtns.append(
+          makeNativeBtn('Tự sắp xếp mod chuẩn (1-Click)', async () => {
+            try {
+              const stored = await readAllStoredMods();
+              const res = autoSortInstalledMods(ttApi, stored);
+              ttApi.ui?.toast?.(res.msg);
+              if (res.changed) {
+                upState.needsReload = true;
+                upState.statusText = res.msg;
+                renderBar();
+                if (reloadBtn) reloadBtn.hidden = false;
+              }
+              await refreshAuditBox();
+            } catch (e) {
+              ttApi.ui?.toast?.(`Lỗi sắp xếp: ${e?.message || e}`);
+            }
+          }, { kind: 'primary' }),
+        );
+        reloadBtn = makeNativeBtn('Tải lại game', () => location.reload(), { kind: 'primary' });
+        reloadBtn.hidden = !upState.needsReload;
+        ordBtns.append(reloadBtn);
+
+        ohRow.append(oh, ordBtns);
+        ordCard.append(ohRow, listBox);
+        refreshAuditBox();
 
         box.append(ordCard);
       };
@@ -559,8 +613,8 @@ function makeToggleRow(label, desc, checked, onChange) {
       render();
     }
 
-    // 3. Thanh Cập nhật hàng loạt + nút Tích hợp & Backup ngay trong màn Cấu hình -> Mods!
-    const upState = { busy: false, trackedCount: null, fileModCount: 0, lastCheck: null, updatedCount: 0, showLinkPanel: false, statusText: '' };
+    // 3. Thanh Cập nhật hàng loạt + Tự sắp xếp mod + Cài đặt & Backup ngay trong màn Cấu hình -> Mods!
+    const upState = { busy: false, trackedCount: null, fileModCount: 0, lastCheck: null, updatedCount: 0, needsReload: false, showLinkPanel: false, statusText: '' };
     let barEl = null;
 
     const refreshCounts = async () => {
@@ -591,7 +645,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         btnApply.className = `qlth-upd-btn qlth-upd-apply${n > 0 ? ' is-primary' : ''}`;
         btnApply.innerHTML = `${ICON_DOWNLOAD} <span>${n > 0 ? `Cập nhật tất cả (${n})` : 'Cập nhật tất cả'}</span>`;
       }
-      if (btnReload) btnReload.hidden = upState.updatedCount <= 0;
+      if (btnReload) btnReload.hidden = !(upState.updatedCount > 0 || upState.needsReload);
       if (btnLink) {
         btnLink.hidden = upState.fileModCount <= 0;
         btnLink.textContent = upState.showLinkPanel ? 'Ẩn gán link' : `Gán link (${upState.fileModCount})`;
@@ -704,6 +758,21 @@ function makeToggleRow(label, desc, checked, onChange) {
       }
     };
 
+    const runAutoSort = async () => {
+      if (upState.busy) return;
+      try {
+        const stored = await readAllStoredMods();
+        const res = autoSortInstalledMods(tt, stored);
+        upState.statusText = res.msg;
+        if (res.changed) upState.needsReload = true;
+        renderBar();
+        tt.ui?.toast?.(res.msg);
+      } catch (e) {
+        upState.statusText = `Lỗi tự sắp xếp: ${e?.message || e}`;
+        renderBar();
+      }
+    };
+
     const injectModsBar = () => {
       const modMan = document.querySelector('.mod-man');
       if (!modMan || modMan.querySelector('.qlth-mods-bar')) return;
@@ -712,7 +781,7 @@ function makeToggleRow(label, desc, checked, onChange) {
       wrap.className = 'qlth-mods-bar';
 
       const row = document.createElement('div');
-      row.className = 'qlth-row';
+      row.className = 'qlth-mods-actions';
 
       const bCheck = document.createElement('button');
       bCheck.type = 'button';
@@ -725,6 +794,13 @@ function makeToggleRow(label, desc, checked, onChange) {
       bApply.className = 'qlth-upd-btn qlth-upd-apply';
       bApply.innerHTML = `${ICON_DOWNLOAD} <span>Cập nhật tất cả</span>`;
       bApply.onclick = runUpdateAll;
+
+      const bSort = document.createElement('button');
+      bSort.type = 'button';
+      bSort.className = 'qlth-upd-btn qlth-upd-sort';
+      bSort.title = 'Tự động xếp đúng thứ tự nạp mod (QCBH -> Họa Đồ Giám -> Chân Dung NPC -> Đồng Tu -> Sơn Hà Đồ -> Đại Tu -> Quản Lý ở cuối)';
+      bSort.innerHTML = `${ICON_SORT} <span>Tự sắp xếp</span>`;
+      bSort.onclick = runAutoSort;
 
       const bLink = document.createElement('button');
       bLink.type = 'button';
@@ -739,7 +815,7 @@ function makeToggleRow(label, desc, checked, onChange) {
       const bIntegr = document.createElement('button');
       bIntegr.type = 'button';
       bIntegr.className = 'qlth-upd-btn is-primary';
-      bIntegr.innerHTML = `${ICON_SHIELD} <span>Dark Mode · Xung đột · Backup</span>`;
+      bIntegr.innerHTML = `${ICON_SHIELD} <span>Cài đặt & Backup</span>`;
       bIntegr.onclick = () => openIntegratorModal('dark');
 
       const bReload = document.createElement('button');
@@ -749,16 +825,21 @@ function makeToggleRow(label, desc, checked, onChange) {
       bReload.hidden = true;
       bReload.onclick = () => location.reload();
 
+      row.append(bCheck, bApply, bSort, bLink, bIntegr, bReload);
+
+      const foot = document.createElement('div');
+      foot.className = 'qlth-mods-foot';
+      const statusEl = document.createElement('div');
+      statusEl.className = 'qlth-sub qlth-upd-status';
+
       const swWrap = document.createElement('button');
       swWrap.type = 'button';
       swWrap.className = 'qlth-upd-sw-wrap';
       swWrap.innerHTML = '<span class="qlth-upd-sw"></span><span>Tự cập nhật</span>';
       swWrap.onclick = () => { setAutoUpdateEnabled(!isAutoUpdateEnabled()); renderBar(); };
 
-      row.append(bCheck, bApply, bLink, bIntegr, bReload, swWrap);
+      foot.append(statusEl, swWrap);
 
-      const statusEl = document.createElement('div');
-      statusEl.className = 'qlth-sub qlth-upd-status';
       const detailEl = document.createElement('div');
       detailEl.className = 'qlth-upd-details';
       detailEl.hidden = true;
@@ -766,7 +847,7 @@ function makeToggleRow(label, desc, checked, onChange) {
       linkPanel.className = 'qlth-upd-link-panel';
       linkPanel.hidden = true;
 
-      wrap.append(row, statusEl, detailEl, linkPanel);
+      wrap.append(row, foot, detailEl, linkPanel);
       const anchor = modMan.querySelector('.mod-hang-cu') || modMan.querySelector('.mod-man-dau') || modMan.firstElementChild;
       if (anchor) anchor.insertAdjacentElement('afterend', wrap);
       else modMan.prepend(wrap);

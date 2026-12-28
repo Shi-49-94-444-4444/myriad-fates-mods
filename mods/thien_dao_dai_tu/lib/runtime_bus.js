@@ -121,12 +121,16 @@ export function getDynamicRealms(tt) {
   const maxFromCore = Number.isFinite(Number(mod?.CANH_GIOI_MAX)) ? Number(mod.CANH_GIOI_MAX) : list.length - 1;
   let maxIdx = Math.max(list.length - 1, maxFromCore, 5);
 
-  const itemsMap = tt?.content?.items;
-  if (itemsMap && typeof itemsMap.values === 'function') {
-    for (const it of itemsMap.values()) {
-      const cg = Number(it?.canh_gioi);
-      if (Number.isInteger(cg) && cg > maxIdx && cg <= 60) maxIdx = cg;
-    }
+  if (tt?.phase === 'ready') {
+    try {
+      const itemsMap = tt.content?.items;
+      if (itemsMap && typeof itemsMap.values === 'function') {
+        for (const it of itemsMap.values()) {
+          const cg = Number(it?.canh_gioi);
+          if (Number.isInteger(cg) && cg > maxIdx && cg <= 60) maxIdx = cg;
+        }
+      }
+    } catch {}
   }
 
   const out = [];
