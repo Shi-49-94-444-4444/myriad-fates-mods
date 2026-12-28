@@ -422,6 +422,13 @@ html button:focus-visible, .btn-act:focus-visible {
   outline: 2px solid ${accent} !important;
   outline-offset: 2px !important;
 }
+html .ui-tabs > button:focus,
+html .ui-tabs > button:focus-visible {
+  outline: none !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-top: 0 !important;
+}
 
 /* THẺ TAB (.ui-tabs > button / [role="tab"]) — tab đang chọn sáng màu nhấn + nền ánh mờ + gạch chân đậm 2.5px */
 html .ui-tabs > button,

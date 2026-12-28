@@ -265,19 +265,33 @@ __subModQueue.push({
         b.classList.toggle('dang-mo', !!on);
       });
     };
-    const openTienIchModal = () => {
-      if (tienIchModal) {
+    const openTienIchModal = (defaultTab = 'tien_ich', toggle = true) => {
+      if (toggle && tienIchModal) {
         try { tienIchModal.close(); } catch {}
         tienIchModal = null;
         setTienIchNavActive(false);
         return;
       }
+      try { tienIchModal?.close?.(); } catch {}
       const handle = mod.ui.kit.modal({
         title: 'Tiện ích',
         size: 'lg',
         closeOnBackdrop: true,
         mount(el) {
-          return renderTabTienIch(el, tt);
+          const extra = (typeof window !== 'undefined' && Array.isArray(window.__tddtTienIchExtraTabs))
+            ? window.__tddtTienIchExtraTabs.filter((t) => t && t.id && typeof t.mount === 'function')
+            : [];
+          if (!extra.length) return renderTabTienIch(el, tt);
+          const wrap = document.createElement('div');
+          wrap.className = 'tdcs-root';
+          el.append(wrap);
+          const tabs = [
+            { id: 'tien_ich', title: 'Tiện ích', mount: (b) => renderTabTienIch(b, tt) },
+            ...extra.map((t) => ({ id: t.id, title: t.title || t.id, mount: (b) => t.mount(b, tt) })),
+          ];
+          const initTab = tabs.some((t) => t.id === defaultTab) ? defaultTab : 'tien_ich';
+          wrap.append(tt.ui.kit.tabs({ value: initTab, variant: 'underline', tabs }));
+          return () => {};
         },
       });
       tienIchModal = handle;
@@ -294,10 +308,11 @@ __subModQueue.push({
       id: 'thien_dao_tien_ich',
       order: 30,
       label: 'Tiện ích',
-      tip: 'Tiện ích: tốc độ đi đường, sức chứa túi/kho, hàng tiệm và đồ rơi',
+      tip: 'Tiện ích & Mô-đun: tốc độ đi đường, sức chứa túi/kho, hàng tiệm, đồ rơi và bật/tắt mô-đun',
       iconSvg: ICON_SLIDERS_SVG,
-      onClick: openTienIchModal,
+      onClick: () => openTienIchModal('tien_ich', true),
     });
+    if (typeof window !== 'undefined') window.__tddtOpenTienIch = (tabId = 'tien_ich') => openTienIchModal(tabId, false);
 
     mod.ui.addPanel({
       id: 'chinh_sua',
@@ -421,18 +436,27 @@ function mountPanel(el, tt, opts = {}) {
       root.append(topBar);
     }
 
+    const extraPanelTabs = (typeof window !== 'undefined' && Array.isArray(window.__tddtTienIchExtraTabs))
+      ? window.__tddtTienIchExtraTabs
+          .filter((t) => t && t.id && typeof t.mount === 'function')
+          .map((t) => ({ id: t.id, title: t.title || t.id, mount: (b) => t.mount(b, tt) }))
+      : [];
+    const panelTabs = [
+      { id: 'tien_ich', title: 'Tiện ích', mount: (b) => renderTabTienIch(b, tt) },
+      { id: 'nhan_vat', title: 'Nhân vật', mount: (b) => renderTabNhanVat(b, tt) },
+      { id: 'bao_kho', title: 'Bảo khố', mount: (b) => renderTabBaoKho(b, tt) },
+      { id: 'dao_van', title: 'Đạo vận', mount: (b) => renderTabDaoVan(b, tt) },
+      { id: 'the_gioi', title: 'Thế giới', mount: (b) => renderTabTheGioi(b, tt) },
+      ...extraPanelTabs,
+    ];
+    if (!panelTabs.some((t) => t.id === activeTab)) activeTab = 'tien_ich';
+
     root.append(
       kit.tabs({
         value: activeTab,
         variant: 'underline',
         onChange: (id) => { activeTab = id; },
-        tabs: [
-          { id: 'tien_ich', title: 'Tiện ích', mount: (b) => renderTabTienIch(b, tt) },
-          { id: 'nhan_vat', title: 'Nhân vật', mount: (b) => renderTabNhanVat(b, tt) },
-          { id: 'bao_kho', title: 'Bảo khố', mount: (b) => renderTabBaoKho(b, tt) },
-          { id: 'dao_van', title: 'Đạo vận', mount: (b) => renderTabDaoVan(b, tt) },
-          { id: 'the_gioi', title: 'Thế giới', mount: (b) => renderTabTheGioi(b, tt) },
-        ],
+        tabs: panelTabs,
       }),
     );
   };

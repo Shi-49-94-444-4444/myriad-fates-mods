@@ -221,13 +221,14 @@ __subModQueue.push({
         b.classList.toggle('dang-mo', !!on);
       });
     };
-    const openMarketModal = (defaultTab = 'routes') => {
-      if (marketModal) {
+    const openMarketModal = (defaultTab = 'routes', toggle = false) => {
+      if (toggle && marketModal) {
         try { marketModal.close(); } catch {}
         marketModal = null;
         setNavActive(false);
         return;
       }
+      try { marketModal?.close?.(); } catch {}
       const h = mod.ui.kit.modal({
         title: 'Sổ Thương Hội',
         size: 'lg',
@@ -251,10 +252,10 @@ __subModQueue.push({
       id: 'so_thuong_hoi',
       order: 50,
       label: 'Thương hội',
-      tip: 'Sổ Thương Hội: xem tuyến buôn, tra hàng trong từng tiệm và giá bán đồ trong túi',
+      tip: 'Sổ Thương Hội & Gian Thương: tuyến buôn, tra tiệm, giá bán túi đồ và 4 chế độ Gian Thương',
       iconSvg: ICON_SCALE_SVG,
       isPrimary: true,
-      onClick: () => openMarketModal(null),
+      onClick: () => openMarketModal(null, true),
     });
 
     mod.ui.addPanel({
@@ -1148,6 +1149,60 @@ function mountMain(el, tt, opts = {}) {
           : `Túi đồ (${bagState.items.length})`)
       : 'Túi đồ';
 
+    const extraMarketTabs = (typeof window !== 'undefined' && Array.isArray(window.__tddtThuongHoiExtraTabs))
+      ? window.__tddtThuongHoiExtraTabs
+          .filter((t) => t && t.id && typeof t.mount === 'function')
+          .map((t) => ({ id: t.id, title: t.title || t.id, mount: (b) => t.mount(b, tt) }))
+      : [];
+    const allMarketTabs = [
+      {
+        id: 'routes',
+        title: routesTabTitle,
+        mount: (b) => {
+          summaryNoteEl = renderRoutes(b, tt, data, sharedUi, scanState);
+        },
+      },
+      { id: 'shops', title: 'Tra tiệm', mount: (b) => renderShops(b, tt, data, sharedUi) },
+      {
+        id: 'bag',
+        title: bagTabTitle,
+        mount: (b) => {
+          if (!bagState.loaded) {
+            const statusEl = makeMutedNote('Đang kiểm giá tại các thành lớn...');
+            b.append(statusEl);
+            cancelBagScan = startBagScan(
+              tt,
+              (items) => {
+                cancelBagScan = null;
+                bagState = { loaded: true, partial: false, items };
+                if (b.isConnected) {
+                  b.replaceChildren();
+                  renderBag(b, tt, { ...data, bagOpportunities: items }, sharedUi);
+                } else if (sharedUi.activeTab === 'bag') {
+                  render();
+                }
+              },
+              (pct) => {
+                if (statusEl.isConnected) statusEl.textContent = `Đang kiểm giá tại các thành lớn (${pct}%)...`;
+              },
+              (partialItems) => {
+                if (!bagState.loaded && partialItems?.length && b.isConnected) {
+                  bagState = { loaded: true, partial: true, items: partialItems };
+                  b.replaceChildren();
+                  renderBag(b, tt, { ...data, bagOpportunities: partialItems }, sharedUi);
+                }
+              },
+            );
+            return;
+          }
+          renderBag(b, tt, data, sharedUi);
+        },
+      },
+      ...extraMarketTabs,
+      { id: 'news', title: `Biến động (${data.activeNews.length + data.glutAlerts.length})`, mount: (b) => renderNews(b, tt, data) },
+    ];
+    if (!allMarketTabs.some((t) => t.id === sharedUi.activeTab)) sharedUi.activeTab = 'routes';
+
     root.append(
       kit.tabs({
         value: sharedUi.activeTab,
@@ -1156,52 +1211,7 @@ function mountMain(el, tt, opts = {}) {
           sharedUi.activeTab = id;
           saveUiPrefs();
         },
-        tabs: [
-          {
-            id: 'routes',
-            title: routesTabTitle,
-            mount: (b) => {
-              summaryNoteEl = renderRoutes(b, tt, data, sharedUi, scanState);
-            },
-          },
-          { id: 'shops', title: 'Tra tiệm', mount: (b) => renderShops(b, tt, data, sharedUi) },
-          {
-            id: 'bag',
-            title: bagTabTitle,
-            mount: (b) => {
-              if (!bagState.loaded) {
-                const statusEl = makeMutedNote('Đang kiểm giá tại các thành lớn...');
-                b.append(statusEl);
-                cancelBagScan = startBagScan(
-                  tt,
-                  (items) => {
-                    cancelBagScan = null;
-                    bagState = { loaded: true, partial: false, items };
-                    if (b.isConnected) {
-                      b.replaceChildren();
-                      renderBag(b, tt, { ...data, bagOpportunities: items }, sharedUi);
-                    } else if (sharedUi.activeTab === 'bag') {
-                      render();
-                    }
-                  },
-                  (pct) => {
-                    if (statusEl.isConnected) statusEl.textContent = `Đang kiểm giá tại các thành lớn (${pct}%)...`;
-                  },
-                  (partialItems) => {
-                    if (!bagState.loaded && partialItems?.length && b.isConnected) {
-                      bagState = { loaded: true, partial: true, items: partialItems };
-                      b.replaceChildren();
-                      renderBag(b, tt, { ...data, bagOpportunities: partialItems }, sharedUi);
-                    }
-                  },
-                );
-                return;
-              }
-              renderBag(b, tt, data, sharedUi);
-            },
-          },
-          { id: 'news', title: `Biến động (${data.activeNews.length + data.glutAlerts.length})`, mount: (b) => renderNews(b, tt, data) },
-        ],
+        tabs: allMarketTabs,
       }),
     );
 

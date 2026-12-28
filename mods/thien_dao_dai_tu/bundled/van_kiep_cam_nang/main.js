@@ -220,10 +220,11 @@ __subModQueue.push({
       id: 'van_kiep_cam_nang',
       order: 20,
       label: 'Cẩm nang',
-      tip: 'Vạn Kiếp Cẩm Nang: sổ tay tra nhanh, nhắc hớ, tính % đột phá & luyện chế',
+      tip: 'Vạn Kiếp Cẩm Nang & Đồ Giám: sổ tay, tra đồ theo cảnh giới, nhắc hớ và tính %',
       iconSvg: ICON_BOOK_SVG,
       onClick: () => openHandbookModal(null, null, true),
     });
+    if (typeof window !== 'undefined') window.__tddtOpenCamNang = (tabId = null, articleId = null) => openHandbookModal(tabId, articleId, false);
 
     mod.ui.addPanel({
       id: 'cam_nang',
@@ -349,12 +350,15 @@ function mountHandbookPanel(el, tt) {
           .filter((t) => t && t.id && typeof t.mount === 'function')
           .map((t) => ({ id: t.id, title: t.title || t.id, mount: (b) => t.mount(b, tt) }))
       : [];
+    const doGiamTab = extraTabs.find((t) => t.id === 'do_giam');
+    const otherExtraTabs = extraTabs.filter((t) => t.id !== 'do_giam');
     const allTabs = [
       { id: 'kiep_nay', title: 'Kiếp này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; uiPrefs.activeTab = 'tra_nhanh'; saveUiPrefs(); render(); }) },
+      ...(doGiamTab ? [doGiamTab] : []),
       { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
       { id: 'tra_nhanh', title: 'Tra nhanh', mount: (b) => renderTraNhanh(b, tt) },
       { id: 'bang_meo', title: 'Bảng mẹo', mount: (b) => renderBangMeo(b, tt) },
-      ...extraTabs,
+      ...otherExtraTabs,
     ];
     if (!allTabs.some((t) => t.id === activeTab)) activeTab = 'kiep_nay';
     root.append(

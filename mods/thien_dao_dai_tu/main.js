@@ -167,27 +167,143 @@ let activePrefs = loadModulePrefs();
     // 2. Tạo 1 Runtime Bus duy nhất (1 MutationObserver + 1 tt.subscribe) cho toàn bộ tính năng Đại Tu mới
     const bus = createRuntimeBus(tt);
 
-    let activeHubModal = null;
-    const openHubModal = (defaultTab = 'do_giam') => {
-      try { activeHubModal?.close?.(); } catch {}
+    // State bền cho bộ lọc Đồ Giám & Trợ lý & Gian thương khi gắn vào Cẩm nang / Động phủ / Thương hội / Tiện ích
+    let dgOnlyRelics = false;
+    let dgOnlyMissing = false;
+    let dgOnlyMod = false;
+    let dgRealm = -1;
+    let dgKind = 'all';
+    let dgQuery = '';
+    let dgLimit = 48;
+    let autoSellMode = 'below_realm';
+    let adminFocus = 'phat_trien';
+
+    const registerExtraTab = (globalKey, tabDef) => {
+      if (typeof window === 'undefined') return;
+      const arr = Array.isArray(window[globalKey]) ? window[globalKey] : [];
+      window[globalKey] = [...arr.filter((t) => t && t.id !== tabDef.id), tabDef];
+    };
+
+    // - Đồ Giám -> đưa vào Cẩm nang
+    if (activePrefs.cam_nang_do_giam) {
+      registerExtraTab('__vkCamNangExtraTabs', {
+        id: 'do_giam',
+        title: 'Đồ Giám',
+        mount: (box, ttApi) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'tddt-root';
+          box.append(wrap);
+          renderDoGiamTab(wrap, ttApi || tt);
+        },
+      });
+    }
+
+    // - Gian Thương -> đưa vào Thương hội
+    if (activePrefs.gian_thuong) {
+      registerExtraTab('__tddtThuongHoiExtraTabs', {
+        id: 'gian_thuong',
+        title: 'Gian Thương',
+        mount: (box, ttApi) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'tddt-root';
+          box.append(wrap);
+          const rerender = () => {
+            wrap.replaceChildren();
+            renderGianThuongTab(wrap, ttApi || tt, rerender);
+          };
+          rerender();
+        },
+      });
+    }
+
+    // - Mô-đun (bật/tắt 15 mô-đun Đại Tu) -> đưa vào Tiện ích
+    registerExtraTab('__tddtTienIchExtraTabs', {
+      id: 'modules',
+      title: 'Mô-đun',
+      mount: (box, ttApi) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'tddt-root';
+        box.append(wrap);
+        renderModulesTab(wrap, ttApi || tt);
+      },
+    });
+
+    // Modal 1: ĐỘNG PHỦ (3 thẻ gọn sạch: Động phủ · Trợ lý 1-Click · Tông môn)
+    let activeDongPhuModal = null;
+    const setDongPhuNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="tddt_dong_phu"]').forEach((b) => b.classList.toggle('dang-mo', !!on));
+    };
+    const openDongPhuModal = (defaultTab = 'dong_phu_lh', toggle = false) => {
+      if (toggle && activeDongPhuModal) {
+        try { activeDongPhuModal.close(); } catch {}
+        activeDongPhuModal = null;
+        setDongPhuNavActive(false);
+        return;
+      }
+      try { activeDongPhuModal?.close?.(); } catch {}
       const h = mod.ui.kit.modal({
-        title: 'Thiên Đạo Đại Tu',
+        title: 'Động Phủ',
         size: 'lg',
         closeOnBackdrop: true,
         mount(el) {
-          return mountDaiTuHub(el, tt, defaultTab);
+          return mountDongPhuHub(el, tt, defaultTab);
         },
       });
-      activeHubModal = h;
-      h?.closed?.then?.(() => { if (activeHubModal === h) activeHubModal = null; });
+      activeDongPhuModal = h;
+      setDongPhuNavActive(true);
+      h?.closed?.then?.(() => {
+        if (activeDongPhuModal === h) {
+          activeDongPhuModal = null;
+          setDongPhuNavActive(false);
+        }
+      });
+    };
+    if (typeof window !== 'undefined') window.__tddtOpenDongPhu = (tab = 'dong_phu_lh') => openDongPhuModal(tab, false);
+
+    // Modal 2: THÔNG BÁO (tách riêng Hộp tin sự kiện bản đồ khỏi Động phủ)
+    let activeNotifyModal = null;
+    const setNotifyNavActive = (on) => {
+      document.querySelectorAll('button[data-nav-id="tddt_notify"]').forEach((b) => b.classList.toggle('dang-mo', !!on));
+    };
+    const openNotifyModal = (toggle = false) => {
+      if (toggle && activeNotifyModal) {
+        try { activeNotifyModal.close(); } catch {}
+        activeNotifyModal = null;
+        setNotifyNavActive(false);
+        return;
+      }
+      try { activeNotifyModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Thông Báo & Sự Kiện Bản Đồ',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          const wrap = document.createElement('div');
+          wrap.className = 'tddt-root';
+          el.append(wrap);
+          const rerender = () => {
+            wrap.replaceChildren();
+            renderHopTinTab(wrap, tt, rerender);
+          };
+          rerender();
+        },
+      });
+      activeNotifyModal = h;
+      setNotifyNavActive(true);
+      h?.closed?.then?.(() => {
+        if (activeNotifyModal === h) {
+          activeNotifyModal = null;
+          setNotifyNavActive(false);
+        }
+      });
     };
 
-    // Đăng ký 1 bảng gọn trong Nhân vật -> Mod để quản lý tất cả tính năng Đại Tu mới
+    // Đăng ký 1 bảng gọn trong Nhân vật -> Mod cho Động phủ · Trợ lý · Tông môn
     mod.ui.addPanel({
       id: 'tddt_hub_panel',
-      title: 'Đại Tu · Động Phủ LH · Đồ Giám · Gian Thương',
+      title: 'Động Phủ · Trợ Lý · Tông Môn',
       mount(el) {
-        return mountDaiTuHub(el, tt, 'dong_phu_lh');
+        return mountDongPhuHub(el, tt, 'dong_phu_lh');
       },
     });
 
@@ -221,7 +337,7 @@ let activePrefs = loadModulePrefs();
         bar.insertAdjacentElement('afterend', group);
       }
 
-      const ensureNav = (navId, order, label, iconSvg, tip, tab) => {
+      const ensureNav = (navId, order, label, iconSvg, tip, onClick) => {
         let btn = group.querySelector(`button[data-nav-id="${navId}"]`);
         if (!btn) {
           btn = document.createElement('button');
@@ -231,7 +347,7 @@ let activePrefs = loadModulePrefs();
           btn.dataset.navOrder = String(order);
           btn.title = tip;
           btn.innerHTML = `<span class="icon">${iconSvg}</span><span class="hud-mod-nav-lbl">${label}</span>`;
-          btn.onclick = (e) => { e.stopPropagation(); btn.blur(); openHubModal(tab); };
+          btn.onclick = (e) => { e.stopPropagation(); btn.blur(); onClick(); };
           group.append(btn);
           const sorted = [...group.querySelectorAll(':scope > button')].sort((a, b) => Number(a.dataset.navOrder || 99) - Number(b.dataset.navOrder || 99));
           sorted.forEach((b) => group.append(b));
@@ -239,8 +355,12 @@ let activePrefs = loadModulePrefs();
         return btn;
       };
 
+      // Dọn các nút cũ (Đại Tu / Động phủ LH / Hộp tin / Tông môn tách lẻ) để thanh trên chỉ giữ đúng 5 nút gọn:
+      // Thông báo · Cẩm nang · Tiện ích · Động phủ · Thương hội
+      group.querySelectorAll('button[data-nav-id="tddt_inbox"], button[data-nav-id="tddt_cave"], button[data-nav-id="tddt_codex"], button[data-nav-id="tong_mon_tong_quan"]').forEach((b) => b.remove());
+
       if (activePrefs.su_kien_hop_tin) {
-        const bellBtn = ensureNav('tddt_inbox', 15, 'Hộp tin', ICON_BELL, 'Hộp Tin Sự Kiện Bản Đồ & cảnh báo cơ duyên sắp hết hạn', 'hop_tin');
+        const bellBtn = ensureNav('tddt_notify', 15, 'Thông báo', ICON_BELL, 'Thông báo sự kiện bản đồ và cảnh báo cơ duyên sắp hết hạn', () => openNotifyModal(true));
         const inboxPrefs = loadInboxPrefs();
         const msgs = scanWorldInbox(tt).filter((m) => inboxPrefs.enabled[m.kind] !== false);
         const unread = msgs.filter((m) => !inboxPrefs.seenKeys.includes(m.key)).length;
@@ -257,25 +377,22 @@ let activePrefs = loadModulePrefs();
         }
       }
 
-      if (activePrefs.dong_phu_luan_hoi) {
-        ensureNav('tddt_cave', 18, 'Động phủ LH', ICON_CAVE, 'Động Phủ Luân Hồi — lưu kho, Khắc Ấn Linh Vận & Bản Mệnh qua kiếp', 'dong_phu_lh');
-      }
-
-      if (activePrefs.cam_nang_do_giam || activePrefs.tro_ly_1click) {
-        ensureNav('tddt_codex', 19, 'Đại Tu', ICON_CODEX, 'Đồ Giám 2 Wiki, Hộp Tin, Động Phủ Luân Hồi, Trợ Lý 1-Click & Gian Thương', 'do_giam');
+      if (activePrefs.dong_phu_luan_hoi || activePrefs.tro_ly_1click || activePrefs.tong_mon) {
+        ensureNav('tddt_dong_phu', 40, 'Động phủ', ICON_CAVE, 'Động Phủ Luân Hồi, Trợ Lý 1-Click và Tông Môn · Lôi Đài', () => openDongPhuModal('dong_phu_lh', true));
       }
     };
 
-    // Nâng cấp trực tiếp bên trong màn Tiệm (nút Thương hội mở đè + chuyển tiệm trong thành + +10/+100/gõ tay)
+    // Nâng cấp trực tiếp bên trong màn Tiệm (nút Thương hội mở đè + Dọn kho mở thẳng tab Gian Thương + chuyển tiệm + +10/+100/gõ tay)
     const syncShopAndContextUi = () => {
       if (activePrefs.thuong_hoi || activePrefs.gian_thuong) {
         try {
           enhanceActiveShopDom(tt, {
             onOpenMarket: () => {
-              if (typeof window.__tddtOpenThuongHoi === 'function') window.__tddtOpenThuongHoi('routes');
-              else openHubModal('gian_thuong');
+              if (typeof window.__tddtOpenThuongHoi === 'function') window.__tddtOpenThuongHoi('routes', false);
             },
-            onOpenAutoSell: () => openHubModal('gian_thuong'),
+            onOpenAutoSell: () => {
+              if (typeof window.__tddtOpenThuongHoi === 'function') window.__tddtOpenThuongHoi('gian_thuong', false);
+            },
           });
         } catch (err) {
           window.__tddtShopErr = String(err?.stack || err);
@@ -299,85 +416,99 @@ let activePrefs = loadModulePrefs();
     bus.onState('top_nav_state', syncTopNavButtons);
 
     // =========================================================================
-    // GIAO DIỆN HỢP NHẤT THIÊN ĐẠO ĐẠI TU (6 THẺ GỌN SẠCH, 0 NHẢY UI)
+    // GIAO DIỆN ĐỘNG PHỦ (3 THẺ GỌN SẠCH: ĐỘNG PHỦ · TRỢ LÝ 1-CLICK · TÔNG MÔN)
+    // CÁC PHẦN KHÁC ĐÃ GẮN ĐÚNG CHỖ: ĐỒ GIÁM -> CẨM NANG, GIAN THƯƠNG -> THƯƠNG HỘI, MÔ-ĐUN -> TIỆN ÍCH, HỘP TIN -> THÔNG BÁO
     // =========================================================================
-    function mountDaiTuHub(el, ttApi, defaultTab) {
+    function mountDongPhuHub(el, ttApi, defaultTab) {
       const kit = ttApi.ui.kit;
       const root = document.createElement('div');
       root.className = 'tddt-root';
       el.append(root);
 
-      let activeTab = defaultTab || 'do_giam';
-      let dgOnlyRelics = false;
-      let dgOnlyMissing = false;
-      let dgOnlyMod = false;
-      let dgRealm = -1;
-      let dgKind = 'all';
-      let dgQuery = '';
-      let dgLimit = 48;
-      let autoSellMode = 'below_realm';
-      let adminFocus = 'phat_trien';
+      let activeTab = defaultTab || 'dong_phu_lh';
 
       const render = () => {
         root.replaceChildren();
+        const tabs = [];
+        if (activePrefs.dong_phu_luan_hoi) {
+          tabs.push({ id: 'dong_phu_lh', title: 'Động phủ', mount: (b) => renderDongPhuLuanHoiTab(b, ttApi, render) });
+        }
+        if (activePrefs.tro_ly_1click) {
+          tabs.push({ id: 'tro_ly', title: 'Trợ lý 1-Click', mount: (b) => renderTroLy1ClickTab(b, ttApi, render) });
+        }
+        if (activePrefs.tong_mon) {
+          tabs.push({
+            id: 'tong_mon',
+            title: 'Tông môn',
+            mount: (b) => {
+              if (typeof window !== 'undefined' && typeof window.__tddtMountTongMon === 'function') {
+                return window.__tddtMountTongMon(b, ttApi, { defaultTab: 'sect' });
+              }
+              b.append(kit.empty({ text: 'Mô-đun Tông môn đang tắt.' }));
+            },
+          });
+        }
+        if (!tabs.length) {
+          root.append(kit.empty({ text: 'Chưa bật mô-đun Động phủ, Trợ lý hay Tông môn.' }));
+          return;
+        }
+        if (!tabs.some((t) => t.id === activeTab)) activeTab = tabs[0].id;
         root.append(
           kit.tabs({
             value: activeTab,
             variant: 'underline',
             onChange: (id) => { activeTab = id; },
-            tabs: [
-              { id: 'do_giam', title: 'Đồ Giám', mount: (b) => renderDoGiamTab(b) },
-              { id: 'hop_tin', title: 'Hộp Tin', mount: (b) => renderHopTinTab(b) },
-              { id: 'dong_phu_lh', title: 'Động Phủ LH', mount: (b) => renderDongPhuLuanHoiTab(b) },
-              { id: 'tro_ly', title: 'Trợ Lý 1-Click', mount: (b) => renderTroLy1ClickTab(b) },
-              { id: 'gian_thuong', title: 'Gian Thương', mount: (b) => renderGianThuongTab(b) },
-              { id: 'modules', title: 'Mô-đun', mount: (b) => renderModulesTab(b) },
-            ],
+            tabs,
           }),
         );
       };
 
-      // Ảnh vật phẩm thật kiểu ô túi đồ (truyền object { id } đúng chuẩn 0.3.5n -> hiện đủ 100% ảnh Công pháp / Bí phương / Pháp khí / Đan dược / Mod ngoài + rê chuột xem thẻ chi tiết!)
-      function makeItemThumb(itemId, fallbackName = '') {
-        const item = itemId ? ttApi.content?.items?.get?.(itemId) : null;
-        const host = document.createElement('div');
-        host.className = 'tddt-item-thumb-host';
-        if (itemId && item && typeof kit?.itemTile === 'function') {
-          try {
-            host.append(kit.itemTile({ id: String(itemId), size: 42 }));
-            return host;
-          } catch {}
-        }
-        if (itemId && item && typeof kit?.itemIcon === 'function') {
-          try {
-            const grade = Number(item?.pham_cap) || 1;
-            const wrap = document.createElement('div');
-            wrap.className = `tddt-item-thumb pham-${grade}`;
-            wrap.append(kit.itemIcon({ id: String(itemId), size: 34 }));
-            host.append(wrap);
-            return host;
-          } catch {}
-        }
-        const grade = Number(item?.pham_cap) || 1;
-        const wrap = document.createElement('div');
-        wrap.className = `tddt-item-thumb pham-${grade}`;
-        const url = itemId ? (ttApi.assets?.get?.('item', itemId) || '') : '';
-        if (url) {
-          const img = document.createElement('img');
-          img.src = url;
-          img.alt = item?.ten || fallbackName || '';
-          img.loading = 'lazy';
-          img.onerror = () => { img.remove(); wrap.textContent = (item?.ten || fallbackName || '?').slice(0, 2); };
-          wrap.append(img);
-        } else {
-          wrap.textContent = (item?.ten || fallbackName || '?').slice(0, 2);
-        }
-        host.append(wrap);
-        return host;
-      }
+      render();
+      return () => {};
+    }
 
-      // --- TAB 1: ĐỒ GIÁM TRỰC TIẾP (GAME GỐC + MỌI MOD NGOÀI, ẢNH THẬT, XÓA LỌC 1 CHẠM, XEM HẾT KHÔNG GIỚI HẠN) ---
-      function renderDoGiamTab(box) {
+    // Ảnh vật phẩm thật kiểu ô túi đồ (truyền object { id } đúng chuẩn 0.3.5n -> hiện đủ 100% ảnh Công pháp / Bí phương / Pháp khí / Đan dược / Mod ngoài + rê chuột xem thẻ chi tiết!)
+    function makeItemThumb(ttApi, itemId, fallbackName = '') {
+      const kit = ttApi?.ui?.kit;
+      const item = itemId ? ttApi.content?.items?.get?.(itemId) : null;
+      const host = document.createElement('div');
+      host.className = 'tddt-item-thumb-host';
+      if (itemId && item && typeof kit?.itemTile === 'function') {
+        try {
+          host.append(kit.itemTile({ id: String(itemId), size: 42 }));
+          return host;
+        } catch {}
+      }
+      if (itemId && item && typeof kit?.itemIcon === 'function') {
+        try {
+          const grade = Number(item?.pham_cap) || 1;
+          const wrap = document.createElement('div');
+          wrap.className = `tddt-item-thumb pham-${grade}`;
+          wrap.append(kit.itemIcon({ id: String(itemId), size: 34 }));
+          host.append(wrap);
+          return host;
+        } catch {}
+      }
+      const grade = Number(item?.pham_cap) || 1;
+      const wrap = document.createElement('div');
+      wrap.className = `tddt-item-thumb pham-${grade}`;
+      const url = itemId ? (ttApi.assets?.get?.('item', itemId) || '') : '';
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = item?.ten || fallbackName || '';
+        img.loading = 'lazy';
+        img.onerror = () => { img.remove(); wrap.textContent = (item?.ten || fallbackName || '?').slice(0, 2); };
+        wrap.append(img);
+      } else {
+        wrap.textContent = (item?.ten || fallbackName || '?').slice(0, 2);
+      }
+      host.append(wrap);
+      return host;
+    }
+
+    // --- ĐỒ GIÁM TRỰC TIẾP (GẮN TRONG CẨM NANG) ---
+    function renderDoGiamTab(box, ttApi) {
         const rec = getRealmRecommendations(ttApi);
         const dgMeta = getDoGiamMeta(ttApi);
         const recCard = document.createElement('div');
@@ -521,7 +652,7 @@ let activePrefs = loadModulePrefs();
           for (const e of shown) {
             const row = document.createElement('div');
             row.className = `tddt-box tddt-item-row${e.isUnlocked ? ' is-unlocked' : ''}`;
-            const thumb = makeItemThumb(e.id, e.ten);
+            const thumb = makeItemThumb(ttApi, e.id, e.ten);
             const info = document.createElement('div');
             info.className = 'tddt-item-info';
             const top = document.createElement('div');
@@ -573,7 +704,7 @@ let activePrefs = loadModulePrefs();
             for (const it of sec.items) {
               const r = document.createElement('div');
               r.className = `tddt-box tddt-item-row${it.owned ? ' is-unlocked' : ''}`;
-              const thumb = makeItemThumb(it.itemId, it.name);
+              const thumb = makeItemThumb(ttApi, it.itemId, it.name);
               const left = document.createElement('div');
               left.className = 'tddt-item-info';
               const rawIt = ttApi.content?.items?.get?.(it.itemId);
@@ -646,8 +777,8 @@ let activePrefs = loadModulePrefs();
         refreshDoGiamList();
       }
 
-      // --- TAB 2: HỘP TIN SỰ KIỆN BẢN ĐỒ ---
-      function renderHopTinTab(box) {
+      // --- THÔNG BÁO SỰ KIỆN BẢN ĐỒ (TÁCH RIÊNG THÀNH NÚT THÔNG BÁO) ---
+      function renderHopTinTab(box, ttApi, render) {
         const iprefs = loadInboxPrefs();
         const allMsgs = scanWorldInbox(ttApi);
         const visible = allMsgs.filter((m) => iprefs.enabled[m.kind] !== false);
@@ -713,8 +844,9 @@ let activePrefs = loadModulePrefs();
         box.append(card);
       }
 
-      // --- TAB 3: ĐỘNG PHỦ LUÂN HỒI (GIAI ĐOẠN 1) ---
-      function renderDongPhuLuanHoiTab(box) {
+      // --- ĐỘNG PHỦ LUÂN HỒI (THẺ 1 CỦA NÚT ĐỘNG PHỦ) ---
+      function renderDongPhuLuanHoiTab(box, ttApi, render) {
+        const kit = ttApi.ui.kit;
         const st = ttApi.state?.();
         const run = st?.run;
         const meta = st?.meta;
@@ -917,8 +1049,8 @@ let activePrefs = loadModulePrefs();
         }
       }
 
-      // --- TAB 4: TRỢ LÝ TOÀN NĂNG 1-CLICK ---
-      function renderTroLy1ClickTab(box) {
+      // --- TRỢ LÝ TOÀN NĂNG 1-CLICK (THẺ 2 CỦA NÚT ĐỘNG PHỦ) ---
+      function renderTroLy1ClickTab(box, ttApi, render) {
         const dpCard = document.createElement('div');
         dpCard.className = 'tddt-card';
         dpCard.append(makeHeading('Trợ Lý 1-Click Động Phủ & Sơn Trang'));
@@ -958,8 +1090,8 @@ let activePrefs = loadModulePrefs();
         box.append(adCard);
       }
 
-      // --- TAB 5: 4 CHẾ ĐỘ GIAN THƯƠNG & AUTO BÁN / DỌN KHO 1-CLICK (KIỂU B) ---
-      function renderGianThuongTab(box) {
+      // --- 4 CHẾ ĐỘ GIAN THƯƠNG & AUTO BÁN / DỌN KHO 1-CLICK (GẮN TRONG THƯƠNG HỘI) ---
+      function renderGianThuongTab(box, ttApi, render) {
         const gt = loadGianThuongCfg();
         const gtCard = document.createElement('div');
         gtCard.className = 'tddt-card';
@@ -1053,8 +1185,8 @@ let activePrefs = loadModulePrefs();
         box.append(asCard);
       }
 
-      // --- TAB 6: BẬT / TẮT TỪNG MÔ-ĐUN TRONG THIÊN ĐẠO ĐẠI TU ---
-      function renderModulesTab(box) {
+      // --- BẬT / TẮT TỪNG MÔ-ĐUN TRONG THIÊN ĐẠO ĐẠI TU (GẮN TRONG TIỆN ÍCH) ---
+      function renderModulesTab(box, ttApi) {
         const card = document.createElement('div');
         card.className = 'tddt-card';
         card.append(makeHeading('Bật / Tắt từng mô-đun bên trong Thiên Đạo Đại Tu'));
@@ -1085,8 +1217,5 @@ let activePrefs = loadModulePrefs();
         card.append(mkBtn('Tải lại game để áp dụng cấu hình mô-đun', () => location.reload(), { kind: 'primary' }));
         box.append(card);
       }
-
-      render();
-    }
   },
 });

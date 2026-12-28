@@ -234,22 +234,11 @@ __subModQueue.push({
       });
     };
 
-    mountTopHudNavButton({
-      id: 'tong_mon_tong_quan',
-      order: 40,
-      label: 'Tông môn',
-      tip: 'Tông Môn Tổng Quản & Lôi Đài: theo dõi môn hạ, oán khí và đấu thử bộ trận',
-      iconSvg: ICON_SECT_SVG,
-      onClick: () => openArenaModal('sect', true),
-    });
-
-    mod.ui.addPanel({
-      id: 'tong_mon_panel',
-      title: 'Sơn môn & Lôi đài',
-      mount(el) {
-        return mountMain(el, tt);
-      },
-    });
+    // Khi tích hợp trong Thiên Đạo Đại Tu, Tông môn nằm gọn trong thẻ Tông môn của nút Động phủ (không tạo thêm nút riêng trên HUD)
+    if (typeof window !== 'undefined') {
+      window.__tddtMountTongMon = (el, ttApi, opts = {}) => mountMain(el, ttApi || tt, opts);
+      window.__tddtOpenTongMonArena = (tab = 'arena') => openArenaModal(tab, false);
+    }
 
     // Gắn nút Lôi Đài ngay cạnh thanh công cụ Kinh mạch để xếp xong là thử trận ngay
     if (typeof document !== 'undefined' && document.body) {
@@ -313,7 +302,18 @@ __subModQueue.push({
         btns.className = 'tmtq-row';
         btns.style.justifyContent = 'flex-start';
         btns.append(
-          kit.button({ text: 'Mở bảng tông môn', kind: 'flat', size: 'xs', onClick: () => openArenaModal('sect') }),
+          kit.button({
+            text: 'Mở bảng tông môn',
+            kind: 'flat',
+            size: 'xs',
+            onClick: () => {
+              if (typeof window !== 'undefined' && typeof window.__tddtOpenDongPhu === 'function') {
+                window.__tddtOpenDongPhu('tong_mon');
+              } else {
+                openArenaModal('sect');
+              }
+            },
+          }),
         );
         box.append(btns);
         el.append(box);
