@@ -1,12 +1,88 @@
 id: thien_dao_dai_tu
 name: Thiên Đạo Đại Tu
-version: 1.0.1
+version: 1.0.2
 api_version: 1
 game_version: "0.3.5n"
 author: Shi
 devices: [desktop, mobile]
 description: |
-  Bộ mod hợp nhất toàn diện (có bật/tắt từng mô-đun bên trong): Sổ Thương Hội mở ngay trên Tiệm + chuyển tiệm trong thành + 4 chế độ Gian Thương + Dọn kho 1-click, Động Phủ Luân Hồi (giữ đồ Khắc Ấn Linh Vận & Bản Mệnh qua kiếp), Đồ Giám 2 Wiki, Hộp Tin Sự Kiện Bản Đồ, Trợ Lý 1-Click Động Phủ/Tông Môn, Kinh Mạch Sách Lược 120 FPS, Thiên Cơ, Tạo Hóa Thiên Sinh, Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
+  Bộ mod hợp nhất toàn diện (bật/tắt từng mô-đun ngay bên dưới hoặc trong thẻ Đại Tu -> Mô-đun): Sổ Thương Hội mở đè trên Tiệm + Đổi tiệm trong thành + 4 chế độ Gian Thương + Dọn kho 1-click, Động Phủ Luân Hồi (giữ Khắc Ấn Linh Vận & Bản Mệnh qua kiếp), Đồ Giám 2 Wiki, Hộp Tin Sự Kiện Bản Đồ, Trợ Lý 1-Click, Kinh Mạch 120 FPS, Thiên Cơ, Tạo Hóa Thiên Sinh và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
+options:
+  - key: thuong_hoi
+    label: Sổ Thương Hội & Nâng cấp Tiệm
+    hint: Tuyến buôn 572 điểm, nút Thương hội mở đè trên Tiệm, Đổi tiệm trong thành, nhãn tránh trùng 6 kho và viền đồ xịn.
+    type: bool
+    default: true
+  - key: gian_thuong
+    label: 4 Chế Độ Gian Thương & Dọn kho 1-Click
+    hint: Khóa giá, định mức theo tiệm, trễ hạ giá sau N món, hàng chọn số lượng -10/+10/+100 và bán nhanh từ xa theo giá đỉnh.
+    type: bool
+    default: true
+  - key: dong_phu_luan_hoi
+    label: Động Phủ Luân Hồi (giữ đồ qua kiếp)
+    hint: Kho lưu qua mọi kiếp có Cấm chế đầu kiếp, giữ Khắc Ấn Linh Vận & Bản Mệnh Pháp Bảo, mở thêm linh điền/ao cá/chuồng chim và Nội các cửa tiệm.
+    type: bool
+    default: true
+  - key: cam_nang_do_giam
+    label: Vạn Kiếp Cẩm Nang & Đồ Giám 2 Wiki
+    hint: Tính % đột phá, 4 nghề + khảo hạch, Đồ Giám 34+ kỳ vật từ 2 Wiki và gợi ý tối ưu theo đúng cảnh giới hiện tại.
+    type: bool
+    default: true
+  - key: su_kien_hop_tin
+    label: Hộp Tin Sự Kiện Bản Đồ
+    hint: Nút Hộp tin có chấm đỏ báo cơ duyên sắp hết hạn, Thế cục, Vô Tự Bia, Cao nhân, kinh mạch tổn và linh thú đủ đồ tiến hóa.
+    type: bool
+    default: true
+  - key: tro_ly_1click
+    label: Trợ Lý Toàn Năng 1-Click
+    hint: Thu hoạch Động phủ / Sơn trang 1 chạm, tối ưu Nghị sự & bổ nhiệm chức vụ Tông môn / Gia tộc 1 chạm.
+    type: bool
+    default: true
+  - key: kinh_mach
+    label: Kinh Mạch Sách Lược & Tự Chiến
+    hint: Tối ưu kinh mạch 120 FPS theo thứ tự ưu tiên #1/#2/#3, +1 ô Ngự linh, bộ trận và chỉnh Cài đặt Tự chiến.
+    type: bool
+    default: true
+  - key: thien_co
+    label: Thiên Cơ Lựa Chọn
+    hint: Xem trước kết quả sự kiện, chú giải khi rê chuột và bảng tỉ lệ % rơi đồ kèm ảnh khi rê vào quái.
+    type: bool
+    default: true
+  - key: tong_mon
+    label: Tông Môn Tổng Quản & Lôi Đài
+    hint: Theo dõi sơn môn, oán khí, vây sơn và Lôi Đài giao hữu thử bộ trận không tốn khí huyết hay thời gian.
+    type: bool
+    default: true
+  - key: gia_toc
+    label: Gia Tộc Hộ Đạo & Biên Niên Sử
+    hint: Theo dõi thọ nguyên thân quyến trên màn Nhân mạch và xuất Biên Niên Sử ra HTML hoặc Markdown.
+    type: bool
+    default: true
+  - key: chinh_sua
+    label: Thiên Đạo Chỉnh Sửa (Cảnh giới động)
+    hint: Chỉnh tốc độ, túi/kho, hàng tiệm, vốn tiệm, đồ rơi, cảnh giới (tự nhận cả Hồng Trần Tiên), vật phẩm, nghề và NPC.
+    type: bool
+    default: true
+  - key: tao_hoa
+    label: Tạo Hóa Thiên Sinh (Khởi tạo kiếp)
+    hint: Chọn sẵn linh căn, thể chất, huyết mạch, xuất thân, nghề và hành trang trước khi mở kiếp mới.
+    type: bool
+    default: true
+  - key: linh_van
+    label: Khắc Ấn Linh Vận
+    hint: Công pháp và pháp khí mới nhận có tỉ lệ mang 1 trong 12 dòng Linh Ấn / Đạo Vận / Thái Cổ Ấn (mang qua kiếp được qua Động Phủ Luân Hồi).
+    type: bool
+    default: true
+  - key: bien_so
+    label: Thiên Đạo Biến Số
+    hint: Chu kỳ Linh Khí luân phiên Phục Tô, Bình Hòa, Mạt Pháp và chế độ Nhất Kiếp Thành Tiên.
+    type: bool
+    default: true
+  - key: dang_tien
+    label: Thái Hư Đăng Tiên (tự nhường Hồng Trần Tiên)
+    hint: Cơ chế đặc quyền cảnh giới 6–8; tự động tắt nếu máy đã cài Hồng Trần Tiên để tránh đè cảnh giới.
+    type: bool
+    default: true
 script: main.js
 styles:
   - ui/main.css

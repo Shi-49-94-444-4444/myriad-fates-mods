@@ -35,6 +35,43 @@ export function saveQlthPrefs(patch) {
   return next;
 }
 
+const KEY_QLTH_OPTS_SNAP = 'mod:quan_ly_tich_hop_mod:opts_snap';
+
+export function syncQlthPrefsFromModOptions(modOptions) {
+  if (!modOptions || typeof modOptions !== 'object') return loadQlthPrefs();
+  const mapped = {};
+  const MAP = [
+    ['dark_theme', 'darkTheme', 'string'],
+    ['map_mode', 'mapMode', 'string'],
+    ['enable_prestige_badges', 'enablePrestigeBadges', 'boolean'],
+    ['animate_prestige_badges', 'animatePrestigeBadges', 'boolean'],
+    ['fix_qcbh_avatar', 'fixQcbhAvatar', 'boolean'],
+    ['disable_qcbh_blur', 'disableQcbhBlur', 'boolean'],
+    ['block_dong_tu_vn_map', 'blockDongTuVnMap', 'boolean'],
+    ['hide_duplicate_assistants', 'hideDuplicateAssistants', 'boolean'],
+    ['stabilize_doc_hanh', 'stabilizeDocHanh', 'boolean'],
+  ];
+  let hasAny = false;
+  for (const [ok, pk, tp] of MAP) {
+    if (typeof modOptions[ok] === tp) {
+      mapped[pk] = modOptions[ok];
+      hasAny = true;
+    }
+  }
+  if (!hasAny) return loadQlthPrefs();
+  const snap = JSON.stringify(mapped);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const prev = localStorage.getItem(KEY_QLTH_OPTS_SNAP);
+      if (prev !== snap) {
+        localStorage.setItem(KEY_QLTH_OPTS_SNAP, snap);
+        return saveQlthPrefs(mapped);
+      }
+    }
+  } catch {}
+  return loadQlthPrefs();
+}
+
 /**
  * Kiểm tra thứ tự nạp mod thực tế theo quy tắc `0.3.5n` ("Mod nạp sau thắng" -> ưu tiên cao hơn nằm DƯỚI):
  * - Chân dung: Quỷ Cốc Dị Dung (trên) -> Vạn Kiếp Họa Đồ Giám (giữa) -> Chân Dung NPC Ngẫu Nhiên (dưới)
@@ -67,6 +104,19 @@ export function auditModLoadOrder(installedMods = []) {
   }
   if (iQlth >= 0 && iQlth !== installedMods.length - 1) {
     issues.push('Quản Lý & Tích Hợp Mod cần đặt ở DƯỚI CÙNG danh sách để nạp cuối cùng và vá xung đột cho tất cả mod phía trên.');
+  }
+
+  // Cảnh báo nếu còn sót mod lẻ cũ của Shi đang bật song song với Thiên Đạo Đại Tu / Quản Lý & Tích Hợp Mod
+  const LEGACY_IN_DAITU = new Set([
+    'so_thuong_hoi', 'kinh_mach_sach_luoc', 'van_kiep_cam_nang', 'thien_co_lua_chon',
+    'thien_dao_chinh_sua', 'tao_hoa_thien_sinh', 'tong_mon_tong_quan', 'gia_toc_bien_nien',
+    'khac_an_linh_van', 'thien_dao_bien_so', 'cap_nhat_mod_hang_loat',
+  ]);
+  if (iDaiTu >= 0 || iQlth >= 0) {
+    const dupes = installedMods.filter((m) => m && LEGACY_IN_DAITU.has(String(m.id || '')));
+    if (dupes.length) {
+      issues.push(`Đang có ${dupes.length} mod lẻ cũ đã gộp vào Thiên Đạo Đại Tu (${dupes.map((d) => d.name || d.id).join(', ')}) -> nên gỡ các mod lẻ cũ để tránh chạy trùng 2 lần.`);
+    }
   }
 
   const recommendedOrder = [

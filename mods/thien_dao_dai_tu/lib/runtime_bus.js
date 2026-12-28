@@ -71,6 +71,37 @@ export function saveModulePrefs(prefs) {
   return clean;
 }
 
+const KEY_OPTS_SNAP = `mod:${SUITE_ID}:opts_snap`;
+
+/**
+ * Đồng bộ 2 chiều giữa tùy chọn gốc trong `Cấu hình -> Mods` (`mod.options`) với `localStorage`:
+ * - Nếu người chơi vừa gạt công tắc trong `Cấu hình -> Mods` (mod.options thay đổi), ưu tiên lấy giá trị từ màn Mods.
+ * - Nếu chưa đổi màn Mods, giữ nguyên chỉnh tay trong thẻ `Đại Tu -> Mô-đun`.
+ */
+export function syncModulePrefsFromModOptions(modOptions) {
+  if (!modOptions || typeof modOptions !== 'object') return loadModulePrefs();
+  const fromOpts = {};
+  let hasAny = false;
+  for (const k of Object.keys(DEFAULT_MODULE_PREFS)) {
+    if (typeof modOptions[k] === 'boolean') {
+      fromOpts[k] = modOptions[k];
+      hasAny = true;
+    }
+  }
+  if (!hasAny) return loadModulePrefs();
+  const snap = JSON.stringify(fromOpts);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const prev = localStorage.getItem(KEY_OPTS_SNAP);
+      if (prev !== snap) {
+        localStorage.setItem(KEY_OPTS_SNAP, snap);
+        return saveModulePrefs({ ...loadModulePrefs(), ...fromOpts });
+      }
+    }
+  } catch {}
+  return loadModulePrefs();
+}
+
 const FALLBACK_REALMS = [
   { index: 0, id: 'pham_nhan', ten: 'Phàm Nhân' },
   { index: 1, id: 'luyen_khi', ten: 'Luyện Khí' },

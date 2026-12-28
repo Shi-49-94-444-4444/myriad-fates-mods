@@ -50,6 +50,17 @@ Get-ChildItem -Path $latestDir -Filter '*.zip' -ErrorAction SilentlyContinue | R
 $manifestItems = @()
 $order = 1
 
+# Dọn 12 thư mục mod lẻ cũ khỏi %APPDATA%\Myriad Fates\mods để màn hình Mods của app desktop chỉ hiện 2 mod hợp nhất (tránh chạy trùng 2 lần!)
+foreach ($m in $mods) {
+  if ($m.Group -ne 'flagship') {
+    $legacyDst = Join-Path $gameModsDir $m.Folder
+    if (Test-Path $legacyDst) {
+      Remove-Item -Recurse -Force $legacyDst
+      Write-Host "Cleaned legacy   -> $legacyDst"
+    }
+  }
+}
+
 foreach ($m in $mods) {
   $src = Join-Path $modsSrc $m.Folder
   if (-not (Test-Path $src)) { continue }
@@ -66,9 +77,11 @@ foreach ($m in $mods) {
   $bakZip = Join-Path $gameBackupZips $verZipName
   $pubZip = Join-Path $latestDir $fixedZipName
 
-  if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-  Copy-Item -Recurse -Force $src $dst
-  Write-Host "Installed folder -> $dst"
+  if ($m.Group -eq 'flagship') {
+    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
+    Copy-Item -Recurse -Force $src $dst
+    Write-Host "Installed folder -> $dst"
+  }
 
   Compress-Archive -Path $src -DestinationPath $zip -CompressionLevel Optimal
   Copy-Item -Force $zip $bakZip

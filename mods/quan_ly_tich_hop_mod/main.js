@@ -17,6 +17,7 @@ import {
 import {
   loadQlthPrefs,
   saveQlthPrefs,
+  syncQlthPrefsFromModOptions,
   auditModLoadOrder,
   buildSmartDarkCss,
   buildCompatCss,
@@ -137,7 +138,7 @@ function makeToggleRow(label, desc, checked, onChange) {
     if (window.__qlthLoadedV1) return;
     window.__qlthLoadedV1 = true;
 
-    let prefs = loadQlthPrefs();
+    let prefs = syncQlthPrefsFromModOptions(mod?.options);
     applyAllThemeAndCompat(prefs);
 
     const setPref = (patch) => {

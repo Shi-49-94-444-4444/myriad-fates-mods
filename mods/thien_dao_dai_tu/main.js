@@ -7,6 +7,7 @@ import {
   MODULE_CATALOG,
   loadModulePrefs,
   saveModulePrefs,
+  syncModulePrefsFromModOptions,
   getDynamicRealms,
   hasExternalRealmMod,
   createRuntimeBus,
@@ -124,7 +125,7 @@ let activePrefs = loadModulePrefs();
 (window.tuTienMods ??= []).push({
   id: SUITE_ID,
   boot(tt, mod) {
-    activePrefs = loadModulePrefs();
+    activePrefs = syncModulePrefsFromModOptions(mod?.options);
     // 1. Gắn 4 Chế Độ Gian Thương trực tiếp tại ranh giới core/world/phong_tho + core/encounter/shop/trade
     installGianThuongPatches(mod, () => activePrefs.gian_thuong !== false);
 
@@ -142,7 +143,7 @@ let activePrefs = loadModulePrefs();
     }
   },
   ready(tt, mod) {
-    activePrefs = loadModulePrefs();
+    activePrefs = syncModulePrefsFromModOptions(mod?.options);
     const extRealmMod = hasExternalRealmMod(tt);
     const hasCustomRealms = getDynamicRealms(tt).length > 6;
 
