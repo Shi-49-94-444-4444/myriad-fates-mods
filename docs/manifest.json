@@ -1,19 +1,19 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
     "gameVersion":  "0.3.5n",
-    "updatedAt":  "2026-12-28 22:47",
+    "updatedAt":  "2026-12-28 23:12",
     "mods":  [
                  {
                      "order":  1,
                      "id":  "thien_dao_dai_tu",
                      "slug":  "thien-dao-dai-tu",
                      "name":  "Thiên Đạo Đại Tu",
-                     "version":  "1.0.6",
+                     "version":  "1.0.7",
                      "gameVersion":  "0.3.5n",
                      "group":  "flagship",
                      "affectsRules":  true,
                      "zip":  "latest/thien-dao-dai-tu.zip",
-                     "size":  449390,
+                     "size":  449447,
                      "where":  "Thanh chính (Thương hội · Tông môn · Cẩm nang · Tiện ích · Hộp tin · Động phủ LH · Đồ giám) · Tiệm · Kinh mạch · Nhân vật",
                      "summary":  "Bộ mod hợp nhất toàn diện (có bảng Bật/Tắt từng mô-đun): Sổ Thương Hội mở đè trên Tiệm + chuyển tiệm trong thành + 4 chế độ Gian Thương + Dọn kho 1-click, Động Phủ Luân Hồi giữ đồ Khắc Ấn \u0026 Bản Mệnh qua kiếp, Đồ Giám 2 Wiki, Hộp Tin Sự Kiện Bản Đồ, Trợ Lý 1-Click, Kinh Mạch 120 FPS, Thiên Cơ, Tạo Hóa Thiên Sinh \u0026 Chỉnh Sửa Cảnh Giới Động (hỗ trợ Hồng Trần Tiên)."
                  },
@@ -22,12 +22,12 @@
                      "id":  "quan_ly_tich_hop_mod",
                      "slug":  "quan-ly-tich-hop-mod",
                      "name":  "Quản Lý \u0026 Tích Hợp Mod",
-                     "version":  "1.0.6",
+                     "version":  "1.0.7",
                      "gameVersion":  "0.3.5n",
                      "group":  "flagship",
                      "affectsRules":  false,
                      "zip":  "latest/quan-ly-tich-hop-mod.zip",
-                     "size":  39694,
+                     "size":  42482,
                      "where":  "Cấu hình -\u003e Mods (thanh cập nhật + nút Dark Mode · Xung đột · Backup) · Đầu màn Nhân vật \u0026 Thẻ NPC (Huy hiệu lưu quang)",
                      "summary":  "Luôn đặt DƯỚI CÙNG danh sách mod (100% chỉ đọc). Vá xung đột QCBH / Đồng Tu / Độc Hành / Trợ Lý Mèo, Dark Mode bảo vệ màu bản đồ Sơn Hà Đồ, ưu tiên Chân Dung NPC \u003e Họa Đồ Giám \u003e QCBH, huy hiệu lưu quang Main \u0026 NPC, cập nhật hàng loạt, bắt lỗi mod và sao lưu/đồng bộ Save."
                  },

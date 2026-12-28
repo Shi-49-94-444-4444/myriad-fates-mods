@@ -522,15 +522,176 @@ ${mapFilterCss}
   border-color: ${lineInner} !important;
 }
 
-/* Màn cuộn giấy QCBH luôn hiển thị tranh giấy sáng (menu/giay.webp) -> giữ mực tối rõ nét bên trong cột Thuộc tính */
-.cdm > .hud-khung.bnv .bnv-trai {
-  --ui-ink: #231f1a !important;
-  --muc: #231f1a !important;
-  --ui-ink-soft: #575044 !important;
-  --muc-nhat: #575044 !important;
-  --ui-surface: rgba(252, 248, 238, 0.92) !important;
-  --giay: #f2ece0 !important;
-  color: #231f1a !important;
+/* Cuộn giấy QCBH (Nhân vật + Ngự linh) đồng bộ nền tối bằng background-blend-mode: multiply
+   -> biến giấy sáng menu/giay.webp thành cuộn lụa mực tối sang trọng mà vẫn giữ nguyên 100% màu chân dung & biểu tượng đồ! */
+.cdm > .hud-khung.bnv,
+html .cdm > .hud-khung.bnv,
+:root:root .hud-man > .ui-familiar:has(>.ui-modal-body>.fam-lay),
+html .ui-familiar {
+  background-color: ${paper} !important;
+  background-blend-mode: multiply !important;
+  color: ${ink} !important;
+  --giay: ${paper} !important;
+  --ui-paper: ${paper} !important;
+  --ui-surface: ${surface} !important;
+  --muc: ${ink} !important;
+  --ui-ink: ${ink} !important;
+  --muc-nhat: ${inkSoft} !important;
+  --ui-ink-soft: ${inkSoft} !important;
+  --vien-muc: ${line} !important;
+  --ui-line: ${line} !important;
+  --chu-do: ${accent} !important;
+  --ui-accent: ${accent} !important;
+}
+.cdm .bnv-trai,
+.cdm .bnv-trai :is(.bnv-dong, .bnv-muc, .bnv-ten, .bnv-phu, .hud-phu, span, div, b, strong),
+.cdm .cd-mod,
+.ui-familiar :is(.fam-lay, .fam-detail, .fam-head, .fam-body, .fam-card, .fam-sec, .fam-box, .fam-stat, .fam-hrow, .fam-note, .hud-phu, p, span, div, dt, dd) {
+  color: inherit;
+}
+.cdm .bnv-trai .hud-phu,
+.cdm .bnv-trai .bnv-phu,
+.ui-familiar .hud-phu,
+.ui-familiar small,
+.ui-familiar .fam-sub {
+  color: ${inkSoft} !important;
+}
+.cdm .bnv-trai .bnv-radar text,
+.cdm .bnv-trai svg text {
+  fill: ${ink} !important;
+}
+
+/* Đổi các thẻ giấy sáng của QCBH trong Kinh lịch, Nhân mạch, Vật phẩm, Mod & Ngự linh sang nền tối sắc nét */
+.cd-kl li {
+  border-image: none !important;
+  background: ${surface} !important;
+  border: 1px solid ${line} !important;
+  border-radius: 4px !important;
+  color: ${ink} !important;
+}
+.cd-kl h2 > small,
+.cd-kl-trong {
+  color: ${inkSoft} !important;
+}
+.cdm .bnv-tui {
+  border-image: none !important;
+  border: 1px solid ${line} !important;
+  border-radius: 4px !important;
+  background: rgba(0, 0, 0, 0.24) !important;
+  padding: 6px !important;
+}
+.cdm .bnv > .cd-qh {
+  --qh-chu: ${ink} !important;
+  --vien-muc: ${line} !important;
+  color: ${ink} !important;
+}
+.cd-qh .rel-root-card,
+.cd-qh .rel-tree .rel-card,
+.cd-qh .rel-leaf > .rel-card,
+.cd-qh .rel-detail-npc {
+  border-image: none !important;
+  background: ${surface} !important;
+  border: 1px solid ${line} !important;
+  border-radius: 4px !important;
+  color: ${ink} !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32) !important;
+}
+.cd-qh .rel-root-card :is(b, .rel-card-ten, .rel-card-luc, .rel-card-the),
+.cd-qh .rel-tree .rel-card :is(b, strong, .rel-card-ten, .rel-card-luc, .rel-card-the),
+.cd-qh .rel-detail-npc :is(b, strong, th, td, p, div, span) {
+  color: ${ink} !important;
+}
+.cd-qh .rel-tree .rel-card :is(.hud-phu, .rel-card-phu),
+.cd-qh .rel-detail-npc .hud-phu {
+  color: ${inkSoft} !important;
+}
+.cd-qh .rel-tree .rel-card.dang-chon,
+.cd-qh .rel-leaf.chon > .rel-card,
+.cd-qh .rel-leaf[aria-selected="true"] > .rel-card {
+  border-color: ${accent} !important;
+  background: ${accentSoft} !important;
+  box-shadow: 0 0 0 1.5px ${accent} !important;
+}
+/* Thanh tab con trong Nhân vật -> Mod (Tạo hình, Hồng Trần Tiên, Thiên cơ, Linh vận, Biến số) trên cuộn tối */
+.cdm :is(.cd-mod, .bnv-mod) .bnv-the > button,
+.cdm :is(.cd-mod, .bnv-mod) [role="tab"] {
+  background: transparent !important;
+  border-image: none !important;
+  color: ${inkSoft} !important;
+  border-bottom: 2px solid transparent !important;
+}
+.cdm :is(.cd-mod, .bnv-mod) .bnv-the > button:hover,
+.cdm :is(.cd-mod, .bnv-mod) [role="tab"]:hover {
+  color: #ffffff !important;
+  background: ${accentSoft} !important;
+}
+.cdm :is(.cd-mod, .bnv-mod) .bnv-the > button:is(.dang-chon, .chon, [aria-selected="true"]),
+.cdm :is(.cd-mod, .bnv-mod) [role="tab"][aria-selected="true"] {
+  background: ${accentSoft} !important;
+  color: ${accent} !important;
+  border-bottom: 2px solid ${accent} !important;
+  font-weight: 700 !important;
+}
+/* Ngự linh (ui-familiar) theo QCBH — dùng đúng class thật của 0.3.5n (.fam-stat, .fam-sk, .fam-opt-card, .fam-tabs, .fam-hrow...) */
+:root:root .ui-familiar .fam-lay .fam-hrow,
+.ui-familiar :is(.fam-stat, .fam-sk, .fam-opt-card, .fam-card, .fam-row, .fam-study-row, .fam-rare-row, .fam-bm-b, .fam-aux-slot) {
+  border-image: none !important;
+  background: ${surface} !important;
+  border: 1px solid ${lineInner} !important;
+  border-radius: 4px !important;
+  color: ${ink} !important;
+  box-shadow: none !important;
+}
+.ui-familiar :is(.fam-name, .fam-stat-v, .fam-sk-n, .fam-bm-h, .fam-bond-h, .fam-row-n, .fam-hrow-n, .fam-kv b, .fam-kv strong) {
+  color: ${ink} !important;
+}
+.ui-familiar :is(.fam-stat-l, .fam-hint, .fam-sk-sum, .fam-sk-meta, .fam-bm-d, .fam-exp-t, .fam-row-d, .fam-opt-m, .fam-kv, .fam-stock-text, .fam-hrow-c) {
+  color: ${inkSoft} !important;
+}
+.ui-familiar :is(.fam-tabs, .fam-views) > button {
+  background: transparent !important;
+  border-image: none !important;
+  color: ${inkSoft} !important;
+  border-bottom: 2px solid transparent !important;
+}
+.ui-familiar :is(.fam-tabs, .fam-views) > button:hover {
+  color: #ffffff !important;
+  background: ${accentSoft} !important;
+}
+.ui-familiar :is(.fam-tabs, .fam-views) > button:is(.dang-chon, .chon, .sel, [aria-selected="true"]) {
+  background: ${accentSoft} !important;
+  color: ${accent} !important;
+  border-bottom: 2px solid ${accent} !important;
+  font-weight: 700 !important;
+}
+:root:root .ui-familiar .fam-lay .fam-hrow.sel,
+.ui-familiar :is(.fam-opt-card, .fam-sk, .fam-card):is(.sel, .is-on, .dang-chon, [aria-pressed="true"]) {
+  border-image: none !important;
+  background: ${accentSoft} !important;
+  border: 1.5px solid ${accent} !important;
+  color: #ffffff !important;
+}
+.ui-select > .ui-prefix {
+  color: ${inkSoft} !important;
+  margin-right: 4px !important;
+}
+.ui-toggle.bat > span {
+  color: ${accent} !important;
+}
+.cdm .vkcn-inline-banner,
+.cdm .bnv-trai .vkcn-alert {
+  background: ${surface} !important;
+  border: 1px solid ${line} !important;
+  border-left: 3.5px solid ${accent} !important;
+  color: ${ink} !important;
+}
+.cdm .vkcn-inline-banner span {
+  color: ${ink} !important;
+}
+.cdm .vkcn-inline-banner button {
+  background: ${primaryBg} !important;
+  border-color: ${primaryBorder} !important;
+  color: #ffffff !important;
 }
 
 /* Nút nghỉ (chưa chọn) — tách biệt rõ khỏi nền thẻ và không đụng vào tab [role="tab"] */
@@ -743,20 +904,39 @@ html .btn-danger:hover:not(:disabled) {
 .qlth-ok-line { color: ${greenPos} !important; }
 .qlth-warn-line { color: ${errCol} !important; }
 
-/* Đảm bảo toàn bộ thẻ sub-mod rõ chữ trên nền tối */
+/* Đảm bảo toàn bộ thẻ sub-mod (Khắc Ấn Linh Vận, Thiên Đạo Biến Số, Thiên Cơ, Cẩm Nang...) rõ nét 100% trên nền tối kể cả trong cuộn giấy QCBH */
 .kalv-root, .kalv-card, .kalv-affix-item, .kalv-stat-box,
-.tdbs-root, .tdbs-card, .tclc-root, .tclc-card, .vkcn-root, .vkcn-card,
+.tdbs-root, .tdbs-card, .tdbs-era, .tclc-root, .tclc-card, .vkcn-root, .vkcn-card,
 .tmtq-root, .tmtq-card, .gtbn-root, .gtbn-card, .tdcs-root, .tdcs-card, .thts-root, .thts-card {
   color: ${ink} !important;
 }
 .kalv-card, .kalv-affix-item, .kalv-stat-box,
 .tdbs-card, .tclc-card, .vkcn-card, .tmtq-card, .gtbn-card, .tdcs-card, .thts-card {
   background: ${surface} !important;
+  background-image: none !important;
   border-color: ${lineInner} !important;
 }
-.kalv-stat-label, .kalv-meta, .tdbs-sub, .tclc-sub, .vkcn-sub, .tmtq-sub, .gtbn-sub, .tddt-sub {
+:is(.kalv-root, .tdbs-root, .tclc-root, .vkcn-root, .tmtq-root, .gtbn-root, .tdcs-root) :is(h1, h2, h3, label, .ui-text, .ui-text-heading, .ui-toggle, .ui-toggle span, .ui-select-prefix, .ui-check, .ui-check span, strong, b) {
+  color: ${ink} !important;
+}
+:is(.kalv-root, .tdbs-root, .tclc-root, .vkcn-root) :is(.ui-text-muted, .hud-phu, small, .kalv-stat-label, .kalv-meta, .tdbs-sub, .tclc-sub, .vkcn-sub, .tmtq-sub, .gtbn-sub, .tddt-sub) {
   color: ${inkSoft} !important;
 }
+.tdbs-era {
+  background: ${surface} !important;
+  background-image: none !important;
+  border: 1px solid ${line} !important;
+  border-left: 4px solid ${greenPos} !important;
+}
+.tdbs-era.is-normal {
+  border-left-color: ${warnCol} !important;
+}
+.tdbs-era.is-drought {
+  border-left-color: ${errCol} !important;
+}
+.tdbs-era-title { color: ${greenPos} !important; }
+.tdbs-era.is-normal .tdbs-era-title { color: ${warnCol} !important; }
+.tdbs-era.is-drought .tdbs-era-title { color: ${errCol} !important; }
 .kalv-stat-num.tier-linh { color: ${greenPos} !important; }
 .kalv-stat-num.tier-dao { color: ${warnCol} !important; }
 .kalv-stat-num.tier-thai_co { color: ${p6} !important; }
@@ -812,10 +992,44 @@ export function buildCompatCss({
   .cdm .bnv > .cd-qh {
     margin-left: 42px !important;
   }
+  /* Cân đối Thuộc tính: giới hạn bề rộng đọc chuẩn (<= 1080px, căn giữa cuộn), chống thưa rời rạc và chống cắt đôi khối / biểu đồ Radar giữa các cột! */
   .cdm .bnv[data-cd="thuoc_tinh"] .bnv-trai > .bnv-trai-cuon {
-    columns: 3 220px !important;
-    column-gap: 24px !important;
+    max-width: 1080px !important;
+    margin: 0 auto !important;
+    columns: 3 270px !important;
+    column-gap: 32px !important;
   }
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-trai-cuon > *,
+  .cdm .bnv[data-cd="thuoc_tinh"] .ui-collapse,
+  .cdm .bnv[data-cd="thuoc_tinh"] .bnv-radar,
+  .cdm .bnv[data-cd="thuoc_tinh"] .qlth-main-badge-host,
+  .cdm .bnv[data-cd="thuoc_tinh"] .vkcn-inline-banner {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .cdm .bnv[data-cd="thuoc_tinh"] .ui-collapse {
+    margin: 0 0 10px !important;
+  }
+  /* Chống tràn chữ (tên thế lực / phàm nhân) ra khỏi đáy thẻ Nhân mạch trong QCBH */
+  .cd-qh .rel-tree .rel-card,
+  .cd-qh .rel-leaf > .rel-card {
+    height: auto !important;
+    min-height: 84px !important;
+    padding: 8px 10px !important;
+    overflow: hidden !important;
+  }
+  /* Gọn hàng nút Bán Nhanh / Cửa Hàng của Trợ Lý Mèo phía trên túi đồ Vật phẩm để đều mắt hơn */
+  .cdm .htt-ban-khung,
+  .cdm .htt-ban-tui {
+    justify-content: flex-start !important;
+    gap: 8px !important;
+  }
+}
+/* Bảo đảm thanh 5 nút mod luôn nằm đúng luồng trên HUD phải, không che đè hộp con bên dưới */
+#hud .hud-phai > .hud-mod-nav-group:not(.is-inline) {
+  position: relative !important;
+  flex: none !important;
+  z-index: 3 !important;
 }
 .cd-qh-hinh + .rel-detail-npc .rel-detail-dau :is(.rel-face, .cd-vien) {
   display: inline-flex !important;

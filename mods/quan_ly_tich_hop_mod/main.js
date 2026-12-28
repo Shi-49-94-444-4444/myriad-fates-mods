@@ -208,8 +208,70 @@ function makeToggleRow(label, desc, checked, onChange) {
       syncMainBadgesAndDom();
     };
 
-    // 1. Gắn huy hiệu lưu quang cho CẢ Main Character (đầu màn Nhân vật + HUD) lẫn NPC (thẻ NPC)!
+    // 1. Đẩy mọi bảng / thanh thông báo nổi của mod ngoài (như Trợ Lý Mèo `.htt-win`, `.htt-phieu-chet`, `.htt-giat`, hay mọi khối fixed/absolute đè góc phải trên) xuống dưới thanh 5 nút mod để không bao giờ bị đè che!
+    const watchedTopWidgets = new WeakSet();
+    let adjustingTopWidgets = false;
+    const adjustOverlappingTopWidgets = () => {
+      if (adjustingTopWidgets) return;
+      const navGroup = document.querySelector('#hud .hud-phai > .hud-mod-nav-group');
+      if (!navGroup || navGroup.classList.contains('is-inline')) return;
+      const nr = navGroup.getBoundingClientRect();
+      if (nr.height < 8 || nr.width < 20) return;
+      const safeTop = Math.ceil(nr.bottom) + 8;
+
+      const candidates = new Set([
+        ...document.querySelectorAll('.htt-win, .htt-phieu-chet, .htt-giat, .hud-error-toast, #hud > .hud-anchor.at-top'),
+      ]);
+      for (const child of document.body.children) {
+        if (!child || child.id === 'hud' || child.id === 'root' || child.id === 'app') continue;
+        if (child.classList?.contains('hud-man') || child.classList?.contains('ui-modal-backdrop') || child.classList?.contains('mo-dau-goc-man')) continue;
+        if (child.classList?.contains('htt-fab') || child.classList?.contains('htt-tsn')) continue;
+        const pos = child.style?.position || getComputedStyle(child).position;
+        if (pos === 'fixed') candidates.add(child);
+      }
+      const hudRoot = document.getElementById('hud');
+      if (hudRoot) {
+        for (const child of hudRoot.children) {
+          if (!child) continue;
+          if (child.classList?.contains('hud-trai') || child.classList?.contains('hud-phai') || child.classList?.contains('hud-giua-khung') || child.classList?.contains('hud-chu-giai') || child.classList?.contains('hud-man')) continue;
+          const pos = child.style?.position || getComputedStyle(child).position;
+          if (pos === 'fixed' || pos === 'absolute') candidates.add(child);
+        }
+      }
+
+      adjustingTopWidgets = true;
+      try {
+        for (const el of candidates) {
+          if (!el || !el.isConnected) continue;
+          if (el.dataset?.qlthUserDragged === '1') continue;
+          const r = el.getBoundingClientRect();
+          if (r.height < 12 || r.width < 40 || r.height > window.innerHeight * 0.92) continue;
+          const horizOverlap = r.right > nr.left - 8 && r.left < nr.right + 8;
+          if (horizOverlap && r.top >= 0 && r.top < safeTop) {
+            el.style.top = `${safeTop}px`;
+            if (el.classList?.contains('htt-win')) {
+              const maxH = Math.max(280, window.innerHeight - safeTop - 16);
+              if (r.height > maxH) el.style.height = `${maxH}px`;
+            }
+            // Giữ ổn định nếu mod ngoài (ví dụ Trợ Lý Mèo keep()) tự gán lại top cũ ngay sau đó
+            if (!watchedTopWidgets.has(el) && typeof MutationObserver === 'function') {
+              watchedTopWidgets.add(el);
+              const wmo = new MutationObserver(() => {
+                if (!el.isConnected) { wmo.disconnect(); return; }
+                adjustOverlappingTopWidgets();
+              });
+              wmo.observe(el, { attributes: true, attributeFilter: ['style'] });
+            }
+          }
+        }
+      } finally {
+        adjustingTopWidgets = false;
+      }
+    };
+
+    // Gắn huy hiệu lưu quang cho CẢ Main Character (đầu màn Nhân vật + HUD) lẫn NPC (thẻ NPC)!
     const syncMainBadgesAndDom = () => {
+      adjustOverlappingTopWidgets();
       // Sửa khung avatar QCBH bị thiếu hoặc lỗi trên màn Nhân vật
       if (prefs.fixQcbhAvatar) {
         const cdm = document.querySelector('.cdm-moi');
@@ -868,6 +930,7 @@ function makeToggleRow(label, desc, checked, onChange) {
     };
     const obs = new MutationObserver(onTick);
     obs.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', onTick);
     tt.subscribe?.(() => onTick());
     onTick();
 

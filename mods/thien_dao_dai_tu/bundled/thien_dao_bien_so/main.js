@@ -81,9 +81,13 @@ export function getEraInfo(run) {
   const t1 = Math.round(cycle * 0.4); // 0..40%: Phục Tô
   const t2 = Math.round(cycle * 0.75); // 40..75%: Bình Hòa · 75..100%: Mạt Pháp
 
-  if (pos < t1) return { era: ERAS.phuc_to, yearsLeft: t1 - pos, cycleLen: cycle, active: true };
-  if (pos < t2) return { era: ERAS.binh_hoa, yearsLeft: t2 - pos, cycleLen: cycle, active: true };
-  return { era: ERAS.mat_phap, yearsLeft: cycle - pos, cycleLen: cycle, active: true };
+  const roundY = (v) => {
+    const clean = Math.max(0, Number(v) || 0);
+    return clean >= 10 ? Math.round(clean) : Math.round(clean * 10) / 10;
+  };
+  if (pos < t1) return { era: ERAS.phuc_to, yearsLeft: roundY(t1 - pos), cycleLen: cycle, active: true };
+  if (pos < t2) return { era: ERAS.binh_hoa, yearsLeft: roundY(t2 - pos), cycleLen: cycle, active: true };
+  return { era: ERAS.mat_phap, yearsLeft: roundY(cycle - pos), cycleLen: cycle, active: true };
 }
 
 __subModQueue.push({
