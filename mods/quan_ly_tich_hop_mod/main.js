@@ -82,6 +82,14 @@ function applyAllThemeAndCompat(prefs) {
   applyDynamicStyleTag('qlth-dark-style', darkCss);
   applyDynamicStyleTag('qlth-compat-style', compatCss);
 
+  // Khi người chơi chọn "Sáng gốc (Giấy ngà)", gỡ luôn biến màu tối do da-sac của Đồng Tu gắn trên :root
+  if (prefs.darkTheme === 'off' && typeof document !== 'undefined') {
+    const rs = document.documentElement.style;
+    for (const k of ['--giay', '--ui-paper', '--ui-surface', '--nen-hud', '--muc', '--ui-ink', '--ui-ink-rgb', '--muc-nhat', '--ui-ink-soft', '--vien-muc', '--ui-line', '--ui-line-inner', '--chu-do', '--ui-accent']) {
+      try { rs.removeProperty(k); } catch {}
+    }
+  }
+
   // Bảo vệ Sơn Hà Đồ khỏi bộ lọc `#da-sac-map` của Đồng Tu khi người chơi chọn giữ màu bản đồ
   if (prefs.mapMode === 'son_ha_original' && typeof document !== 'undefined') {
     document.querySelectorAll('filter#da-sac-map').forEach((f) => f.closest('svg')?.remove());
@@ -272,10 +280,10 @@ function makeToggleRow(label, desc, checked, onChange) {
             variant: 'underline',
             onChange: (id) => { activeTab = id; },
             tabs: [
-              { id: 'dark', title: 'Dark Mode & Sơn Hà Đồ', mount: (b) => renderDarkTab(b) },
+              { id: 'dark', title: 'Giao diện & Sơn Hà Đồ', mount: (b) => renderDarkTab(b) },
               { id: 'compat', title: 'Xung Đột & Thứ Tự', mount: (b) => renderCompatTab(b) },
               { id: 'badges', title: 'Huy Hiệu Lưu Quang', mount: (b) => renderBadgesTab(b) },
-              { id: 'shield', title: 'Lỗi Mod & Backup Save', mount: (b) => renderShieldTab(b) },
+              { id: 'shield', title: 'Lỗi & Backup', mount: (b) => renderShieldTab(b) },
             ],
           }),
         );
@@ -292,10 +300,11 @@ function makeToggleRow(label, desc, checked, onChange) {
         const themeRow = document.createElement('div');
         themeRow.className = 'qlth-row';
         for (const opt of [
-          { id: 'off', lbl: 'Giấy ngà gốc' },
+          { id: 'off', lbl: 'Sáng gốc (Giấy ngà)' },
           { id: 'da_sac_muc', lbl: 'Dạ Sắc Mực Đêm' },
           { id: 'huyen_ngoc', lbl: 'Huyền Ngọc Tối' },
           { id: 'dracula', lbl: 'Dracula' },
+          { id: 'keep_external', lbl: 'Theo mod ngoài' },
         ]) {
           themeRow.append(makeNativeBtn(opt.lbl, () => { setPref({ darkTheme: opt.id }); render(); }, {
             kind: prefs.darkTheme === opt.id ? 'primary' : 'flat',
@@ -336,12 +345,22 @@ function makeToggleRow(label, desc, checked, onChange) {
         h1.textContent = 'Vá xung đột trực tiếp (giữ nguyên mod ngoài để chúng tự cập nhật)';
         card.append(
           h1,
-          makeToggleRow('Sửa khung avatar QCBH & canh giữa', 'Giữ nền UI/UX đẹp của QCBH; nếu avatar bị ẩn thì tự canh giữa gọn phần tên và chỉ số nhân vật.', prefs.fixQcbhAvatar, (on) => setPref({ fixQcbhAvatar: on })),
+          makeToggleRow('Ẩn art nhân vật QCBH & xóa cột trống bên trái', 'Giữ nền cuộn giấy đẹp của QCBH nhưng tắt toàn bộ hình lập hội QCBH ở màn Nhân vật, Nhân mạch và thẻ NPC, mở rộng nội dung full cuộn giấy và hiện lại ảnh Chân Dung NPC / Họa Đồ Giám.', prefs.blockQcbhPortraits, (on) => setPref({ blockQcbhPortraits: on, fixQcbhAvatar: on })),
           makeToggleRow('Tắt hiệu ứng mờ nền nặng của QCBH (tăng FPS)', 'Gỡ backdrop-filter: blur(5px) trên màn Nhân vật giúp bỏ hiện tượng slow-motion khi mở tủ đồ/kinh mạch.', prefs.disableQcbhBlur, (on) => setPref({ disableQcbhBlur: on })),
+          makeToggleRow('Ẩn thanh nổi Đồng Tu (Vào Đồng Tu · Tổ đội · BXH)', 'Ẩn thanh đen dài của Đồng Tu hay che nút Hộp tin / Động phủ LH. Khi nào cần mở Đồng Tu chỉ cần tắt mục này hoặc bấm nút bên dưới.', prefs.hideDongTuNav, (on) => setPref({ hideDongTuNav: on })),
           makeToggleRow('Chặn đổi bản đồ Nam Việt của Đồng Tu', 'Giữ tên địa danh và bản đồ chuẩn (ưu tiên Sơn Hà Đồ), vẫn giữ phòng Đồng Tu & Bảng xếp hạng.', prefs.blockDongTuVnMap, (on) => setPref({ blockDongTuVnMap: on })),
-          makeToggleRow('Gom gọn nút trợ lý trùng lặp', 'Ẩn các nút nổi thừa khi cài chung Đồng Tu, Trợ Lý Mèo và Độc Hành.', prefs.hideDuplicateAssistants, (on) => setPref({ hideDuplicateAssistants: on })),
+          makeToggleRow('Gom gọn nút trợ lý nổi trùng lặp', 'Ẩn các nút nổi thừa khi cài chung Đồng Tu, Trợ Lý Mèo và Độc Hành.', prefs.hideDuplicateAssistants, (on) => setPref({ hideDuplicateAssistants: on })),
           makeToggleRow('Ổn định lớp phủ Độc Hành (giữ Sáng Tạo Công Pháp)', 'Khóa thứ tự tầng z-index của thông báo và bảng Độc Hành để không che hộp thoại khác.', prefs.stabilizeDocHanh, (on) => setPref({ stabilizeDocHanh: on })),
         );
+        const dtActionRow = document.createElement('div');
+        dtActionRow.className = 'qlth-row';
+        dtActionRow.append(
+          makeNativeBtn(prefs.hideDongTuNav ? 'Hiện tạm thanh Đồng Tu' : 'Ẩn lại thanh Đồng Tu', () => {
+            setPref({ hideDongTuNav: !prefs.hideDongTuNav });
+            render();
+          }),
+        );
+        card.append(dtActionRow);
         box.append(card);
 
         const ordCard = document.createElement('div');

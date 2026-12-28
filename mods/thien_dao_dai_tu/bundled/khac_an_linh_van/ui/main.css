@@ -78,7 +78,7 @@
 
 .kalv-stat-label {
   font-size: calc(11.5px * var(--co-chu, 1));
-  color: #575044;
+  color: var(--ui-ink-soft, #575044);
 }
 
 .kalv-affix-list {
@@ -142,7 +142,7 @@
 
 .kalv-meta {
   font-size: calc(12px * var(--co-chu, 1));
-  color: #575044;
+  color: var(--ui-ink-soft, #575044);
 }
 
 @media (prefers-reduced-motion: reduce) {

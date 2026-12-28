@@ -1,23 +1,24 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.2
+version: 1.0.3
 api_version: 1
 game_version: "0.3.5n"
 author: Shi
 devices: [desktop, mobile]
 description: |
-  Luôn đặt DƯỚI CÙNG danh sách mod (100% chỉ đọc). Vá xung đột QCBH / Đồng Tu / Độc Hành / Trợ Lý Mèo, Dark Mode (gồm Dracula) nâng tương phản đồ quý và bảo vệ bản đồ Sơn Hà Đồ, ưu tiên Chân Dung NPC > Họa Đồ Giám > QCBH, huy hiệu lưu quang Main & NPC, cập nhật hàng loạt, bắt lỗi mod và backup save.
+  Luôn đặt DƯỚI CÙNG danh sách mod (100% chỉ đọc). Vá xung đột QCBH (ẩn art QCBH & xóa cột trống 40% bên trái), ẩn thanh nổi Đồng Tu, chọn giao diện Sáng gốc / Dạ Sắc / Huyền Ngọc / Dracula nâng tương phản đồ quý và bảo vệ Sơn Hà Đồ, ưu tiên Chân Dung NPC > Họa Đồ Giám > QCBH, huy hiệu lưu quang Main & NPC, cập nhật hàng loạt, bắt lỗi mod và backup save.
 options:
   - key: dark_theme
-    label: Giao diện nền tối
-    hint: Chọn nền sáng gốc hoặc nền tối đồng bộ cả game, Thiên Đạo Đại Tu và mod ngoài (tự nâng độ tương phản màu phẩm chất đồ quý).
+    label: Giao diện màu (Sáng / Tối)
+    hint: Chọn Sáng gốc (tắt luôn da-sac tối của Đồng Tu) hoặc bảng màu tối đồng bộ (có Dracula, tự nâng tương phản đồ quý).
     type: choice
     default: "off"
     choices:
-      - { value: "off", label: "Giấy ngà gốc" }
+      - { value: "off", label: "Sáng gốc (Giấy ngà)" }
       - { value: "da_sac_muc", label: "Dạ Sắc Mực Đêm" }
       - { value: "huyen_ngoc", label: "Huyền Ngọc Tối" }
       - { value: "dracula", label: "Dracula" }
+      - { value: "keep_external", label: "Theo mod ngoài" }
   - key: map_mode
     label: Bảo vệ màu bản đồ Sơn Hà Đồ
     hint: Giữ nguyên 100% màu thủy mặc của Sơn Hà Đồ hoặc làm dịu mắt nhẹ, tự gỡ bộ lọc phá màu của Đồng Tu.
@@ -27,6 +28,16 @@ options:
       - { value: "son_ha_original", label: "Giữ màu Sơn Hà Đồ 100%" }
       - { value: "soft_dim", label: "Dịu mắt 88%" }
       - { value: "night_tint", label: "Đêm dịu 76%" }
+  - key: block_qcbh_portraits
+    label: Ẩn art nhân vật QCBH & xóa cột trống bên trái
+    hint: Giữ nền cuộn giấy đẹp của QCBH nhưng tắt toàn bộ lập hội QCBH, mở rộng nội dung full khung và trả lại ảnh Chân Dung NPC / Họa Đồ Giám ở Nhân mạch.
+    type: bool
+    default: true
+  - key: hide_dong_tu_nav
+    label: Ẩn thanh nổi Đồng Tu trên HUD
+    hint: Ẩn thanh đen Vào Đồng Tu / Tổ đội / BXH hay che Hộp tin và Động phủ LH; khi cần có thể bật lại trong bảng Quản lý.
+    type: bool
+    default: true
   - key: enable_prestige_badges
     label: Huy hiệu lưu quang Main & NPC
     hint: Gắn huy hiệu cảnh giới và danh hiệu lưu quang cho cả Nhân vật chính (đầu thẻ Nhân vật) lẫn thẻ NPC.

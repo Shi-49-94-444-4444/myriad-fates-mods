@@ -5,12 +5,13 @@
 export const KEY_QLTH_PREFS = 'mod:quan_ly_tich_hop_mod:prefs';
 
 export const DEFAULT_QLTH_PREFS = Object.freeze({
-  darkTheme: 'off', // 'off' | 'da_sac_muc' | 'huyen_ngoc' | 'dracula'
+  darkTheme: 'off', // 'off' (Sáng gốc — tắt luôn da-sac Đồng Tu) | 'da_sac_muc' | 'huyen_ngoc' | 'dracula' | 'keep_external'
   mapMode: 'son_ha_original', // 'son_ha_original' | 'soft_dim' | 'night_tint'
   fixQcbhAvatar: true,
   disableQcbhBlur: true,
   blockQcbhPortraits: true,
   blockDongTuVnMap: true,
+  hideDongTuNav: true,
   hideDuplicateAssistants: true,
   stabilizeDocHanh: true,
   enablePrestigeBadges: true,
@@ -46,8 +47,10 @@ export function syncQlthPrefsFromModOptions(modOptions) {
     ['enable_prestige_badges', 'enablePrestigeBadges', 'boolean'],
     ['animate_prestige_badges', 'animatePrestigeBadges', 'boolean'],
     ['fix_qcbh_avatar', 'fixQcbhAvatar', 'boolean'],
+    ['block_qcbh_portraits', 'blockQcbhPortraits', 'boolean'],
     ['disable_qcbh_blur', 'disableQcbhBlur', 'boolean'],
     ['block_dong_tu_vn_map', 'blockDongTuVnMap', 'boolean'],
+    ['hide_dong_tu_nav', 'hideDongTuNav', 'boolean'],
     ['hide_duplicate_assistants', 'hideDuplicateAssistants', 'boolean'],
     ['stabilize_doc_hanh', 'stabilizeDocHanh', 'boolean'],
   ];
@@ -151,9 +154,32 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
       ? '#map > canvas { filter: brightness(0.88) contrast(1.03) !important; }'
       : '#map > canvas { filter: brightness(0.76) saturate(0.92) contrast(1.06) !important; }';
 
-  if (theme === 'off') {
-    // Vẫn bảo vệ Sơn Hà Đồ khỏi da-sac-map nếu bật chế độ giữ màu gốc!
+  if (theme === 'keep_external') {
     return mapMode === 'son_ha_original' ? mapFilterCss : '';
+  }
+
+  if (theme === 'off') {
+    // Khôi phục chủ động nền sáng giấy ngà chuẩn của game gốc (gỡ đè da-sac của Đồng Tu nếu người chơi không muốn dùng nền tối!)
+    return `
+:root, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
+  --giay: #f7f1e1 !important;
+  --ui-paper: #f7f1e1 !important;
+  --ui-surface: #fcf8ed !important;
+  --nen-hud: rgba(247, 241, 225, 0.94) !important;
+  --muc: #2b2620 !important;
+  --ui-ink: #2b2620 !important;
+  --ui-ink-rgb: 43, 38, 32 !important;
+  --muc-nhat: #685f52 !important;
+  --ui-ink-soft: #685f52 !important;
+  --vien-muc: rgba(65, 52, 36, 0.28) !important;
+  --vien-hud: rgba(65, 52, 36, 0.26) !important;
+  --ui-line: rgba(65, 52, 36, 0.24) !important;
+  --ui-line-inner: rgba(65, 52, 36, 0.14) !important;
+  --chu-do: #7a1f1a !important;
+  --ui-accent: #7a1f1a !important;
+}
+${mapFilterCss}
+`.trim();
   }
 
   const isJade = theme === 'huyen_ngoc';
@@ -348,17 +374,45 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
 }
 .qlth-ok-line { color: ${greenPos} !important; }
 .qlth-warn-line { color: ${errCol} !important; }
+
+/* Đảm bảo toàn bộ thẻ sub-mod (Khắc Ấn Linh Vận, Biến Số, Thiên Cơ, Cẩm Nang...) rõ chữ kể cả khi nằm trong cuộn giấy QCBH */
+.kalv-root, .kalv-card, .kalv-affix-item, .kalv-stat-box,
+.tdbs-root, .tdbs-card, .tclc-root, .tclc-card, .vkcn-root, .vkcn-card,
+.tmtq-root, .tmtq-card, .gtbn-root, .gtbn-card, .tdcs-root, .tdcs-card, .thts-root, .thts-card {
+  color: ${ink} !important;
+}
+.kalv-card, .kalv-affix-item, .kalv-stat-box,
+.tdbs-card, .tclc-card, .vkcn-card, .tmtq-card, .gtbn-card, .tdcs-card, .thts-card {
+  background: ${surface} !important;
+  border-color: ${lineInner} !important;
+}
+.kalv-stat-label, .kalv-meta, .tdbs-sub, .tclc-sub, .vkcn-sub, .tmtq-sub, .gtbn-sub, .tddt-sub {
+  color: ${inkSoft} !important;
+}
+.kalv-stat-num.tier-linh { color: ${greenPos} !important; }
+.kalv-stat-num.tier-dao { color: ${warnCol} !important; }
+.kalv-stat-num.tier-thai_co { color: ${p6} !important; }
+.cdm-moi .kalv-root label, .cdm-moi .kalv-card label, .cdm-moi .kalv-card span, .cdm-moi .kalv-card div,
+.cdm-moi .tdbs-root div, .cdm-moi .tclc-root div {
+  color: inherit;
+}
 ${mapFilterCss}
 `.trim();
 }
 
 /**
- * Sinh CSS vá tương thích không xâm lấn cho QCBH (giữ nền đẹp, sửa avatar bị lỗi/căn giữa, tắt blur nặng),
- * Đồng Tu (ẩn nút trợ lý trùng lặp) và Độc Hành (khóa z-index không đè hộp thoại).
+ * Sinh CSS vá tương thích không xâm lấn cho:
+ * - QCBH: giữ nền cuộn giấy UI đẹp, ẩn toàn bộ art nhân vật QCBH (.cd-hinh / .cd-tuong / .cd-qh-hinh / .cd-lon),
+ *   xóa khoảng trống 40% bên trái (--rong-hinh: 0px) để nội dung Thuộc tính / Vật phẩm / Kinh lịch / Mod mở rộng đầy khung,
+ *   và khôi phục ảnh Chân Dung NPC / Họa Đồ Giám trong Nhân mạch!
+ * - Đồng Tu: ẩn thanh nổi .dt-shortcuts (Vào Đồng Tu · Tổ đội · Giao dịch · BXH · La Bàn) khỏi thanh HUD trên cùng.
+ * - Độc Hành: khóa tầng z-index không đè hộp thoại.
  */
 export function buildCompatCss({
   fixQcbhAvatar = true,
+  blockQcbhPortraits = true,
   disableQcbhBlur = true,
+  hideDongTuNav = true,
   hideDuplicateAssistants = true,
   stabilizeDocHanh = true,
 } = {}) {
@@ -373,29 +427,54 @@ export function buildCompatCss({
 }`);
   }
 
-  if (fixQcbhAvatar) {
-    // Khi chân dung QCBH bị ẩn hoặc hỏng trên màn Nhân vật, canh giữa gọn phần thông tin và ẩn hộp rỗng lệch khung
+  if (blockQcbhPortraits || fixQcbhAvatar) {
+    // Ẩn art nhân vật / lập hội của QCBH (giữ trọn khung cuộn giấy UI đẹp!), thu hồi 100% khoảng trống 40% bên trái
+    // và khôi phục ảnh Chân Dung NPC / Họa Đồ Giám trong màn Nhân mạch & thẻ NPC!
     parts.push(`
+.cdm .bnv {
+  --rong-hinh: 0px !important;
+}
+.cdm .cd-hinh,
+.cdm .cd-tuong,
+.cd-qh-hinh,
+.cd-lon,
+.cd-lon > .cd-tuong {
+  display: none !important;
+}
+.cdm .bnv[data-cd] > .bnv-than,
+.cdm .cd-mod,
+.cdm .cd-kl {
+  margin-left: 16px !important;
+}
+.cd-qh-hinh + .rel-detail-npc .rel-detail-dau :is(.rel-face, .cd-vien) {
+  display: inline-flex !important;
+}
+.cd-qh .rel-tab:has(.cd-qh-hinh) {
+  grid-template-columns: minmax(0, 1fr) 360px !important;
+}
+.ui-popup.ppl-card-pop:has(.cd-lon) {
+  padding-left: 16px !important;
+  width: min(540px, 95vw) !important;
+}
 .cdm-moi .cd-khung-anh:empty,
 .cdm-moi .cd-chan-dung:empty,
 .cdm-moi img[src=""],
 .cdm-moi img:not([src]) {
   display: none !important;
-}
-.cdm-moi .bnv-trai-dau {
-  display: flex !important;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 4px;
-}
-.cdm-moi .bnv-trai .qlth-badge-stack {
-  justify-content: center;
+}`);
+  }
+
+  if (hideDongTuNav) {
+    // Ẩn thanh nổi Đồng Tu ("Vào Đồng Tu · Tổ đội · Giao dịch · BXH · La Bàn") để không che Hộp tin / Động phủ LH
+    parts.push(`
+.dt-shortcuts,
+[aria-label="Đồng Tu"].dt-shortcuts,
+nav[aria-label="Đồng Tu"] {
+  display: none !important;
 }`);
   }
 
   if (hideDuplicateAssistants) {
-    // Ẩn các nút trợ lý trùng lặp rải rác ngoài HUD (vẫn giữ nút quản lý mod & tính năng lõi của Đồng Tu / Độc Hành)
     parts.push(`
 .dt-la-ban-fab,
 .hb-fab-dup {
