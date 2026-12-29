@@ -270,6 +270,137 @@ function isPureTooltipMutation(mutations) {
   return true;
 }
 
+const MOD_TIP_SELECTOR = [
+  '.hud-mod-nav-btn',
+  '.sth-bag-btn',
+  '.kmsl-km-btn',
+  '.tdcs-char-btn',
+  '.tddt-bulk-peak-btn',
+  '.tddt-1click-dp-btn',
+  '.tddt-root [title], .tddt-root [data-tddt-tip]',
+  '.sth-root [title], .sth-root [data-tddt-tip]',
+  '.sth-shop-quickbar [title], .sth-shop-quickbar [data-tddt-tip]',
+  '.tddt-shop-top-bar [title], .tddt-shop-top-bar [data-tddt-tip]',
+  '.tddt-bulk-gt-bar [title], .tddt-bulk-gt-bar [data-tddt-tip]',
+  '.kmsl-root [title], .kmsl-root [data-tddt-tip]',
+  '.tdcs-root [title], .tdcs-root [data-tddt-tip]',
+  '.qlth-root [title], .qlth-root [data-tddt-tip]',
+  '.qlth-mods-bar [title], .qlth-mods-bar [data-tddt-tip]',
+  '.vkcn-root [title], .vkcn-root [data-tddt-tip]',
+  '.tmtq-root [title], .tmtq-root [data-tddt-tip]',
+  '.gtbn-root [title], .gtbn-root [data-tddt-tip]',
+].join(',');
+
+/**
+ * Thay thế toàn bộ tooltip mặc định xấu của trình duyệt (title="...") trên các nút của bộ mod
+ * bằng đúng kiểu tooltip giấy ngà viền son gốc của game (.ui-hover-tip) — chỉ dùng 1 node duy nhất, 0 React portal, 0 lag!
+ */
+function installNativeModTooltips() {
+  if (typeof document === 'undefined' || !document.body) return () => {};
+  if (window.__tddtNativeTipCleanup) return window.__tddtNativeTipCleanup;
+
+  let tipEl = null;
+  let activeTarget = null;
+  let showTimer = null;
+
+  const hideTip = () => {
+    if (showTimer !== null) {
+      clearTimeout(showTimer);
+      showTimer = null;
+    }
+    activeTarget = null;
+    if (tipEl) tipEl.hidden = true;
+  };
+
+  const showFor = (el) => {
+    if (!el || !el.isConnected) return hideTip();
+    const rawTitle = el.getAttribute('title');
+    if (rawTitle) {
+      el.setAttribute('data-tddt-tip', rawTitle);
+      el.removeAttribute('title');
+    }
+    const text = (el.getAttribute('data-tddt-tip') || '').trim();
+    if (!text) return hideTip();
+
+    if (!tipEl || !tipEl.isConnected) {
+      tipEl = document.createElement('div');
+      tipEl.className = 'ui-hover-tip tddt-native-tip';
+      tipEl.setAttribute('role', 'tooltip');
+      tipEl.hidden = true;
+      document.body.append(tipEl);
+    }
+    tipEl.textContent = text;
+    tipEl.hidden = false;
+
+    const r = el.getBoundingClientRect();
+    const tw = tipEl.offsetWidth || 240;
+    const th = tipEl.offsetHeight || 48;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 8;
+
+    let left = r.left + r.width / 2 - tw / 2;
+    let top = r.bottom + 8;
+    if (top + th + pad > vh && r.top - th - 8 >= pad) {
+      top = r.top - th - 8;
+    }
+    if (left + tw + pad > vw) left = vw - tw - pad;
+    if (left < pad) left = pad;
+    if (top + th + pad > vh) top = Math.max(pad, vh - th - pad);
+
+    tipEl.style.left = `${Math.round(left)}px`;
+    tipEl.style.top = `${Math.round(top)}px`;
+  };
+
+  const onOver = (ev) => {
+    const raw = ev.target?.closest?.(MOD_TIP_SELECTOR);
+    if (!raw) {
+      if (activeTarget) hideTip();
+      return;
+    }
+    const rawTitle = raw.getAttribute('title');
+    if (rawTitle) {
+      raw.setAttribute('data-tddt-tip', rawTitle);
+      raw.removeAttribute('title');
+    }
+    if (!raw.getAttribute('data-tddt-tip')) return;
+    if (activeTarget === raw && tipEl && !tipEl.hidden) return;
+    activeTarget = raw;
+    if (showTimer !== null) clearTimeout(showTimer);
+    showTimer = setTimeout(() => {
+      showTimer = null;
+      if (activeTarget === raw) showFor(raw);
+    }, 180);
+  };
+
+  const onOut = (ev) => {
+    if (!activeTarget) return;
+    const next = ev.relatedTarget;
+    if (next && activeTarget.contains(next)) return;
+    hideTip();
+  };
+
+  document.addEventListener('pointerover', onOver, true);
+  document.addEventListener('pointerout', onOut, true);
+  document.addEventListener('pointerdown', hideTip, true);
+  window.addEventListener('scroll', hideTip, true);
+  window.addEventListener('blur', hideTip);
+
+  const cleanup = () => {
+    hideTip();
+    document.removeEventListener('pointerover', onOver, true);
+    document.removeEventListener('pointerout', onOut, true);
+    document.removeEventListener('pointerdown', hideTip, true);
+    window.removeEventListener('scroll', hideTip, true);
+    window.removeEventListener('blur', hideTip);
+    try { tipEl?.remove(); } catch {}
+    tipEl = null;
+    if (window.__tddtNativeTipCleanup === cleanup) window.__tddtNativeTipCleanup = null;
+  };
+  window.__tddtNativeTipCleanup = cleanup;
+  return cleanup;
+}
+
 /**
  * Tạo 1 bộ điều phối DOM + State duy nhất cho toàn bộ Thiên Đạo Đại Tu (thay 12+ MutationObserver rời rạc).
  * Bỏ qua các thay đổi thuần tooltip khi rê chuột và gom nhịp gọn ở 60ms để mở Nhân vật / Chỉnh sửa mượt mà.
@@ -281,6 +412,7 @@ export function createRuntimeBus(tt) {
   let stateTimer = null;
   let obs = null;
   let unsub = null;
+  const cleanupNativeTips = installNativeModTooltips();
 
   const flushDom = () => {
     domTimer = null;
@@ -342,6 +474,7 @@ export function createRuntimeBus(tt) {
     destroy() {
       try { obs?.disconnect(); } catch {}
       try { unsub?.(); } catch {}
+      try { cleanupNativeTips?.(); } catch {}
       if (domTimer !== null) clearTimeout(domTimer);
       if (stateTimer !== null) clearTimeout(stateTimer);
       domHandlers.clear();
