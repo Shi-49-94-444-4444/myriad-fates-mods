@@ -296,68 +296,98 @@
   color: #fffdf5;
 }
 
-.tddt-qty-quick {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  gap: 4px;
-  width: 100%;
-  margin: 6px 0 8px;
-  box-sizing: border-box;
+/* Ô nhập số lượng nằm ngay trong bộ đếm gốc "− [ 1 ] +" của Tiệm & Bán nhanh gốc */
+.bo-dem.tddt-has-qty-input > b {
+  display: none !important;
 }
 
-.tddt-qty-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 26px;
+.bo-dem > .tddt-qty-input {
+  width: 5.2ch;
   min-width: 36px;
-  padding: 0 7px;
+  max-width: 68px;
+  height: 22px;
+  margin: 0 3px;
+  padding: 0 4px;
   box-sizing: border-box;
-  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.3)));
+  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.34)));
   border-radius: 2px;
-  background: var(--nen-hud, var(--giay, #f7f1e1));
+  background: var(--giay, var(--ui-paper, #f7f1e1));
   color: var(--muc, var(--ui-ink, #2b2b2b));
   font: inherit;
-  font-size: calc(11.5px * var(--co-chu, 1));
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
-}
-
-.tddt-qty-btn:hover {
-  border-color: var(--chu-do, var(--ui-accent, #7a1f1a));
-  color: var(--chu-do, var(--ui-accent, #7a1f1a));
-}
-
-.tddt-qty-btn.is-apply {
-  padding: 0 10px;
-}
-
-.tddt-qty-input {
-  flex: 1 1 52px;
-  min-width: 48px;
-  height: 26px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.3)));
-  border-radius: 2px;
-  background: var(--nen-hud, var(--giay, #f7f1e1));
-  color: var(--muc, var(--ui-ink, #2b2b2b));
-  font: inherit;
-  font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 700;
   line-height: 1;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  vertical-align: middle;
 }
 
-.tddt-qty-input:focus {
+.bo-dem > .tddt-qty-input:focus {
   outline: 1px solid var(--chu-do, var(--ui-accent, #7a1f1a));
   border-color: var(--chu-do, var(--ui-accent, #7a1f1a));
+}
+
+/* Chống đè chữ "Bế quan" / "Luyện Khí: +30%..." & thanh cuộn ngang ở cột chi tiết Tiệm (ghi đè CSS grid max-content của Hồng Trần Tiên) */
+:root:root .ui-trade-detail .ui-trade-detail-info {
+  overflow-x: hidden !important;
+}
+
+:root:root .ui-trade-detail .bnv-tt-bang {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+:root:root .ui-trade-detail .bnv-tt-bang > div {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  align-items: baseline !important;
+  gap: 2px 8px !important;
+  min-width: 0 !important;
+}
+
+:root:root .ui-trade-detail .bnv-tt-bang dt {
+  flex: 0 1 auto !important;
+  white-space: normal !important;
+  min-width: 0 !important;
+}
+
+:root:root .ui-trade-detail .bnv-tt-bang dd {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: right !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+:root:root .ui-trade-detail .bnv-tt-bang dd > span,
+:root:root .ui-trade-detail .bnv-tt-bang dd > b {
+  white-space: normal !important;
+}
+
+/* Thanh Gian Thương & nút "Bán cao nhất" tích hợp ngay trong hộp thoại Bán nhanh gốc (.ui-bulk-sell) */
+.tddt-bulk-gt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.22)));
+  border-radius: 3px;
+  background: rgba(var(--ui-ink-rgb, 43, 43, 43), 0.045);
+}
+
+.tddt-bulk-gt-mode.is-on {
+  background: var(--chu-do, var(--ui-accent, #7a1f1a)) !important;
+  border-color: var(--chu-do, var(--ui-accent, #7a1f1a)) !important;
+  color: #fffdf5 !important;
+  font-weight: 700;
+}
+
+.tddt-bulk-peak-btn {
+  margin-left: 6px;
+  white-space: nowrap;
 }
 
 /* Chấm đỏ số tin chưa đọc trên nút Hộp tin */

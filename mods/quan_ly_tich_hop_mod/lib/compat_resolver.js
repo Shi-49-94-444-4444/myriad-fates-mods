@@ -313,9 +313,9 @@ export function buildSmartDarkCss({ theme = 'off', mapMode = 'son_ha_original' }
   }
 
   if (theme === 'off') {
-    // Khôi phục ĐÚNG 100% bảng màu Sáng gốc của game (trích thẳng từ index-Cet1RmJb.css) — gỡ hoàn toàn sắc nâu đục / chữ vàng nhạt do Đồng Tu + QCBH trộn nhau!
+    // Khôi phục ĐÚNG 100% bảng màu Sáng gốc của game — specificity :root:root + html.qc-ao thắng mọi mod ngoài (Đồng Tu, QCBH)!
     return `
-:root, html, body, .hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade {
+:root:root, html:root, html.qc-ao, body, .hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade {
   color-scheme: only light !important;
   --ui-paper: #f0e9d6 !important;
   --ui-paper-rgb: 240, 233, 214 !important;
@@ -505,7 +505,7 @@ ${mapFilterCss}
   const errCol = isDracula ? '#ff6e6e' : '#fca5a5';
 
   return `
-:root, html, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
+:root:root, html:root, html.qc-ao, body, .hud-khung, .ui-modal, .bnv, .ui-trade {
   color-scheme: dark !important;
   --giay: ${paper} !important;
   --ui-paper: ${paper} !important;
@@ -881,12 +881,12 @@ html .btn-danger:hover:not(:disabled) {
   -webkit-text-fill-color: transparent !important;
   filter: drop-shadow(0 0 2px rgba(189, 147, 249, 0.45));
 }
-:is(.bnv-o, .bnv-tt-anh, [data-ui="item_tile"]):is(.pham-2, .pham-3, .pham-4, .pham-5, .pham-6, .pham-7, .pham-8) {
+:is(.bnv-o, .bnv-tt-anh, [data-ui="item_tile"]):not([data-sth-tier]):is(.pham-2, .pham-3, .pham-4, .pham-5, .pham-6, .pham-7, .pham-8) {
   background-color: color-mix(in srgb, var(--pc, ${p4}) 18%, ${surface}) !important;
   border-color: color-mix(in srgb, var(--pc, ${p4}) 82%, #ffffff) !important;
   box-shadow: inset 0 0 10px color-mix(in srgb, var(--pc, ${p4}) 24%, transparent), 0 0 6px color-mix(in srgb, var(--pc, ${p4}) 38%, transparent) !important;
 }
-:is(.bnv-o, .bnv-tt-anh, [data-ui="item_tile"]).pham-8 {
+:is(.bnv-o, .bnv-tt-anh, [data-ui="item_tile"]):not([data-sth-tier]).pham-8 {
   border-color: ${p8} !important;
   box-shadow: 0 0 8px rgba(139, 233, 253, 0.55), 0 0 14px rgba(189, 147, 249, 0.45) !important;
 }
@@ -1024,6 +1024,22 @@ export function buildCompatCss({
   stabilizeDocHanh = true,
 } = {}) {
   const parts = [];
+
+  // Luôn vá lỗi Hồng Trần Tiên đè chữ bảng Tác dụng trong cột chi tiết Tiệm (.ui-trade-detail .bnv-tt-bang)
+  parts.push(`
+:root:root .ui-trade-detail .ui-trade-detail-info { overflow-x: hidden !important; }
+:root:root .ui-trade-detail .bnv-tt-bang > div {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  align-items: baseline !important;
+  gap: 2px 8px !important;
+  min-width: 0 !important;
+}
+:root:root .ui-trade-detail .bnv-tt-bang dt { flex: 0 1 auto !important; white-space: normal !important; min-width: 0 !important; }
+:root:root .ui-trade-detail .bnv-tt-bang dd { flex: 1 1 auto !important; min-width: 0 !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere !important; }
+:root:root .ui-trade-detail .bnv-tt-bang dd > span,
+:root:root .ui-trade-detail .bnv-tt-bang dd > b { white-space: normal !important; }`);
 
   if (disableQcbhBlur) {
     parts.push(`

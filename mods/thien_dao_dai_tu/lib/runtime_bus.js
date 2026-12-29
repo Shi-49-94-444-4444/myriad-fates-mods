@@ -251,12 +251,17 @@ function isPureTooltipMutation(mutations) {
   if (!Array.isArray(mutations) || !mutations.length) return false;
   for (const m of mutations) {
     if (m.type !== 'childList') return false;
+    // Bỏ qua các thay đổi bên trong chính nút/hộp của mod để tránh tự kích hoạt vòng lặp observer
+    const tCl = m.target?.classList;
+    if (tCl && (tCl.contains('tddt-root') || tCl.contains('tddt-shop-top-bar') || tCl.contains('tddt-bulk-gt-bar') || tCl.contains('qlth-root'))) {
+      continue;
+    }
     const nodes = [...m.addedNodes, ...m.removedNodes];
     if (!nodes.length) continue;
     for (const nd of nodes) {
       if (nd.nodeType === 3) continue;
       const cl = nd.classList;
-      if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip'))) {
+      if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip') && !cl.contains('tddt-unread-dot'))) {
         return false;
       }
     }
@@ -287,7 +292,7 @@ export function createRuntimeBus(tt) {
 
   const scheduleDom = () => {
     if (domTimer !== null) return;
-    domTimer = setTimeout(flushDom, 55);
+    domTimer = setTimeout(flushDom, 120);
   };
 
   const flushState = () => {
@@ -299,7 +304,7 @@ export function createRuntimeBus(tt) {
 
   const scheduleState = () => {
     if (stateTimer !== null) return;
-    stateTimer = setTimeout(flushState, 110);
+    stateTimer = setTimeout(flushState, 180);
   };
 
   if (typeof document !== 'undefined' && document.body && typeof MutationObserver !== 'undefined') {
@@ -314,7 +319,10 @@ export function createRuntimeBus(tt) {
   if (typeof tt?.subscribe === 'function') {
     unsub = tt.subscribe(() => {
       if (stateHandlers.size) scheduleState();
-      if (domHandlers.size) scheduleDom();
+      // Chỉ quét lại DOM khi đang mở Tiệm / Bán nhanh / Nhân vật / Hộp thoại (tránh quét thừa mỗi bước đi trên bản đồ!)
+      if (domHandlers.size && typeof document !== 'undefined' && document.querySelector('.ui-trade, .ui-bulk-sell, .bnv, .ui-modal')) {
+        scheduleDom();
+      }
     });
   }
 

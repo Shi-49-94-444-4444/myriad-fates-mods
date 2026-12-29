@@ -9,9 +9,9 @@ export const MAIN_GOALS = Object.freeze([
 ]);
 
 export const SEARCH_DEPTHS = Object.freeze([
-  { value: 'fast', label: 'Nhanh', maxEvals: 700, starts: 8, localRounds: 2, hint: 'Khoảng 400–700 phép tính (~0,4 giây)' },
-  { value: 'deep', label: 'Sâu', maxEvals: 2600, starts: 16, localRounds: 4, hint: 'Khoảng 1.500–2.600 phép tính (~1,5 giây)' },
-  { value: 'ultra', label: 'Cực sâu', maxEvals: 6500, starts: 26, localRounds: 7, hint: 'Khoảng 4.000–6.500 phép tính (~3,5 giây)' },
+  { value: 'fast', label: 'Nhanh', maxEvals: 450, starts: 6, localRounds: 2, hint: 'Khoảng 300–450 phép tính (~0,3 giây)' },
+  { value: 'deep', label: 'Sâu', maxEvals: 1400, starts: 10, localRounds: 3, hint: 'Khoảng 900–1.400 phép tính (~1–2 giây)' },
+  { value: 'ultra', label: 'Cực sâu', maxEvals: 3200, starts: 16, localRounds: 5, hint: 'Khoảng 2.000–3.200 phép tính (~3–4 giây)' },
 ]);
 
 export const PATH_OPTIONS = Object.freeze([
@@ -31,6 +31,65 @@ export const ELEM_CHIPS = Object.freeze([
   { id: 'he:am', label: 'Ám', elem: 'am' },
   { id: 'he:vo_sac', label: 'Vô sắc', elem: 'vo_sac' },
 ]);
+
+// Tứ Mạch & Hệ thống Hồng Trần Tiên (tự động hiện khi phát hiện mod Hồng Trần Tiên / mảnh hệ tương ứng)
+export const HTT_ELEM_CHIPS = Object.freeze([
+  { id: 'he:tien', label: 'Tiên mạch', elem: 'tien' },
+  { id: 'he:phat', label: 'Phật mạch', elem: 'phat' },
+  { id: 'he:yeu', label: 'Yêu mạch', elem: 'yeu' },
+  { id: 'he:ma', label: 'Ma mạch', elem: 'ma' },
+]);
+
+export const HTT_ARCHETYPE_CHIPS = Object.freeze([
+  { id: 'htt:cuu_bi', label: 'Cửu Bí (9 món)' },
+  { id: 'htt:thap_hung', label: 'Thập Hung (10 món)' },
+  { id: 'htt:luc_tu', label: 'Lục Tự Chân Ngôn' },
+  { id: 'htt:tien_de', label: 'Tiên Đế / Đế Binh' },
+  { id: 'htt:thai_so_kiem', label: 'Thái Sơ Kiếm Đạo' },
+]);
+
+export function hasHongTranTienContent(tt) {
+  const items = tt?.content?.items;
+  if (!items) return false;
+  if (typeof items.has === 'function') {
+    if (items.has('item.hong_tran_tien_cuu_bi_lam') || items.has('item.hong_tran_tien_chan_long_bao_thuat') || items.has('item.hong_tran_tien_um_chan_ngon')) {
+      return true;
+    }
+  }
+  const vals = typeof items.values === 'function' ? items.values() : Object.values(items);
+  for (const it of vals) {
+    if (!it) continue;
+    const id = String(it.id || '');
+    if (id.includes('hong_tran_tien') || id.includes('cuu_bi') || id.includes('thap_hung')) return true;
+    const hes = Array.isArray(it.he) ? it.he : [];
+    if (hes.some((h) => h === 'tien' || h === 'phat' || h === 'yeu' || h === 'ma')) return true;
+  }
+  return false;
+}
+
+export function getElemChips(tt) {
+  return hasHongTranTienContent(tt) ? [...ELEM_CHIPS, ...HTT_ELEM_CHIPS] : ELEM_CHIPS;
+}
+
+export function getTagGroupsForGoal(tt, goal) {
+  const base = TAG_GROUPS_BY_GOAL[goal] || TAG_GROUPS_BY_GOAL.can_bang;
+  if (!hasHongTranTienContent(tt)) return base;
+  const groups = base.map((g) => (g.key === 'he' ? { ...g, chips: [...ELEM_CHIPS, ...HTT_ELEM_CHIPS] } : g));
+  groups.push({ key: 'htt', title: 'Hồng Trần Tiên (Tứ Mạch & Bộ Thần Thông)', chips: HTT_ARCHETYPE_CHIPS });
+  return groups;
+}
+
+export function classifyHttPiece(item) {
+  if (!item) return null;
+  const id = String(item.id || '');
+  const tags = Array.isArray(item.tag) ? item.tag : [];
+  if (id.includes('cuu_bi')) return 'cuu_bi';
+  if (id.includes('thap_hung') || id.includes('chan_long_bao_thuat') || id.includes('con_bang_bao_thuat')) return 'thap_hung';
+  if (id.includes('chan_ngon') || tags.includes('chan_ngon')) return 'luc_tu';
+  if (id.includes('de_binh') || id.includes('tien_de') || id.includes('bat_tu_tien_kinh') || id.includes('bi_ngan_minh_luc') || id.includes('dau_chien_phat_phap') || id.includes('hang_vu_kinh') || id.includes('hu_khong_kinh') || id.includes('tay_hoang_kinh') || id.includes('van_long_quyen')) return 'tien_de';
+  if (id.includes('thai_so_kiem') || id.includes('thai_hoang_kiem') || id.includes('kiem_tam_thong_minh') || id.includes('thien_ha_kiem_vu') || id.includes('van_kiep_')) return 'thai_so_kiem';
+  return null;
+}
 
 export const WEAPON_SCHOOL_CHIPS = Object.freeze([
   { id: 'wk:kiem', label: 'Kiếm' },
@@ -156,13 +215,13 @@ export function isFamiliarSlotUnlocker(item, kind) {
 const EVIL_TAGS = new Set(['ma', 'nghich', 'thi', 'quy', 'doc', 'hop_hoan', 'huyet']);
 const FALLBACK_REALM_NAMES = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Hợp Thể', 'Đại Thừa'];
 
-export function getAllChipsForGoal(goal) {
-  const groups = TAG_GROUPS_BY_GOAL[goal] || TAG_GROUPS_BY_GOAL.can_bang;
+export function getAllChipsForGoal(goal, tt = null) {
+  const groups = tt ? getTagGroupsForGoal(tt, goal) : (TAG_GROUPS_BY_GOAL[goal] || TAG_GROUPS_BY_GOAL.can_bang);
   return groups.flatMap((g) => g.chips);
 }
 
 export function getChipLabel(tagId) {
-  for (const list of [ELEM_CHIPS, WEAPON_SCHOOL_CHIPS, COMBAT_STYLE_CHIPS, DEFENSE_CHIPS, CULTIVATION_CHIPS, FAMILIAR_COMBAT_CHIPS, FAMILIAR_CHIPS]) {
+  for (const list of [ELEM_CHIPS, HTT_ELEM_CHIPS, HTT_ARCHETYPE_CHIPS, WEAPON_SCHOOL_CHIPS, COMBAT_STYLE_CHIPS, DEFENSE_CHIPS, CULTIVATION_CHIPS, FAMILIAR_COMBAT_CHIPS, FAMILIAR_CHIPS]) {
     const hit = list.find((c) => c.id === tagId);
     if (hit) return hit.label;
   }
@@ -195,8 +254,15 @@ export function isEvilItem(tt, item) {
 export function getRealmName(tt, realmIdx) {
   const idx = Number(realmIdx) || 0;
   try {
-    const rMod = tt?.core?.['character/canh_gioi'];
-    const def = rMod?.canhGioiDef?.(idx) || rMod?.canhGioi?.(idx);
+    if (typeof window !== 'undefined' && typeof window.__tddtGetDynamicRealms === 'function') {
+      const dyn = window.__tddtGetDynamicRealms(tt);
+      const hit = dyn?.find?.((r) => r.index === idx);
+      if (hit?.name) return hit.name;
+    }
+  } catch {}
+  try {
+    const rMod = tt?.core?.['kernel/realms'] || tt?.core?.['character/canh_gioi'];
+    const def = rMod?.realmDef?.(idx) || rMod?.canhGioiDef?.(idx) || rMod?.canhGioi?.(idx);
     if (def?.ten) return def.ten;
   } catch {}
   try {
@@ -341,6 +407,10 @@ export function itemMatchesTag(tt, item, tagId) {
     return false;
   }
 
+  if (ns === 'htt') {
+    return classifyHttPiece(item) === val;
+  }
+
   return false;
 }
 
@@ -370,7 +440,11 @@ export function collectOwnedMeridianPieces(tt, nv, { allowChinh = true, allowTa 
     if (!it) continue;
     const isPiece = kmMod?.laManh ? kmMod.laManh(it) : Boolean(it.hinh);
     if (!isPiece) continue;
-    if ((Number(it.canh_gioi) || 0) > (Number(nv.canhGioi) || 0)) continue;
+    // Tôn trọng đúng cổng cảnh giới của Hồng Trần Tiên (canhGioiDungManh / itemPlaceError) thay vì chỉ đọc it.canh_gioi tĩnh
+    const reqRealm = typeof kmMod?.canhGioiDungManh === 'function'
+      ? Number(kmMod.canhGioiDungManh(it))
+      : Number(it.canh_gioi);
+    if (Number.isFinite(reqRealm) && reqRealm > (Number(nv.canhGioi) || 0)) continue;
     const evil = isEvilItem(tt, it);
     if (!bothOff) {
       if (evil && !allowTa) continue;
@@ -386,7 +460,7 @@ export function collectOwnedMeridianPieces(tt, nv, { allowChinh = true, allowTa 
  */
 export function countPoolByTags(tt, nv, { goal = 'cong', allowChinh = true, allowTa = true, minRealm = -1 } = {}) {
   const owned = collectOwnedMeridianPieces(tt, nv, { allowChinh, allowTa });
-  const chips = getAllChipsForGoal(goal);
+  const chips = getAllChipsForGoal(goal, tt);
   const counts = {};
   for (const ch of chips) counts[ch.id] = 0;
 
@@ -428,6 +502,10 @@ export function computeItemPriorityScore(tt, item, config = {}) {
   const isSplashSlot = splashSlots.some((k) => isFamiliarSlotUnlocker(item, k));
 
   let score = gradeW * 45 + (item.loai === 'cong_phap' ? 50 : 0);
+
+  // Cộng điểm nhận diện nhóm công pháp/bảo thuật đặc quyền Hồng Trần Tiên (Cửu Bí, Thập Hung, Lục Tự, Tiên Đế, Thái Sơ Kiếm)
+  const httCls = classifyHttPiece(item);
+  if (httCls) score += httCls === 'cuu_bi' || httCls === 'tien_de' ? 160 : 120;
 
   // Ưu tiên cực mạnh theo thứ tự ưu tiên #1 -> #2 -> #3 đã bấm chọn!
   if (tags.length && weightedMatch > 0) {

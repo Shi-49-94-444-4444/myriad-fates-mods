@@ -71,6 +71,10 @@ export function collectUnlockedIds(tt) {
   // 2. Động Phủ Luân Hồi
   const cave = getCaveState(meta);
   for (const e of cave.vault || []) if (e?.itemId) unlocked.add(e.itemId);
+  for (const n of cave.savedNatals || []) {
+    const nid = n?.natal?.item || n?.natal?.itemId || n?.natal?.id;
+    if (nid) unlocked.add(nid);
+  }
   if (cave.savedNatal?.itemId) unlocked.add(cave.savedNatal.itemId);
 
   // 3. Toàn bộ kho kiếp hiện tại (túi, kinh mạch, trang bị, bí phương, động phủ, chỗ cất)
@@ -91,26 +95,381 @@ export function collectUnlockedIds(tt) {
   return unlocked;
 }
 
-function buildLiveSourceText(tt, it) {
-  if (!it) return '';
-  if (WIKI_CODEX.relicSources[it.id]) return WIKI_CODEX.relicSources[it.id];
-  const parts = [];
-  if (WIKI_CODEX.recipeByOut[it.ten]) parts.push(WIKI_CODEX.recipeByOut[it.ten]);
+const _sourceCache = { seed: '', map: new Map() };
+const _contentIndexCache = new WeakMap();
 
-  // Quét trực tiếp trong tt.content.recipes nếu là đồ mới hoặc đồ mod ngoài
-  if (!parts.length && tt?.content?.recipes) {
-    for (const rec of tt.content.recipes.values()) {
-      if (rec?.ra === it.id || rec?.ra_cuc === it.id) {
-        parts.push(`Luyện chế: ${rec.ten || rec.id}`);
-        break;
+function getSourceCacheFor(tt) {
+  const seed = `${tt?.state?.()?.run?.seed || 'none'}|${tt?.state?.()?.run?.nhanVat?.canhGioi ?? 0}`;
+  if (_sourceCache.seed !== seed) {
+    _sourceCache.seed = seed;
+    _sourceCache.map.clear();
+  }
+  return _sourceCache.map;
+}
+
+function cleanDisplayTitle(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.includes('{')) return '';
+  return s;
+}
+
+function collectIdsFromSpec(val, out) {
+  if (!val) return;
+  if (typeof val === 'string') {
+    if (val.startsWith('item.')) out.add(val);
+    return;
+  }
+  if (Array.isArray(val)) {
+    for (const v of val) collectIdsFromSpec(v, out);
+    return;
+  }
+  if (typeof val === 'object') {
+    if (typeof val.id === 'string' && val.id.startsWith('item.')) out.add(val.id);
+    if (typeof val.item === 'string' && val.item.startsWith('item.')) out.add(val.item);
+    if (Array.isArray(val.items)) collectIdsFromSpec(val.items, out);
+  }
+}
+
+const SKIP_SCAN_KEYS = new Set(['requires', 'remove_item', 'ban', 'ban_loai', 'cost', 'costs', 'tieu', 'mat_vat', 'dau_gia', 'ke_hang', 'vars']);
+
+function scanNodeForGrants(node, grantOut, buyOut) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) scanNodeForGrants(item, grantOut, buyOut);
+    return;
+  }
+  // Chỉ nhận vật phẩm thực sự THƯỞNG / ĐỔI / LĨNH NGỘ / RƠI (không tính requires, remove_item, ban)
+  if (node.add_item !== undefined) collectIdsFromSpec(node.add_item, grantOut);
+  if (node.roi_quy !== undefined) collectIdsFromSpec(node.roi_quy, grantOut);
+  if (node.linh_ngo !== undefined) collectIdsFromSpec(node.linh_ngo, grantOut);
+  if (node.doi !== undefined) collectIdsFromSpec(node.doi, grantOut);
+  if (node.mua !== undefined) collectIdsFromSpec(node.mua, buyOut);
+  for (const [k, v] of Object.entries(node)) {
+    if (SKIP_SCAN_KEYS.has(k) || k === 'add_item' || k === 'roi_quy' || k === 'linh_ngo' || k === 'doi' || k === 'mua') continue;
+    if (v && typeof v === 'object') scanNodeForGrants(v, grantOut, buyOut);
+  }
+}
+
+function addMapSet(map, key, val) {
+  if (!key || !val) return;
+  let set = map.get(key);
+  if (!set) {
+    set = new Set();
+    map.set(key, set);
+  }
+  set.add(val);
+}
+
+const CHAIN_ID_RE = /^ev\.(kn_|arc_|chain_|gate_|blank_sky|tortoise|heaven_chosen|treaty|beast_emperor|hundred_shrines|blood_rite|abyss)/i;
+
+/**
+ * Quét 1 lần duy nhất toàn bộ `content.encounters`, `content.enemies`, `content.donPhuong` (lưu WeakMap)
+ * để bắt đủ các nguồn mà `lookup.generalSources` gốc bỏ sót:
+ * - Đấu giá (`ev.dau_gia_hoi.dau_gia.lo` như Thiên Nguyên Quả, Tẩy Tủy Đan...)
+ * - Chuỗi sự kiện (`weight: 0` / arc / chain) & Bí cảnh (`ev.bc_*`, `tags.noi: ['bi_canh']`)
+ * - Boss & yêu thú cảnh giới cao (`muc === 'boss'` hoặc vượt cảnh giới hiện tại)
+ * - Tiệm bán cố định (`cua_hang` có hiệu ứng `mua`)
+ */
+function getContentSourceIndex(content) {
+  if (!content || typeof content !== 'object') return null;
+  const cached = _contentIndexCache.get(content);
+  if (cached) return cached;
+
+  const auctionsByItem = new Map();
+  const fixedShopsByItem = new Map();
+  const secretRealmsByItem = new Map();
+  const chainsByItem = new Map();
+  const eventsByItem = new Map();
+  const enemiesByItem = new Map();
+  const recipesByItem = new Map();
+
+  // 1. Encounters (đấu giá, tiệm, chuỗi sự kiện, bí cảnh, sự kiện thường)
+  if (content.encounters && typeof content.encounters.values === 'function') {
+    for (const enc of content.encounters.values()) {
+      if (!enc || !enc.id) continue;
+      const title = cleanDisplayTitle(enc.ten) || cleanDisplayTitle(enc.tieu_de);
+
+      // Đấu giá (`dau_gia.lo`)
+      if (enc.dau_gia && Array.isArray(enc.dau_gia.lo)) {
+        const aucName = title || 'Đại hội đấu giá';
+        for (const lot of enc.dau_gia.lo) {
+          if (lot?.id) addMapSet(auctionsByItem, lot.id, aucName);
+        }
+      }
+
+      const grants = new Set();
+      const buys = new Set();
+      if (enc.choices) scanNodeForGrants(enc.choices, grants, buys);
+      if (enc.scenes) scanNodeForGrants(enc.scenes, grants, buys);
+      if (enc.effects) scanNodeForGrants(enc.effects, grants, buys);
+
+      if (enc.kind === 'cua_hang') {
+        const shopName = title || 'Tiệm phường thị';
+        for (const id of buys) addMapSet(fixedShopsByItem, id, shopName);
+        continue;
+      }
+
+      // Sự kiện / Chuỗi sự kiện / Bí cảnh
+      const encLabel = title || enc.id;
+      const noiTags = Array.isArray(enc.tags?.noi) ? enc.tags.noi : [];
+      const isSecretRealm = noiTags.includes('bi_canh') || Boolean(enc.tags?.bi_canh) || /^ev\.bc_/i.test(enc.id);
+      const isChain =
+        Boolean(enc.requires?.chain || enc.requires?.not?.chain) ||
+        CHAIN_ID_RE.test(enc.id) ||
+        ((enc.weight !== undefined && Number(enc.weight) <= 0) && !isSecretRealm);
+
+      for (const id of grants) {
+        if (isSecretRealm) addMapSet(secretRealmsByItem, id, encLabel);
+        else if (isChain) addMapSet(chainsByItem, id, encLabel);
+        else addMapSet(eventsByItem, id, encLabel);
       }
     }
   }
-  if (it.xuat_xu) parts.push(`Đặc sản vùng: ${it.xuat_xu}`);
-  if (it.nguon && Array.isArray(it.nguon) && it.nguon.length) parts.push(`Nguồn: ${it.nguon.join(', ')}`);
-  if (it.theo_kiep && !parts.length) parts.push('Kỳ vật sự kiện / bí cảnh (mang qua luân hồi)');
-  if (!parts.length && (Number(it.gia) || 0) > 0) parts.push('Tiệm phường thị / rơi từ yêu thú & sự kiện');
-  return parts.join(' · ') || 'Khám phá thế giới / bí cảnh';
+
+  // 2. Enemies / Bosses / Families / Tribes
+  const pushEnemyDrop = (id, ten, isBoss) => {
+    if (!id || !ten) return;
+    let arr = enemiesByItem.get(id);
+    if (!arr) {
+      arr = [];
+      enemiesByItem.set(id, arr);
+    }
+    if (!arr.some((x) => x.ten === ten)) arr.push({ ten, isBoss });
+  };
+  const extractDropIds = (roi, out) => {
+    if (!roi) return;
+    if (typeof roi === 'string' && roi.startsWith('item.')) out.add(roi);
+    else if (Array.isArray(roi)) for (const r of roi) extractDropIds(r, out);
+    else if (typeof roi === 'object') {
+      if (typeof roi.id === 'string' && roi.id.startsWith('item.')) out.add(roi.id);
+      for (const v of Object.values(roi)) {
+        if (Array.isArray(v) || (v && typeof v === 'object')) extractDropIds(v, out);
+      }
+    }
+  };
+  if (content.enemies && typeof content.enemies.values === 'function') {
+    for (const en of content.enemies.values()) {
+      if (!en?.roi) continue;
+      const ids = new Set();
+      extractDropIds(en.roi, ids);
+      const isBoss = en.muc === 'boss';
+      for (const id of ids) pushEnemyDrop(id, en.ten || en.id, isBoss);
+    }
+  }
+  if (content.enemyFamilies && typeof content.enemyFamilies.values === 'function') {
+    for (const fam of content.enemyFamilies.values()) {
+      if (!fam?.roi) continue;
+      const ids = new Set();
+      extractDropIds(fam.roi, ids);
+      for (const id of ids) pushEnemyDrop(id, fam.ten || fam.id, false);
+    }
+  }
+  if (content.tocYeu && typeof content.tocYeu.values === 'function') {
+    for (const tr of content.tocYeu.values()) {
+      if (!tr?.roi) continue;
+      const ids = new Set();
+      extractDropIds(tr.roi, ids);
+      for (const id of ids) pushEnemyDrop(id, `Yêu tộc ${tr.ten || tr.id}`, false);
+    }
+  }
+
+  // 3. Bí phương / Công thức luyện chế
+  const recMap = content.donPhuong || content.recipes;
+  if (recMap && typeof recMap.values === 'function') {
+    for (const rec of recMap.values()) {
+      if (rec?.ra && !recipesByItem.has(rec.ra)) recipesByItem.set(rec.ra, rec.ten || rec.id);
+      if (rec?.ra_cuc && !recipesByItem.has(rec.ra_cuc)) recipesByItem.set(rec.ra_cuc, rec.ten || rec.id);
+    }
+  }
+
+  const index = {
+    auctionsByItem,
+    fixedShopsByItem,
+    secretRealmsByItem,
+    chainsByItem,
+    eventsByItem,
+    enemiesByItem,
+    recipesByItem,
+  };
+  _contentIndexCache.set(content, index);
+  return index;
+}
+
+function fmtNameList(list, max = 3) {
+  const arr = [...new Set(list)].filter(Boolean);
+  if (arr.length <= max) return arr.join(', ');
+  return `${arr.slice(0, max).join(', ')} và ${arr.length - max} nơi khác`;
+}
+
+/**
+ * Tra NGUỒN GỐC THẬT của vật phẩm trực tiếp từ engine game (`core/world/lookup` + chỉ mục sự kiện/đấu giá/bí cảnh/boss)
+ * kết hợp Wiki & công thức luyện chế. Được cache theo từng món (chỉ gọi cho các dòng đang hiển thị -> siêu nhanh).
+ * Trả về: `{ text, inShops, shops, auctions, hasRecipe, tagLabel }`.
+ */
+export function resolveDoGiamItemSource(tt, it) {
+  if (!it || !it.id) return { text: 'Khám phá thế giới / bí cảnh', inShops: false, shops: [], auctions: [], hasRecipe: false, tagLabel: 'Cơ duyên' };
+  const cache = getSourceCacheFor(tt);
+  const hit = cache.get(it.id);
+  if (hit) return hit;
+
+  const lookup = tt?.core?.['world/lookup'];
+  const ctx = typeof tt?.game?.readCtx === 'function' ? tt.game.readCtx() : null;
+  const idx = getContentSourceIndex(tt?.content);
+
+  const shopSet = new Set();
+  const auctionSet = new Set();
+  const lines = [];
+
+  if (WIKI_CODEX.relicSources[it.id]) {
+    lines.push(WIKI_CODEX.relicSources[it.id]);
+  }
+
+  // 1. Đọc chính xác danh sách Tiệm & Đấu giá từ engine `core/world/lookup.generalShops` + chỉ mục nội dung
+  if (lookup?.generalShops && ctx) {
+    try {
+      const gs = lookup.generalShops(ctx, it);
+      if (Array.isArray(gs?.shops)) for (const s of gs.shops) shopSet.add(s);
+      if (Array.isArray(gs?.auctions)) for (const a of gs.auctions) auctionSet.add(a);
+    } catch {}
+  }
+  if (idx?.fixedShopsByItem.has(it.id)) {
+    for (const s of idx.fixedShopsByItem.get(it.id)) shopSet.add(s);
+  }
+  if (idx?.auctionsByItem.has(it.id)) {
+    for (const a of idx.auctionsByItem.get(it.id)) auctionSet.add(a);
+  }
+
+  const shops = [...shopSet];
+  const auctions = [...auctionSet];
+  const chains = idx?.chainsByItem.has(it.id) ? [...idx.chainsByItem.get(it.id)] : [];
+  const secretRealms = idx?.secretRealmsByItem.has(it.id) ? [...idx.secretRealmsByItem.get(it.id)] : [];
+  const events = idx?.eventsByItem.has(it.id) ? [...idx.eventsByItem.get(it.id)] : [];
+  const enemies = idx?.enemiesByItem.has(it.id) ? idx.enemiesByItem.get(it.id) : [];
+
+  // 2. Đọc chuỗi mô tả nguồn thật từ engine `core/world/lookup.generalSources`
+  let hasGenericUnknown = false;
+  if (lookup?.generalSources && ctx) {
+    try {
+      const rawLines = lookup.generalSources(ctx, it.id);
+      if (Array.isArray(rawLines)) {
+        for (const ln of rawLines) {
+          const s = String(ln || '').trim();
+          if (!s) continue;
+          if (/Chưa ai nghe nói/i.test(s)) {
+            hasGenericUnknown = true;
+            continue;
+          }
+          if (!lines.includes(s)) lines.push(s);
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Bổ sung nguồn Đấu giá thực tế (bắt được `ev.dau_gia_hoi.dau_gia.lo` như Thiên Nguyên Quả!)
+  if (auctions.length && !lines.some((l) => /đấu giá/i.test(l))) {
+    lines.push(`Đấu giá tại ${fmtNameList(auctions, 3)}${!shops.length ? ' (không bán ở tiệm thường)' : ''}.`);
+  }
+
+  // 4. Bổ sung Tiệm bán nếu `generalSources` chưa ghi nhận (vd tiệm mod ngoài hoặc khi chưa vào kiếp)
+  if (shops.length && !lines.some((l) => /Có thể mua ở/i.test(l))) {
+    lines.push(`Có thể mua ở: ${fmtNameList(shops, 3)}.`);
+  }
+
+  // 5. Bổ sung Chuỗi sự kiện / Bí cảnh / Sự kiện đặc biệt (bắt cả `weight: 0` mà game gốc bỏ qua!)
+  if (chains.length && !lines.some((l) => /Chuỗi sự kiện/i.test(l))) {
+    lines.push(`Chuỗi sự kiện: ${fmtNameList(chains, 3)}.`);
+  }
+  if (secretRealms.length && !lines.some((l) => /Bí cảnh/i.test(l))) {
+    lines.push(`Bí cảnh: ${fmtNameList(secretRealms, 3)}.`);
+  }
+  if (events.length && !chains.length && !lines.some((l) => /Sự kiện:|thưởng khi làm việc|cơ duyên hiếm/i.test(l))) {
+    lines.push(`Sự kiện: ${fmtNameList(events, 3)}.`);
+  }
+
+  // 6. Bổ sung Boss / Yêu thú cảnh giới cao nếu `generalSources` ẩn vì vượt cảnh giới
+  if (enemies.length && !lines.some((l) => /hay mang thứ này|Rơi từ/i.test(l))) {
+    const bosses = enemies.filter((e) => e.isBoss).map((e) => e.ten);
+    const mobs = enemies.filter((e) => !e.isBoss).map((e) => e.ten);
+    if (bosses.length) lines.push(`Rơi từ Boss: ${fmtNameList(bosses, 3)}.`);
+    else if (mobs.length) lines.push(`Rơi từ yêu thú: ${fmtNameList(mobs, 3)}.`);
+  }
+
+  // 7. Bổ sung công thức luyện chế
+  let hasRecipe = lines.some((l) => /Luyện từ|Luyện chế/i.test(l));
+  if (!hasRecipe) {
+    if (WIKI_CODEX.recipeByOut[it.ten]) {
+      lines.push(WIKI_CODEX.recipeByOut[it.ten]);
+      hasRecipe = true;
+    } else if (idx?.recipesByItem.has(it.id)) {
+      lines.push(`Luyện từ ${idx.recipesByItem.get(it.id)}.`);
+      hasRecipe = true;
+    }
+  }
+
+  // 8. Kiểm tra đổi cống hiến tông môn (`sectLine`)
+  let hasSect = false;
+  if (lookup?.sectLine && ctx) {
+    try {
+      const sl = lookup.sectLine(ctx, it);
+      if (sl?.text) {
+        hasSect = true;
+        if (!lines.some((l) => l.includes('Tông môn'))) lines.push(sl.text);
+      }
+    } catch {}
+  }
+
+  if (it.xuat_xu && !lines.some((l) => l.includes(it.xuat_xu))) {
+    const nationName = ctx?.world?.nationName?.(it.xuat_xu) || it.xuat_xu;
+    lines.push(`Đặc sản ${nationName}.`);
+  }
+  if (Array.isArray(it.nguon) && it.nguon.length) {
+    lines.push(`Nguồn: ${it.nguon.join(', ')}.`);
+  }
+
+  const inShops = shops.length > 0;
+  const inAuction = auctions.length > 0;
+  const isBossDrop = enemies.some((e) => e.isBoss);
+  const joined = lines.join(' · ');
+
+  let tagLabel = 'Cơ duyên';
+  if (inShops) tagLabel = 'Bán ở tiệm';
+  else if (inAuction) tagLabel = 'Đấu giá';
+  else if (chains.length) tagLabel = 'Chuỗi sự kiện';
+  else if (secretRealms.length) tagLabel = 'Bí cảnh';
+  else if (hasRecipe) tagLabel = 'Luyện chế';
+  else if (hasSect) tagLabel = 'Tông môn';
+  else if (isBossDrop) tagLabel = 'Rơi từ Boss';
+  else if (enemies.length || /hay mang thứ này|Rơi từ yêu thú/i.test(joined)) tagLabel = 'Đánh quái';
+  else if (/Mọc ở|câu được/i.test(joined)) tagLabel = 'Thu thập';
+  else if (events.length || /thưởng khi làm việc|cơ duyên hiếm|Sự kiện:/i.test(joined)) tagLabel = 'Sự kiện';
+  else if (it.theo_kiep || Number(it.pham_cap) === 8) tagLabel = 'Kỳ vật';
+
+  const fallbackText = it.theo_kiep
+    ? 'Kỳ vật sự kiện / bí cảnh (mang qua luân hồi, không bán ở tiệm).'
+    : hasGenericUnknown
+      ? 'Cơ duyên / sự kiện đặc biệt (không bán ở tiệm thường).'
+      : 'Cơ duyên / sự kiện đặc biệt (không bán ở tiệm thường).';
+
+  const result = {
+    text: joined || fallbackText,
+    inShops,
+    shops,
+    auctions,
+    hasRecipe,
+    tagLabel,
+  };
+  cache.set(it.id, result);
+  return result;
+}
+
+function buildQuickSearchHint(it) {
+  if (!it) return '';
+  const parts = [];
+  if (WIKI_CODEX.relicSources[it.id]) parts.push(WIKI_CODEX.relicSources[it.id]);
+  if (WIKI_CODEX.recipeByOut[it.ten]) parts.push(WIKI_CODEX.recipeByOut[it.ten]);
+  if (it.xuat_xu) parts.push(it.xuat_xu);
+  if (Array.isArray(it.nguon) && it.nguon.length) parts.push(it.nguon.join(' '));
+  return parts.join(' ');
 }
 
 /**
@@ -182,7 +541,7 @@ export function buildDoGiamEntries(
     if (onlyMissing && isUnlocked) continue;
 
     const ten = it.ten || it.id;
-    const source = buildLiveSourceText(tt, it);
+    const source = buildQuickSearchHint(it);
     const realmName = realms[cg]?.ten || realmNameOf(tt, cg);
     const loaiLabel = KIND_LABELS[it.loai] || it.loai || 'Khác';
     if (

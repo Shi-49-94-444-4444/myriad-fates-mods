@@ -1,8 +1,8 @@
 id: thien_dao_dai_tu
 name: Thiên Đạo Đại Tu
-version: 1.0.8
+version: 1.0.9
 api_version: 1
-game_version: "0.3.5n"
+game_version: "0.3.6a"
 author: Shi
 devices: [desktop, mobile]
 description: |
@@ -15,7 +15,7 @@ options:
     default: true
   - key: gian_thuong
     label: 4 Chế Độ Gian Thương & Dọn kho 1-Click
-    hint: Khóa giá, định mức theo tiệm, trễ hạ giá sau N món, hàng chọn số lượng -10/+10/+100 và bán nhanh từ xa theo giá đỉnh.
+    hint: Phá giới hạn bán buôn / ngập chợ 0.3.6a, khóa giá, định mức theo tiệm, trễ hạ giá, gõ số trực tiếp vào bộ đếm gốc và nút "Bán cao nhất" ngay trong Bán nhanh gốc của game.
     type: bool
     default: true
   - key: dong_phu_luan_hoi

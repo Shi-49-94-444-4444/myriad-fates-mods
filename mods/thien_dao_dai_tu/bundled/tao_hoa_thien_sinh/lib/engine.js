@@ -437,22 +437,25 @@ export function installBootPatches(tt, mod) {
         needRebuildKm = true;
       }
 
-      // Dựng lại Kinh mạch nếu đổi Linh căn / Thể chất / Khuôn
+      // Dựng lại Kinh mạch nếu đổi Linh căn / Thể chất / Khuôn (tương thích cả 0.3.5n lẫn 0.3.6a)
       if (needRebuildKm) {
-        const kmMod = tt.core?.['character/kinh_mach'];
+        const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
         const rngMod = tt.core?.['kernel/rng'];
         const lcDef = content.linhCan?.get?.(`linh_can.${nv.linhCan.pham}`);
-        const tcDef = kmMod?.theChatCua ? kmMod.theChatCua(content, nv) : content.theChat.get(nv.theChat);
-        if (kmMod?.taoKinhMach && lcDef && tcDef) {
+        const getConst = kmMod?.constitutionOf || kmMod?.theChatCua;
+        const tcDef = getConst ? getConst(content, nv) : content.theChat.get(nv.theChat);
+        const mkKm = kmMod?.createMeridians || kmMod?.taoKinhMach;
+        if (mkKm && lcDef && tcDef) {
           const rng = rngMod?.Rng?.fromSeed
             ? rngMod.Rng.fromSeed(`${run.seed}|thts_km`)
             : { int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)), next: () => Math.random(), chance: (p) => Math.random() < p, pick: (arr) => arr[Math.floor(Math.random() * arr.length)] };
-          nv.kinhMach = kmMod.taoKinhMach(tcDef, nv.linhCan, rng, lcDef);
+          nv.kinhMach = mkKm(tcDef, nv.linhCan, rng, lcDef);
         }
         // Cập nhật lại thoNguyenThem theo thể chất chính mới (tránh dính hạn thọ cũ nếu ban đầu bốc trúng Cửu Âm / Bệnh thể)
         const dt = tcDef?.dac_tinh || {};
         const realmsMod = tt.core?.['kernel/realms'];
-        const phamTho = realmsMod?.canhGioi ? (realmsMod.canhGioi(0)?.thoNguyen ?? 70) : 70;
+        const realm0 = realmsMod?.realmDef ? realmsMod.realmDef(0) : realmsMod?.canhGioi?.(0);
+        const phamTho = realm0?.thoNguyen ?? 70;
         if (dt.tho_pham_nhan) {
           nv.thoNguyenThem = dt.tho_pham_nhan - phamTho;
         } else if (nv.thoNguyenThem < 0) {

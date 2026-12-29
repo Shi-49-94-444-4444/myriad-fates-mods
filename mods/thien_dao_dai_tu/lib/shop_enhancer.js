@@ -1,7 +1,17 @@
-// Nâng cấp UX trực tiếp ngay bên trong màn Tiệm (.ui-trade):
-// 1. Nút "Thương hội" nằm ngay trên thanh đầu Tiệm -> bấm mở Sổ Thương Hội ĐÈ LÊN TRÊN Tiệm (z-index cao hơn) mà KHÔNG cần tắt Tiệm!
-// 2. Nút "Dọn kho 1-click" + thanh chuyển nhanh giữa tất cả các tiệm trong cùng thành ngay trên đầu Tiệm!
-// 3. Thanh chọn số lượng nhanh (-10, +10, +100, ô nhập số chính xác O(1)) ngay dưới hàng "Số lượng" của `.ui-trade-detail-controls`!
+// Nâng cấp UX trực tiếp ngay bên trong màn Tiệm (.ui-trade) & hộp thoại Bán nhanh gốc (.ui-bulk-sell):
+// 1. Thanh đầu Tiệm: nút "Thương hội" (mở đè không cần tắt Tiệm) + "Dọn kho 1-click" + thanh "Đổi tiệm"
+//    luôn đồng bộ focus (`.is-on`, `aria-current`) ngay tức thì khi chuyển giữa các tiệm trong cùng thành!
+// 2. Ô nhập số lượng tích hợp THẲNG vào bộ đếm gốc của game ("− [ 1 ] +") ở cả Tiệm lẫn Bán nhanh gốc:
+//    không còn thanh -10/+10/+100 nhảy loạn xạ, chỉ nhận chữ số, bấm −/+/Min/Tối đa luôn đúng tuyệt đối!
+// 3. Tích hợp Gian Thương trực tiếp vào hộp thoại `Bán nhanh…` gốc (`.ui-bulk-sell`):
+//    thanh chọn nhanh 4 chế độ Gian Thương + nút "Bán cao nhất (Gian Thương)" bán toàn bộ lô đang chọn theo giá đỉnh toàn bản đồ!
+import {
+  GIAN_THUONG_MODES,
+  loadGianThuongCfg,
+  saveGianThuongCfg,
+  previewBulkSellPeak,
+  executeBulkSellPeak,
+} from './gian_thuong.js';
 
 function isShopEncDef(enc) {
   if (!enc) return false;
@@ -22,7 +32,6 @@ export function getShopsInCurrentCity(tt) {
     if (!slot || !tt?.content?.encounters) return [];
     const curEncId = run?.active?.id || '';
 
-    // Ưu tiên đọc đúng danh sách tiện ích / cửa tiệm THẬT có mặt tại thành hiện tại qua `tt.game.noiView()`
     const noi = typeof tt.game?.noiView === 'function' ? tt.game.noiView() : null;
     const hoatDong = Array.isArray(noi?.hoatDong) ? noi.hoatDong : [];
     const realShops = [];
@@ -81,19 +90,258 @@ function findStepperProps(boDemEl) {
   return null;
 }
 
+const digitsOf = (s) => String(s ?? '').replace(/\D+/g, '');
+
+function attachQtyInput(boDem) {
+  if (!boDem || boDem.dataset.tddtQtyBound === '1') {
+    boDem?.__tddtSync?.();
+    return;
+  }
+  const valueEl = boDem.querySelector(':scope > b');
+  if (!valueEl) return;
+  boDem.dataset.tddtQtyBound = '1';
+
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.inputMode = 'numeric';
+  inp.pattern = '[0-9]*';
+  inp.autocomplete = 'off';
+  inp.spellcheck = false;
+  inp.className = 'tddt-qty-input';
+  inp.setAttribute('aria-label', 'Số lượng');
+  inp.title = 'Gõ số lượng trực tiếp (chỉ nhập số)';
+
+  const readShown = () => {
+    const sp = findStepperProps(boDem);
+    if (sp && Number.isFinite(sp.value)) return sp.value;
+    const raw = digitsOf(valueEl.textContent);
+    return raw ? Number(raw) : 1;
+  };
+
+  const syncFromGame = (force = false) => {
+    if (!force && document.activeElement === inp) return;
+    const shown = String(readShown());
+    if (inp.value !== shown) inp.value = shown;
+  };
+
+  const commitValue = (rawStr, { clampEmpty = false } = {}) => {
+    const sp = findStepperProps(boDem);
+    if (!sp) {
+      if (clampEmpty) syncFromGame(true);
+      return;
+    }
+    const minV = Number.isFinite(sp.min) ? sp.min : 1;
+    const maxV = Number.isFinite(sp.max) ? sp.max : 9999;
+    const digits = digitsOf(rawStr);
+    if (!digits) {
+      if (clampEmpty) {
+        if (sp.value !== minV) sp.onChange(minV);
+        inp.value = String(minV);
+      }
+      return;
+    }
+    const parsed = Math.floor(Number(digits));
+    const next = Math.max(minV, Math.min(maxV, Number.isFinite(parsed) ? parsed : minV));
+    if (next !== sp.value) sp.onChange(next);
+    if (clampEmpty || parsed > maxV) inp.value = String(next);
+  };
+
+  // Chặn tuyệt đối ký tự không phải chữ số (e, +, -, ., chữ cái...)
+  inp.addEventListener('beforeinput', (e) => {
+    if (e.data && /\D/.test(e.data)) e.preventDefault();
+  });
+
+  // Cập nhật trực tiếp khi đang gõ (giá tổng đổi theo ngay tức thì, bấm −/+ ngay sau đó vẫn đúng số!)
+  inp.addEventListener('input', () => {
+    const clean = digitsOf(inp.value).slice(0, 7);
+    if (clean !== inp.value) inp.value = clean;
+    if (clean !== '') commitValue(clean, { clampEmpty: false });
+  });
+
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // không lọt phím số / mũi tên sang phím tắt của màn Tiệm
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitValue(inp.value, { clampEmpty: true });
+      inp.blur();
+    } else if (e.key === 'Escape') {
+      syncFromGame(true);
+      inp.blur();
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const sp = findStepperProps(boDem);
+      const minV = Number.isFinite(sp?.min) ? sp.min : 1;
+      const maxV = Number.isFinite(sp?.max) ? sp.max : 9999;
+      const step = Number.isFinite(sp?.step) ? sp.step : 1;
+      const cur = Number.isFinite(sp?.value) ? sp.value : readShown();
+      const next = Math.max(minV, Math.min(maxV, cur + (e.key === 'ArrowUp' ? step : -step)));
+      if (sp && next !== sp.value) sp.onChange(next);
+      inp.value = String(next);
+    }
+  });
+
+  inp.addEventListener('focus', () => {
+    syncFromGame(true);
+    inp.select();
+  });
+  inp.addEventListener('blur', () => {
+    commitValue(inp.value, { clampEmpty: true });
+    syncFromGame(true);
+  });
+  inp.addEventListener('click', (e) => e.stopPropagation());
+
+  // Nếu người chơi đang focus trong ô nhập mà bấm thẳng nút Min / − / + / Tối đa:
+  // nhả focus TRƯỚC khi nút xử lý để `syncFromGame` không bao giờ kẹt hay ghi đè ngược số cũ!
+  boDem.addEventListener('pointerdown', (e) => {
+    if (e.target !== inp && document.activeElement === inp) {
+      commitValue(inp.value, { clampEmpty: true });
+      inp.blur();
+    }
+  }, true);
+  boDem.addEventListener('click', (e) => {
+    if (e.target !== inp) queueMicrotask(() => syncFromGame(true));
+  });
+
+  valueEl.insertAdjacentElement('afterend', inp);
+  boDem.classList.add('tddt-has-qty-input');
+  boDem.__tddtSync = () => syncFromGame(false);
+  syncFromGame(true);
+
+  try {
+    new MutationObserver(() => syncFromGame(false)).observe(valueEl, { childList: true, characterData: true, subtree: true });
+  } catch {}
+}
+
+function syncShopTopBarActive(bar, tt) {
+  if (!bar) return;
+  const curEncId = tt?.state?.()?.run?.active?.id || '';
+  bar.querySelectorAll('.tddt-city-shop-btn').forEach((btn) => {
+    const isCur = Boolean(curEncId && btn.dataset.shopId === curEncId);
+    btn.classList.toggle('is-on', isCur);
+    if (isCur) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+    btn.title = isCur ? `Đang mở: ${btn.textContent}` : `Chuyển sang ${btn.textContent}`;
+  });
+}
+
+function enhanceBulkSellDialog(tt, { gianThuongOn = true } = {}) {
+  const bulkEl = document.querySelector('.ui-bulk-sell');
+  if (!bulkEl) return;
+
+  // 1. Gắn ô nhập số trực tiếp cho mọi bộ đếm `.bo-dem` trong hộp thoại Bán nhanh gốc
+  bulkEl.querySelectorAll('.bo-dem').forEach((bd) => attachQtyInput(bd));
+
+  if (!gianThuongOn) return;
+
+  // 2. Thanh chọn nhanh 4 chế độ Gian Thương ngay trên đầu thân hộp thoại Bán nhanh gốc
+  const bodyEl = bulkEl.querySelector('.ui-bulk-sell-body') || bulkEl.querySelector('.ui-modal-body');
+  if (bodyEl && !bulkEl.querySelector('.tddt-bulk-gt-bar')) {
+    const gtBar = document.createElement('div');
+    gtBar.className = 'tddt-bulk-gt-bar';
+    const lbl = document.createElement('span');
+    lbl.className = 'tddt-shop-sep';
+    lbl.textContent = 'Gian Thương:';
+    gtBar.append(lbl);
+
+    const refreshModeBtns = () => {
+      const curMode = loadGianThuongCfg().mode;
+      gtBar.querySelectorAll('button[data-gt-mode]').forEach((b) => {
+        b.classList.toggle('is-on', b.dataset.gtMode === curMode);
+      });
+    };
+
+    for (const m of GIAN_THUONG_MODES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tddt-shop-btn tddt-bulk-gt-mode';
+      b.dataset.gtMode = m.id;
+      b.textContent = m.label;
+      b.title = m.hint;
+      b.onclick = (e) => {
+        e.stopPropagation();
+        saveGianThuongCfg({ mode: m.id });
+        refreshModeBtns();
+        try { tt.game?.store?.setState?.((s) => ({ ...s })); } catch {}
+        tt.ui?.toast?.(`Gian Thương: ${m.label}`);
+      };
+      gtBar.append(b);
+    }
+    refreshModeBtns();
+    bodyEl.parentElement.insertBefore(gtBar, bodyEl);
+  } else if (bulkEl.querySelector('.tddt-bulk-gt-bar')) {
+    const curMode = loadGianThuongCfg().mode;
+    bulkEl.querySelectorAll('.tddt-bulk-gt-bar button[data-gt-mode]').forEach((b) => {
+      b.classList.toggle('is-on', b.dataset.gtMode === curMode);
+    });
+  }
+
+  // 3. Nút "Bán cao nhất (Gian Thương)" đặt ngay cạnh nút Bán gốc trong footer của `BulkSellDialog`
+  const footerEl = bulkEl.querySelector('.ui-modal-footer');
+  if (!footerEl) return;
+
+  // Bỏ qua nếu là bảo khố tông môn nộp lấy cống hiến (không phải bán lấy linh thạch)
+  const titleText = bulkEl.querySelector('.ui-modal-header h1, h1')?.textContent || '';
+  if (/Nộp nhanh/i.test(titleText)) return;
+
+  let peakBtn = footerEl.querySelector('.tddt-bulk-peak-btn');
+  if (!peakBtn) {
+    peakBtn = document.createElement('button');
+    peakBtn.type = 'button';
+    peakBtn.className = 'btn-act btn-primary tddt-bulk-peak-btn';
+    peakBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (peakBtn.disabled) return;
+      const r = executeBulkSellPeak(tt);
+      tt.ui?.toast?.(r.msg);
+      if (r.ok) {
+        // Đóng hộp thoại Bán nhanh gọn gàng (bấm nút Hủy / Đóng của chính modal)
+        const closeBtn = bulkEl.querySelector('.ui-modal-close') || [...footerEl.querySelectorAll('button')].find((b) => /^Hủy$/i.test(b.textContent?.trim() || ''));
+        closeBtn?.click?.();
+      }
+    };
+    footerEl.append(peakBtn);
+  }
+
+  const prev = previewBulkSellPeak(tt);
+  peakBtn.disabled = prev.totalQty <= 0;
+  peakBtn.textContent = prev.totalQty > 0
+    ? `Bán cao nhất (${prev.totalQty}) · +${prev.totalEarned.toLocaleString('vi-VN')} LT`
+    : 'Bán cao nhất (Gian Thương)';
+  peakBtn.title = prev.totalQty > 0
+    ? `Gian Thương: bán toàn bộ ${prev.totalQty} vật phẩm đang chọn theo giá ĐỈNH cao nhất trên toàn bản đồ (tự bỏ qua đồ khóa/đang đeo/kinh mạch)` +
+      (prev.extraGain > 0 ? ` — lời thêm +${prev.extraGain.toLocaleString('vi-VN')} linh thạch so với bán tại tiệm này!` : '.')
+    : 'Chọn ít nhất 1 vật phẩm trong danh sách để bán theo giá đỉnh toàn bản đồ.';
+}
+
 /**
- * Chèn thanh công cụ mở nhanh Thương Hội + chuyển tiệm trong thành + nút số lượng -10/+10/+100/gõ tay vào `.ui-trade`.
+ * Chèn thanh công cụ mở nhanh Thương Hội + Đổi tiệm (đồng bộ focus tức thì) + ô nhập số trực tiếp trong `.bo-dem`
+ * + tích hợp Gian Thương vào hộp thoại `Bán nhanh…` gốc của game.
  */
-export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
+export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell, gianThuongOn = true } = {}) {
   if (typeof document === 'undefined') return;
+
+  // Luôn dọn mọi thanh nút -10/+10/+100 cũ nếu còn sót
+  document.querySelectorAll('.tddt-qty-quick').forEach((el) => el.remove());
+
+  // Tích hợp vào hộp thoại Bán nhanh gốc (`.ui-bulk-sell`) nếu đang mở
+  enhanceBulkSellDialog(tt, { gianThuongOn });
+
   const tradeEl = document.querySelector('.ui-trade');
   if (!tradeEl) return;
 
-  // 1. Thanh đầu Tiệm: nút "Thương hội" (mở đè không cần tắt Tiệm!) + "Dọn kho 1-click" + thanh chuyển nhanh các tiệm trong thành
+  // 1. Thanh đầu Tiệm: xây lại khi chưa có HOẶC khi đổi thành/danh sách tiệm thay đổi; LUÔN cập nhật focus `.is-on`!
   const headerAnchor = tradeEl.querySelector('.ui-shop-facts, .ui-trade-filters, .ui-trade-content') || tradeEl.firstElementChild;
-  if (headerAnchor && !tradeEl.querySelector('.tddt-shop-top-bar')) {
-    const bar = document.createElement('div');
+  const run = tt?.state?.()?.run;
+  const curSlot = run?.active?.slot || run?.viTri || '';
+  const shops = getShopsInCurrentCity(tt);
+  const shopSig = `${curSlot}|${shops.map((s) => `${s.actId}:${s.id}`).join(',')}`;
+
+  let bar = tradeEl.querySelector('.tddt-shop-top-bar');
+  if (headerAnchor && (!bar || bar.dataset.shopSig !== shopSig)) {
+    if (bar) bar.remove();
+    bar = document.createElement('div');
     bar.className = 'tddt-shop-top-bar';
+    bar.dataset.shopSig = shopSig;
 
     const left = document.createElement('div');
     left.className = 'tddt-shop-nav-group';
@@ -104,7 +352,11 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
       b.className = `tddt-shop-btn ${cls}`;
       b.textContent = text;
       if (tip) b.title = tip;
-      b.onclick = (e) => { e.stopPropagation(); onClick(); };
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (e.detail > 0) b.blur();
+        onClick(b);
+      };
       return b;
     };
 
@@ -113,7 +365,6 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
       mkBtn('Dọn kho 1-click', 'tddt-inshop-autosell-btn', () => onOpenAutoSell?.(), 'Bán nhanh đồ dưới cảnh giới / hàng buôn theo giá đỉnh'),
     );
 
-    const shops = getShopsInCurrentCity(tt);
     if (shops.length > 1) {
       const div = document.createElement('span');
       div.className = 'tddt-shop-divider';
@@ -125,15 +376,27 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
       for (const sh of shops) {
         const sb = mkBtn(
           sh.name,
-          `tddt-city-shop-btn${sh.active ? ' is-on' : ''}`,
+          'tddt-city-shop-btn',
           () => {
-            if (sh.active) return;
+            const liveEncId = tt?.state?.()?.run?.active?.id || '';
+            if (liveEncId === sh.id) return;
             const ok = switchCityShop(tt, sh);
-            if (!ok) tt.ui?.toast?.(`Hãy rời tiệm và vào ${sh.name} tại thành này.`);
+            if (!ok) {
+              tt.ui?.toast?.(`Hãy rời tiệm và vào ${sh.name} tại thành này.`);
+              return;
+            }
+            // Cập nhật focus ngay tức thì (không chờ React/MutationObserver nhịp sau!)
+            syncShopTopBarActive(bar, tt);
+            queueMicrotask(() => syncShopTopBarActive(bar, tt));
+            setTimeout(() => {
+              const liveBar = document.querySelector('.ui-trade .tddt-shop-top-bar');
+              syncShopTopBarActive(liveBar || bar, tt);
+            }, 40);
           },
-          sh.active ? `Đang mở: ${sh.name}` : `Chuyển sang ${sh.name}`,
+          `Chuyển sang ${sh.name}`,
         );
-        if (sh.active) sb.setAttribute('aria-current', 'page');
+        sb.dataset.shopId = sh.id;
+        sb.dataset.actId = sh.actId || '';
         left.append(sb);
       }
     }
@@ -141,68 +404,10 @@ export function enhanceActiveShopDom(tt, { onOpenMarket, onOpenAutoSell }) {
     bar.append(left);
     headerAnchor.parentElement.insertBefore(bar, headerAnchor);
   }
+  // Luôn đồng bộ trạng thái đang chọn `.is-on` trên thanh Đổi tiệm mỗi nhịp!
+  syncShopTopBarActive(bar, tt);
 
-  // 2. Bộ nút số lượng nhanh (-10, +10, +100, ô nhập số cụ thể) ngay dưới `.ui-trade-quantity`
-  const qtyRow = tradeEl.querySelector('.ui-trade-quantity');
-  const detailCtrl = qtyRow?.parentElement || tradeEl.querySelector('.ui-trade-detail-controls');
-  if (qtyRow && detailCtrl && !detailCtrl.querySelector('.tddt-qty-quick')) {
-    const boDem = qtyRow.querySelector('.bo-dem') || qtyRow;
-    const qBar = document.createElement('div');
-    qBar.className = 'tddt-qty-quick';
-
-    const setQty = (deltaOrTarget, exact = false) => {
-      const sp = findStepperProps(boDem);
-      if (sp) {
-        const minV = Number.isFinite(sp.min) ? sp.min : 1;
-        const maxV = Number.isFinite(sp.max) ? sp.max : 9999;
-        const next = exact ? deltaOrTarget : sp.value + deltaOrTarget;
-        sp.onChange(Math.max(minV, Math.min(maxV, Math.floor(next))));
-        return;
-      }
-      // Dự phòng nếu không đọc được React fiber
-      const btns = [...boDem.querySelectorAll('button')];
-      const minusBtn = btns.find((b) => /^[-−]$/.test(b.textContent?.trim() || ''));
-      const plusBtn = btns.find((b) => /^\+$/.test(b.textContent?.trim() || ''));
-      const minBtn = btns.find((b) => /^min$/i.test(b.textContent?.trim() || ''));
-      if (exact) {
-        if (minBtn && !minBtn.disabled) minBtn.click();
-        else if (minusBtn) for (let i = 0; i < 200 && !minusBtn.disabled; i++) minusBtn.click();
-        if (plusBtn) for (let i = 0; i < Math.min(999, Math.max(0, deltaOrTarget - 1)) && !plusBtn.disabled; i++) plusBtn.click();
-      } else {
-        const b = deltaOrTarget >= 0 ? plusBtn : minusBtn;
-        if (b) for (let i = 0; i < Math.abs(deltaOrTarget) && !b.disabled; i++) b.click();
-      }
-    };
-
-    const mkQ = (lbl, fn, extra = '') => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `tddt-qty-btn${extra ? ` ${extra}` : ''}`;
-      b.textContent = lbl;
-      b.onclick = (e) => { e.stopPropagation(); fn(); };
-      return b;
-    };
-
-    const numInp = document.createElement('input');
-    numInp.type = 'number';
-    numInp.min = '1';
-    numInp.placeholder = 'Số';
-    numInp.className = 'tddt-qty-input';
-    numInp.title = 'Nhập số lượng chính xác rồi nhấn Enter hoặc bấm Đặt';
-
-    const applyExact = () => {
-      const v = Math.max(1, Math.floor(Number(numInp.value) || 0));
-      if (v > 0) setQty(v, true);
-    };
-    numInp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); applyExact(); } };
-
-    qBar.append(
-      mkQ('-10', () => setQty(-10)),
-      mkQ('+10', () => setQty(10)),
-      mkQ('+100', () => setQty(100)),
-      numInp,
-      mkQ('Đặt', applyExact, 'is-apply'),
-    );
-    qtyRow.insertAdjacentElement('afterend', qBar);
-  }
+  // 2. Ô nhập số lượng tích hợp thẳng vào bộ đếm gốc "− [ 1 ] +" của màn Tiệm
+  const boDem = tradeEl.querySelector('.ui-trade-quantity .bo-dem');
+  if (boDem) attachQtyInput(boDem);
 }

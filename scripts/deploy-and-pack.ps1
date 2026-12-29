@@ -108,7 +108,7 @@ foreach ($m in $mods) {
 
 $manifest = [ordered]@{
   title = 'Bộ Mod Vạn Kiếp Tu Tiên'
-  gameVersion = '0.3.5n'
+  gameVersion = '0.3.6a'
   updatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm')
   mods = $manifestItems
 }

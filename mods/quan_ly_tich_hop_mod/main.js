@@ -67,8 +67,28 @@ function formatBytes(n) {
   return `${(v / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function pinOurStylesLast() {
+  if (typeof document === 'undefined' || !document.body) return;
+  // Game 0.3.6a chèn toàn bộ <style data-mod="..."> vào cuối document.body.
+  // Đặt style của bộ mod mình (thien_dao_dai_tu -> quan_ly_tich_hop_mod -> #qlth-compat-style -> #qlth-dark-style)
+  // luôn nằm SAU CÙNG document.body để màu sắc của mod mình luôn ưu tiên cao nhất, không bị Đồng Tu/QCBH/mod khác đè!
+  const ordered = [
+    ...document.querySelectorAll('style[data-mod="thien_dao_dai_tu"]'),
+    ...document.querySelectorAll('style[data-mod="quan_ly_tich_hop_mod"]'),
+    document.getElementById('qlth-compat-style'),
+    document.getElementById('qlth-dark-style'),
+  ].filter(Boolean);
+  for (const el of ordered) {
+    if (el.parentNode !== document.body || el !== document.body.lastElementChild) {
+      try { document.body.appendChild(el); } catch {}
+    }
+  }
+}
+
 function applyDynamicStyleTag(id, cssText) {
-  if (typeof document === 'undefined' || !document.head) return;
+  if (typeof document === 'undefined') return;
+  const host = document.body || document.head;
+  if (!host) return;
   let tag = document.getElementById(id);
   if (!cssText) {
     tag?.remove();
@@ -77,9 +97,10 @@ function applyDynamicStyleTag(id, cssText) {
   if (!tag) {
     tag = document.createElement('style');
     tag.id = id;
-    document.head.append(tag);
+    host.append(tag);
   }
   if (tag.textContent !== cssText) tag.textContent = cssText;
+  pinOurStylesLast();
 }
 
 function stripDongTuMapColorFilters(tt) {
@@ -935,13 +956,23 @@ function makeToggleRow(label, desc, checked, onChange) {
       if (tickTimer !== null) return;
       tickTimer = setTimeout(() => {
         tickTimer = null;
-        injectModsBar();
-        syncMainBadgesAndDom();
+        pinOurStylesLast();
+        if (document.querySelector('.mod-man')) injectModsBar();
+        if (document.querySelector('.bnv, .ppl-card-pop, .rel-detail-npc')) syncMainBadgesAndDom();
         if (forceScan) adjustOverlappingTopWidgets(true);
-      }, 75);
+      }, 160);
     };
     const obs = new MutationObserver((muts) => {
       if (isTooltipOnlyMut(muts)) return;
+      // Nếu có mod ngoài vừa chèn <style> mới vào cuối DOM -> ghim lại style của mình ngay
+      for (const m of muts) {
+        for (const nd of m.addedNodes) {
+          if (nd.nodeName === 'STYLE' && nd.id !== 'qlth-dark-style' && nd.id !== 'qlth-compat-style') {
+            pinOurStylesLast();
+            break;
+          }
+        }
+      }
       onTick(false);
     });
     obs.observe(document.body, { childList: true, subtree: true });

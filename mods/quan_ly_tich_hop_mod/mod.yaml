@@ -1,8 +1,8 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.8
+version: 1.0.9
 api_version: 1
-game_version: "0.3.5n"
+game_version: "0.3.6a"
 author: Shi
 devices: [desktop, mobile]
 description: |

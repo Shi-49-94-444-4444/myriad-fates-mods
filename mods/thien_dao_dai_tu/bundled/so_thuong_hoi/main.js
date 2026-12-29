@@ -11,6 +11,7 @@ import {
   inspectCityShops,
   searchAllShops,
   inspectSingleItemPrice,
+  resolvePeakSellPrice,
   inspectCurrentPlaceMarket,
   estimateTravelYears,
   formatTravelTime,
@@ -160,6 +161,9 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
 __subModQueue.push({
   id: MOD_ID,
   ready(tt, mod) {
+    if (typeof window !== 'undefined') {
+      window.__tddtResolveBestSellPrice = (ttApi, itemId) => resolvePeakSellPrice(ttApi || tt, itemId);
+    }
     // 1. Ô báo nhanh trên Dock (chỉ tính lại sau khi trạng thái ngừng đổi >= 220ms, không phụ thuộc viTri nên di chuyển không gây khựng)
     const getQuickKey = () => {
       const r = tt.state?.()?.run;
@@ -224,12 +228,18 @@ __subModQueue.push({
         b.classList.toggle('dang-mo', !!on);
       });
     };
-    const openMarketModal = (defaultTab = 'routes', toggle = false) => {
+    const openMarketModal = (defaultTab = 'routes', toggle = false, opts = null) => {
       if (toggle && marketModal) {
         try { marketModal.close(); } catch {}
         marketModal = null;
         setNavActive(false);
         return;
+      }
+      if (opts && typeof opts.shopQuery === 'string') {
+        sharedUi.shopQuery = opts.shopQuery;
+        sharedUi.expectedShopTypes = Array.isArray(opts.expectedShops) ? opts.expectedShops : [];
+      } else if (defaultTab === 'shops') {
+        sharedUi.expectedShopTypes = [];
       }
       try { marketModal?.close?.(); } catch {}
       const h = mod.ui.kit.modal({
@@ -1675,10 +1685,13 @@ function renderShops(box, tt, data, uiState) {
   topHead.append(makeHeadingEl('Tra hàng trong từng tiệm'), toggles);
 
   const searchInp = kit.input({
-    placeholder: 'Tìm tên món đồ hoặc loại hàng (vd: Trúc Cơ Đan, linh dược, phù)...',
+    addonBefore: 'Tìm vật phẩm',
+    placeholder: 'Nhập tên món đồ cần tìm trên toàn bản đồ (vd: Trúc Cơ Đan, linh dược, phù)...',
     value: uiState.shopQuery,
     onChange: (v) => {
       uiState.shopQuery = v;
+      uiState.expectedShopTypes = [];
+      syncModeBar();
       drawResults();
     },
   });
@@ -1694,23 +1707,56 @@ function renderShops(box, tt, data, uiState) {
       hint: `${c.nationName}${fTxt}`,
     };
   });
+  const cityRow = document.createElement('div');
+  cityRow.style.width = '100%';
   const cityCb = kit.combobox({
-    placeholder: 'Hoặc chọn một thành / trấn để xem hết các tiệm...',
+    placeholder: 'Hoặc chọn một thành / trấn để xem tất cả các tiệm tại đó...',
     value: uiState.selectedCitySlot,
     options: cityOpts,
     onChange: (v) => {
       if (v) {
         uiState.selectedCitySlot = v;
         uiState.shopQuery = '';
+        uiState.expectedShopTypes = [];
         searchInp.update?.({ value: '' });
+        syncModeBar();
         drawResults();
       }
     },
   });
   cityCb.style.width = '100%';
+  cityRow.append(cityCb);
 
-  ctrlCard.append(topHead, searchInp, cityCb);
+  const activeQueryBar = document.createElement('div');
+  activeQueryBar.className = 'sth-ctrl-bar';
+  const activeQueryNote = document.createElement('span');
+  activeQueryNote.className = 'sth-summary-note';
+  const clearQueryBtn = kit.button({
+    text: 'Xóa tìm · Xem theo thành',
+    kind: 'flat',
+    size: 'xs',
+    onClick: () => {
+      uiState.shopQuery = '';
+      uiState.expectedShopTypes = [];
+      searchInp.update?.({ value: '' });
+      syncModeBar();
+      drawResults();
+    },
+  });
+  activeQueryBar.append(activeQueryNote, clearQueryBtn);
+
+  const syncModeBar = () => {
+    const q = (uiState.shopQuery || '').trim();
+    cityRow.hidden = Boolean(q);
+    activeQueryBar.hidden = !q;
+    if (q) {
+      activeQueryNote.textContent = `Đang tìm vật phẩm "${q}" trong mọi tiệm trên bản đồ (xóa ô tìm để duyệt từng thành).`;
+    }
+  };
+
+  ctrlCard.append(topHead, searchInp, cityRow, activeQueryBar);
   wrap.append(ctrlCard);
+  syncModeBar();
 
   const outBox = document.createElement('div');
   outBox.className = 'sth-root';
@@ -1726,7 +1772,31 @@ function renderShops(box, tt, data, uiState) {
       resCard.className = 'sth-card';
       resCard.append(makeHeadingEl(`Kết quả tìm "${q}" (${hits.length} quầy)`));
       if (!hits.length) {
-        resCard.append(makeMutedNote('Không thấy tiệm nào đang bày bán món này.'));
+        const allHits = (uiState.onlyUnlocked || !uiState.includeTribes)
+          ? searchAllShops(tt, q, { onlyUnlocked: false, includeTribes: true })
+          : [];
+        if (allHits.length > 0) {
+          const row = document.createElement('div');
+          row.className = 'sth-ctrl-bar';
+          row.append(
+            makeMutedNote(`Không thấy "${q}" ở vùng đang lọc, nhưng có ${allHits.length} quầy ở vùng chưa mở / yêu tộc.`),
+            kit.button({
+              text: `Hiện cả ${allHits.length} quầy`,
+              kind: 'primary',
+              size: 'xs',
+              onClick: () => updateSharedUi({ onlyUnlocked: false, includeTribes: true }),
+            }),
+          );
+          resCard.append(row);
+        } else if (Array.isArray(uiState.expectedShopTypes) && uiState.expectedShopTypes.length > 0) {
+          resCard.append(
+            makeMutedNote(
+              `Năm nay chưa có quầy nào trên bản đồ ngẫu nhiên bày bán "${q}". Nhóm tiệm có thể lên kệ món này: ${uiState.expectedShopTypes.join(', ')} (đợi sang năm làm mới kệ hoặc kiểm tra thành lớn hơn).`,
+            ),
+          );
+        } else {
+          resCard.append(makeMutedNote(`Năm nay chưa có tiệm nào trên bản đồ đang bày bán "${q}" (món này có thể chờ đợt lên kệ khác, hoặc chỉ có từ Đấu giá / Chuỗi sự kiện / Bí cảnh / Đánh quái).`));
+        }
       } else {
         const list = document.createElement('div');
         list.className = 'sth-list';

@@ -619,20 +619,33 @@
   z-index: 1;
 }
 
-/* Viền phát sáng nằm trọn bên trong ô (overflow: hidden chặn tuyệt đối ánh lướt không tràn sang ô kế bên) */
+/* Viền phát sáng nằm trọn bên trong ô (chỉ chạy animation trên phẩm Thần/Nghịch Thiên trở lên hoặc khi rê chuột -> giảm mạnh tải GPU khi Tiệm/Túi có 60–200 ô!) */
 [data-ui="item_tile"][data-sth-tier]::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  opacity: 0.72;
   box-shadow:
     inset 0 0 0 1.5px var(--sth-hl-b2),
-    inset 0 0 9px 1px var(--sth-hl-g2);
+    inset 0 0 8px 1px var(--sth-hl-g2);
+}
+
+[data-ui="item_tile"][data-sth-tier="g7"]::before,
+[data-ui="item_tile"][data-sth-tier="g8"]::before,
+[data-ui="item_tile"][data-sth-tier="g9"]::before,
+[data-ui="item_tile"][data-sth-tier="g10"]::before,
+[data-ui="item_tile"][data-sth-tier="g11"]::before {
   animation: sth-halo-breathe 5.8s ease-in-out infinite;
 }
 
-[data-ui="item_tile"][data-sth-tier]::after {
+[data-ui="item_tile"][data-sth-tier="g7"]::after,
+[data-ui="item_tile"][data-sth-tier="g8"]::after,
+[data-ui="item_tile"][data-sth-tier="g9"]::after,
+[data-ui="item_tile"][data-sth-tier="g10"]::after,
+[data-ui="item_tile"][data-sth-tier="g11"]::after,
+[data-ui="item_tile"][data-sth-tier]:hover::after {
   content: "";
   position: absolute;
   inset: 0;

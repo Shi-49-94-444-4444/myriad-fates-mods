@@ -6,6 +6,7 @@ import {
   PATH_OPTIONS,
   FAMILIAR_SPLASH_OPTIONS,
   TAG_GROUPS_BY_GOAL,
+  getTagGroupsForGoal,
   getAllChipsForGoal,
   getChipLabel,
   getMinRealmOptions,
@@ -632,7 +633,7 @@ function mountUi(el, tt, opts = {}) {
       }).counts;
       poolCountsCache.set(poolKey, poolCounts);
     }
-    const groups = TAG_GROUPS_BY_GOAL[cfg.goal] || TAG_GROUPS_BY_GOAL.can_bang;
+    const groups = getTagGroupsForGoal(tt, cfg.goal);
     const tagRankMap = new Map(cfg.tags.map((id, i) => [id, i + 1]));
 
     const tagSection = document.createElement('div');
