@@ -382,7 +382,13 @@ export async function readAllStoredMods() {
 
 export async function readUrlInstalledMods() {
   const all = await readAllStoredMods();
-  return all.filter((m) => m && m.source === 'url' && typeof m.url === 'string' && m.url.trim());
+  return all.filter((m) => {
+    if (!m) return false;
+    const u = String(m.url || m.sourceUrl || '').trim();
+    if (!/^https?:\/\//i.test(u)) return false;
+    if (m.url !== u) m.url = u;
+    return m.source === 'url' || m.origin === 'url' || !m.source || /^https?:\/\//i.test(u);
+  });
 }
 
 async function putModRecordToDb(record) {
@@ -435,13 +441,23 @@ export function getSessionAutoKey() {
 // KIỂM TRA & CẬP NHẬT HÀNG LOẠT CHO CẢ BỘ MOD LẪN MỌI MOD NGOÀI
 // =========================================================================
 
-export async function checkUrlModsForUpdates(installedRecords, fetchImpl = globalThis.fetch) {
-  const records = Array.isArray(installedRecords) ? installedRecords : [];
+export async function checkUrlModsForUpdates(installedRecordsOrCb, fetchImpl = globalThis.fetch) {
+  let onProgress = null;
+  let records;
+  if (typeof installedRecordsOrCb === 'function') {
+    onProgress = installedRecordsOrCb;
+    records = await readUrlInstalledMods();
+  } else if (Array.isArray(installedRecordsOrCb)) {
+    records = installedRecordsOrCb;
+  } else {
+    records = await readUrlInstalledMods();
+  }
   const outdated = [];
   const upToDate = [];
   const errors = [];
 
   if (!records.length) return { total: 0, outdated, upToDate, errors };
+  try { onProgress?.(`Đang kiểm ${records.length} mod cài từ link...`); } catch {}
 
   // Tầng 1: gom chung các mod dùng manifest.json (1 lần tải ~100ms cho cả bộ mod)
   const manifestMap = new Map();

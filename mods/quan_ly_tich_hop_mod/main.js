@@ -336,8 +336,11 @@ function makeToggleRow(label, desc, checked, onChange) {
 
     // Gắn huy hiệu lưu quang cho CẢ Main Character (đầu màn Nhân vật + HUD) lẫn NPC (thẻ NPC)!
     const syncMainBadgesAndDom = () => {
-      adjustOverlappingTopWidgets();
-      // Sửa khung avatar QCBH bị thiếu hoặc lỗi trên màn Nhân vật
+      // Không quét reflow widget đầu trang khi đang mở Nhân vật / hộp thoại -> bỏ hoàn toàn giật khi cuộn & bấm trong Nhân vật!
+      if (!document.querySelector('.bnv, .ui-modal')) {
+        adjustOverlappingTopWidgets();
+      }
+      // Sửa khung avatar QCBH bị thiếu hoặc lỗi trên màn Nhân vật (chỉ chạy khi thực sự bật QCBH)
       if (prefs.fixQcbhAvatar) {
         const cdm = document.querySelector('.cdm-moi');
         if (cdm) {
@@ -360,6 +363,7 @@ function makeToggleRow(label, desc, checked, onChange) {
           const data = computePlayerPrestige(tt);
           if (data) {
             const sig = `${data.realmPill.text}|${data.titlePills.map((p) => p.text).join(',')}|${prefs.animatePrestigeBadges ? 1 : 0}`;
+            if (slot && slot.dataset.sig === sig) return;
             if (!slot) {
               slot = document.createElement('div');
               slot.className = 'qlth-main-badge-host';
@@ -367,10 +371,8 @@ function makeToggleRow(label, desc, checked, onChange) {
               if (anchor) anchor.insertAdjacentElement('afterend', slot);
               else bnvLeft.prepend(slot);
             }
-            if (slot.dataset.sig !== sig) {
-              slot.dataset.sig = sig;
-              slot.replaceChildren(renderBadgeNode(data, { animated: prefs.animatePrestigeBadges }));
-            }
+            slot.dataset.sig = sig;
+            slot.replaceChildren(renderBadgeNode(data, { animated: prefs.animatePrestigeBadges }));
           }
         }
       }
@@ -811,15 +813,21 @@ function makeToggleRow(label, desc, checked, onChange) {
     const runCheckAll = async () => {
       if (upState.busy) return;
       upState.busy = true;
-      upState.statusText = 'Đang kiểm bản mới...';
+      upState.statusText = 'Đang đọc danh sách mod cài từ link...';
       renderBar();
       try {
-        const res = await checkUrlModsForUpdates((txt) => { upState.statusText = txt; renderBar(); });
+        const urlMods = await readUrlInstalledMods();
+        upState.trackedCount = urlMods.length;
+        upState.statusText = urlMods.length ? `Đang kiểm ${urlMods.length} mod cài từ link...` : 'Không có mod nào cài từ link.';
+        renderBar();
+        const res = await checkUrlModsForUpdates(urlMods);
         upState.lastCheck = res;
         upState.trackedCount = res.total;
         upState.statusText = res.outdated.length
           ? `Có ${res.outdated.length}/${res.total} mod có bản mới.`
-          : `Tất cả ${res.total} mod cài từ link đều đã mới nhất.`;
+          : res.errors.length
+            ? `Đã kiểm ${res.total} mod (${res.errors.length} lỗi kết nối, xem chi tiết bên dưới).`
+            : `Tất cả ${res.total} mod cài từ link đều đã mới nhất.`;
       } catch (e) {
         upState.statusText = `Lỗi kiểm tra: ${e?.message || e}`;
       } finally {
@@ -835,8 +843,10 @@ function makeToggleRow(label, desc, checked, onChange) {
       upState.statusText = 'Đang kiểm và sao lưu save...';
       renderBar();
       try {
-        const chk = upState.lastCheck?.outdated?.length ? upState.lastCheck : await checkUrlModsForUpdates();
+        const urlMods = await readUrlInstalledMods();
+        const chk = upState.lastCheck?.outdated?.length ? upState.lastCheck : await checkUrlModsForUpdates(urlMods);
         upState.lastCheck = chk;
+        upState.trackedCount = chk.total;
         let ok = 0;
         for (const item of chk.outdated || []) {
           upState.statusText = `Đang tải ${item.record.name} ${item.remoteVersion}...`;
@@ -846,7 +856,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         }
         upState.updatedCount += ok;
         upState.lastCheck = { ...chk, outdated: [] };
-        upState.statusText = ok > 0 ? `Đã cập nhật ${ok} mod (đã sao lưu save). Bấm Tải lại.` : 'Tất cả mod đều đã mới nhất.';
+        upState.statusText = ok > 0 ? `Đã cập nhật ${ok} mod (đã sao lưu save). Bấm Tải lại.` : `Tất cả ${chk.total} mod cài từ link đều đã mới nhất.`;
       } catch (e) {
         upState.statusText = `Lỗi cập nhật: ${e?.message || e}`;
       } finally {
@@ -1027,7 +1037,8 @@ function makeToggleRow(label, desc, checked, onChange) {
         sessionStorage.setItem(sk, '1');
         setTimeout(async () => {
           try {
-            const chk = await checkUrlModsForUpdates();
+            const urlMods = await readUrlInstalledMods();
+            const chk = await checkUrlModsForUpdates(urlMods);
             if (!chk.outdated.length) return;
             createLocalSaveBackup('Tự động trước khi cập nhật');
             let cnt = 0;

@@ -412,7 +412,7 @@
   z-index: 96 !important;
 }
 
-.ui-modal.mod-kit-modal:has(.tddt-root) {
+.ui-modal.mod-kit-modal:has(.tddt-root):not(:has(.tdcs-root)):not(:has(.sth-root)) {
   width: min(860px, 95vw) !important;
   min-height: min(600px, 78dvh);
   background: var(--giay, #f7f1e1) !important;

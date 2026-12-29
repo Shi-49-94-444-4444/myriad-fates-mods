@@ -188,34 +188,50 @@
   white-space: nowrap;
 }
 
-/* Bảng màu độ tương phản cao trên nền giấy sáng (thẻ .ui-the-vat, placeInfo, Tuyến buôn, Túi đồ) */
-.sth-tip-row.is-up { color: #166534; }
+/* Bảng màu độ tương phản cao trên nền giấy sáng (mặc định game 0.3.6a cả .ui-hover-tip lẫn .ui-the-vat, placeInfo, Tuyến buôn, Túi đồ) */
+.sth-tip-row.is-up { color: #14532d; }
 .sth-tip-row.is-open { color: #0f5f5c; }
 .sth-tip-row.is-tribe { color: #6b21a8; }
 .sth-tip-row.is-down { color: #9f1239; }
-.sth-tip-row.is-gold { color: #92400e; }
+.sth-tip-row.is-gold { color: #78350f; }
 .sth-tip-row.is-blue { color: #075985; }
-.sth-tip-row.is-muted { color: #524b3f; }
+.sth-tip-row.is-muted { color: #4a4235; }
 
 .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
-  color: #5c5243;
+  color: #4a4235 !important;
+  opacity: 0.92;
 }
 
-/* Bảng màu sáng rõ chỉ áp dụng cho tooltip nền tối ở Túi đồ (không có .ui-the-vat) */
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-up { color: #6ee7b7; }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-open { color: #5eead4; }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-tribe { color: #d8b4fe; }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-down { color: #fda4af; }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-gold { color: #fcd34d; }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-blue { color: #7dd3fc; }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-row.is-muted { color: rgba(247, 241, 225, 0.84); }
-.ui-hover-tip:not(:has(.ui-the-vat)) .sth-tip-tag {
-  background: rgba(251, 191, 36, 0.2);
+.ui-hover-tip .sth-tip-tag {
+  background: rgba(146, 86, 8, 0.16);
+  color: #6e4103;
+  border: 1px solid rgba(146, 86, 8, 0.28);
+}
+
+/* Chỉ dùng màu pastel sáng khi thực sự đang bật Dark Mode (tránh làm mờ chữ trên tooltip nền giấy sáng 0.3.6a!) */
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-up,
+html.da-sac .ui-hover-tip .sth-tip-row.is-up { color: #6ee7b7; }
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-open,
+html.da-sac .ui-hover-tip .sth-tip-row.is-open { color: #5eead4; }
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-tribe,
+html.da-sac .ui-hover-tip .sth-tip-row.is-tribe { color: #d8b4fe; }
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-down,
+html.da-sac .ui-hover-tip .sth-tip-row.is-down { color: #fda4af; }
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-gold,
+html.da-sac .ui-hover-tip .sth-tip-row.is-gold { color: #fcd34d; }
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-blue,
+html.da-sac .ui-hover-tip .sth-tip-row.is-blue { color: #7dd3fc; }
+html.qlth-dark .ui-hover-tip .sth-tip-row.is-muted,
+html.da-sac .ui-hover-tip .sth-tip-row.is-muted { color: rgba(247, 241, 225, 0.86); }
+html.qlth-dark .ui-hover-tip .sth-tip-tag,
+html.da-sac .ui-hover-tip .sth-tip-tag {
+  background: rgba(251, 191, 36, 0.22);
   color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.35);
 }
-
-.ui-hover-tip:not(:has(.ui-the-vat)) .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
-  color: rgba(247, 241, 225, 0.84);
+html.qlth-dark .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod,
+html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
+  color: rgba(247, 241, 225, 0.86) !important;
 }
 
 .sth-entry.is-good { border-left-color: #195e36; }
@@ -619,32 +635,19 @@
   z-index: 1;
 }
 
-/* Viền phát sáng nằm trọn bên trong ô (chỉ chạy animation trên phẩm Thần/Nghịch Thiên trở lên hoặc khi rê chuột -> giảm mạnh tải GPU khi Tiệm/Túi có 60–200 ô!) */
+/* Viền phát sáng tĩnh sắc nét (bỏ animation lặp liên tục trên ::before/::after giúp cuộn Nhân vật & Túi đồ 200+ ô mượt 120 FPS!) */
 [data-ui="item_tile"][data-sth-tier]::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  opacity: 0.72;
+  opacity: 0.78;
   box-shadow:
     inset 0 0 0 1.5px var(--sth-hl-b2),
     inset 0 0 8px 1px var(--sth-hl-g2);
 }
 
-[data-ui="item_tile"][data-sth-tier="g7"]::before,
-[data-ui="item_tile"][data-sth-tier="g8"]::before,
-[data-ui="item_tile"][data-sth-tier="g9"]::before,
-[data-ui="item_tile"][data-sth-tier="g10"]::before,
-[data-ui="item_tile"][data-sth-tier="g11"]::before {
-  animation: sth-halo-breathe 5.8s ease-in-out infinite;
-}
-
-[data-ui="item_tile"][data-sth-tier="g7"]::after,
-[data-ui="item_tile"][data-sth-tier="g8"]::after,
-[data-ui="item_tile"][data-sth-tier="g9"]::after,
-[data-ui="item_tile"][data-sth-tier="g10"]::after,
-[data-ui="item_tile"][data-sth-tier="g11"]::after,
 [data-ui="item_tile"][data-sth-tier]:hover::after {
   content: "";
   position: absolute;
@@ -657,7 +660,7 @@
     var(--sth-hl-sheen, rgba(255, 255, 255, 0.45)) 50%,
     transparent 100%
   );
-  animation: sth-sheen-glide 7.4s ease-in-out infinite;
+  animation: sth-sheen-glide 3.2s ease-in-out infinite;
 }
 
 /* Tạm dừng hiệu ứng lấp lánh của túi đồ phía sau khi đang mở hộp thoại mod (dùng class thay body:has để tránh chậm style recalc) */

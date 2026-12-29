@@ -243,19 +243,27 @@ export function installBoot(tt, mod) {
       }
     });
 
-    mod.patch('core/character/tui_do', 'nhanVaoTui', (goc) => (ctx, itemId, qty, source = 'other') => {
-      const mult = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
-      if (
-        mult > 1 &&
-        !ctx?.__tdcsInEffects &&
-        (source === 'loot' || source === 'harvest') &&
-        isSafeDropScaleItem(ctx?.content?.items?.get?.(itemId))
-      ) {
-        const nextQty = Math.max(1, Math.round((Number(qty) || 1) * mult));
-        return goc(ctx, itemId, nextQty, source);
-      }
-      return goc(ctx, itemId, qty, source);
-    });
+    // Dùng hook chính thức `mod.addItemGainHook` thay vì `mod.patch('core/character/tui_do', 'nhanVaoTui')`
+    // để không bao giờ gây cảnh báo "Mod đè nhau: core/character/bag · receiveToBag" với Hồng Trần Tiên!
+    if (typeof mod.addItemGainHook === 'function') {
+      mod.addItemGainHook((ctx, { id, count, source }) => {
+        const mult = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
+        if (
+          mult > 1 &&
+          !ctx?.__tdcsInEffects &&
+          (source === 'loot' || source === 'harvest') &&
+          id &&
+          count > 0 &&
+          isSafeDropScaleItem(ctx?.content?.items?.get?.(id))
+        ) {
+          const nextQty = Math.min(999, Math.max(1, Math.round(Number(count) * mult)));
+          if (nextQty > count) {
+            return Array(nextQty).fill(id);
+          }
+        }
+        return undefined;
+      });
+    }
   } catch (e) {
     mod.log('Không patch được nhân đồ rơi toàn cục:', e?.message);
   }

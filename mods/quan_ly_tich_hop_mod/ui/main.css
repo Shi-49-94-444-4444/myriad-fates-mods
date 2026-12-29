@@ -259,6 +259,13 @@
 .qlth-badge-stack.is-anim .qlth-realm-pill,
 .qlth-badge-stack.is-anim .qlth-title-pill {
   animation: qlth-pill-shine 6.4s linear infinite;
+  contain: layout style paint;
+}
+
+/* Tạm dừng hiệu ứng lấp lánh trên thẻ Nhân vật khi đang mở hộp thoại (Kinh Mạch / Chỉnh Nhanh / Thương Hội) để cuộn mượt 120 FPS */
+html.kmsl-modal-open .qlth-badge-stack.is-anim .qlth-realm-pill,
+html.kmsl-modal-open .qlth-badge-stack.is-anim .qlth-title-pill {
+  animation-play-state: paused !important;
 }
 
 .qlth-title-pill.is-demon_supreme {

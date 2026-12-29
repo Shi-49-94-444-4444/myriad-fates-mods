@@ -16,6 +16,7 @@
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
   background: var(--ui-surface, rgba(255, 252, 244, 0.74));
   border-radius: 3px;
+  contain: layout style;
 }
 
 .kmsl-row {
@@ -229,6 +230,7 @@
   gap: 7px;
   padding-top: 2px;
   min-height: 430px;
+  contain: layout style;
 }
 
 .kmsl-tag-head {

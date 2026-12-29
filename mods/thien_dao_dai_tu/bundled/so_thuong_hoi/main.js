@@ -256,6 +256,9 @@ __subModQueue.push({
         if (marketModal === h) {
           marketModal = null;
           setNavActive(false);
+          // Dọn sạch từ khóa tìm kiếm Tra tiệm khi thoát modal để lần mở sau không bị khựng vì tìm lại món cũ
+          sharedUi.shopQuery = '';
+          sharedUi.expectedShopTypes = [];
         }
       });
     };
@@ -646,7 +649,7 @@ __subModQueue.push({
                   if (!slotItems) {
                     slotItems = [];
                     try {
-                      const tuiDoMod = tt.core?.['character/tui_do'];
+                      const tuiDoMod = tt.core?.['character/bag'] || tt.core?.['character/tui_do'];
                       if (tuiDoMod?.bayTui) slotItems = tuiDoMod.bayTui(run.nhanVat, tt.content) || [];
                       else if (tuiDoMod?.oTui) slotItems = tuiDoMod.oTui(run.nhanVat, tt.content) || [];
                     } catch {}
@@ -1099,15 +1102,19 @@ function mountMain(el, tt, opts = {}) {
   let bagState = { loaded: false, items: [] };
   let summaryNoteEl = null;
 
-  const stopScans = () => {
+  const stopRouteScanOnly = () => {
     try { cancelRouteScan?.(); } catch {}
     cancelRouteScan = null;
+  };
+  const stopScans = () => {
+    stopRouteScanOnly();
     try { cancelBagScan?.(); } catch {}
     cancelBagScan = null;
   };
 
   const render = () => {
-    stopScans();
+    // Chỉ dừng quét tuyến buôn cũ khi vẽ lại (KHÔNG hủy cancelBagScan đang quét dở tab Túi đồ!)
+    stopRouteScanOnly();
     summaryNoteEl = null;
     root.replaceChildren();
     if (!tt.state?.()?.run) {
@@ -2058,7 +2065,22 @@ function renderBag(box, tt, data, uiState) {
     }
 
     if (!enriched.length) {
-      body.append(makeMutedNote('Trong túi chưa có vật phẩm có tiệm đủ vốn thu mua sinh lời lúc này.'));
+      if (data.bagOpportunities.length > 0 && (uiState.onlyUnlocked || !uiState.includeTribes)) {
+        const row = document.createElement('div');
+        row.className = 'sth-ctrl-bar';
+        row.append(
+          makeMutedNote(`Có ${data.bagOpportunities.length} món trong túi bán được lời hơn ở vùng chưa mở / yêu tộc.`),
+          kit.button({
+            text: `Hiện cả ${data.bagOpportunities.length} món`,
+            kind: 'primary',
+            size: 'xs',
+            onClick: () => updateSharedUi({ onlyUnlocked: false, includeTribes: true }),
+          }),
+        );
+        body.append(row);
+      } else {
+        body.append(makeMutedNote('Trong túi hiện chưa có vật phẩm bán lời thêm tại các tiệm (đồ đang đeo / mảnh kinh mạch / vật phẩm không bán được sẽ tự ẩn).'));
+      }
       return;
     }
 

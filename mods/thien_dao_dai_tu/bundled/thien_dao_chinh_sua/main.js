@@ -255,6 +255,7 @@ __subModQueue.push({
     let wideModal = null;
     const openWideModal = () => {
       try { wideModal?.close?.(); } catch {}
+      document.documentElement.classList.add('kmsl-modal-open');
       const handle = mod.ui.kit.modal({
         title: 'Thiên Đạo Chỉnh Sửa',
         size: 'lg',
@@ -265,7 +266,10 @@ __subModQueue.push({
       });
       wideModal = handle;
       handle?.closed?.then?.(() => {
-        if (wideModal === handle) wideModal = null;
+        if (wideModal === handle) {
+          wideModal = null;
+          document.documentElement.classList.remove('kmsl-modal-open');
+        }
       });
     };
 
@@ -379,7 +383,7 @@ __subModQueue.push({
           return;
         }
         if (el.parentElement) el.parentElement.hidden = false;
-        const kit = ttApi.ui.kit;
+        const kit = wrapFastKit(ttApi.ui.kit);
         const bar = document.createElement('div');
         bar.className = 'tdcs-row';
         bar.append(
@@ -420,8 +424,53 @@ function persistSettings(tt, nextCfg, scope) {
   }
 }
 
+function wrapFastKit(rawKit) {
+  if (!rawKit) return rawKit;
+  return new Proxy(rawKit, {
+    get(target, prop) {
+      if (prop === 'button') {
+        return (opts = {}) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const kind = opts.kind === 'primary' || opts.kind === 'chinh'
+            ? 'btn-primary nut-chinh'
+            : opts.kind === 'danger'
+              ? 'btn-danger'
+              : 'btn-flat';
+          const sz = opts.size === 'sm' ? 'btn-sm' : opts.size === 'md' ? '' : 'btn-xs';
+          b.className = `btn-act ${kind}${sz ? ` ${sz}` : ''}`;
+          b.textContent = String(opts.text ?? '');
+          if (opts.disabled) b.disabled = true;
+          if (opts.title) b.title = String(opts.title);
+          if (typeof opts.onClick === 'function') b.onclick = opts.onClick;
+          return b;
+        };
+      }
+      if (prop === 'text') {
+        return (arg) => {
+          const opts = typeof arg === 'string' ? { text: arg } : (arg || {});
+          const el = document.createElement(opts.variant === 'heading' || opts.block ? 'div' : 'span');
+          el.textContent = String(opts.text ?? '');
+          if (opts.variant === 'heading') {
+            el.style.fontWeight = '700';
+            el.style.fontSize = 'calc(14px * var(--co-chu, 1))';
+            el.style.color = 'var(--ui-ink, #2b2b2b)';
+          } else if (opts.variant === 'muted') {
+            el.className = 'tdcs-usage-tag';
+          }
+          if (opts.bold) el.style.fontWeight = '700';
+          if (opts.size === 'sm') el.style.fontSize = 'calc(12px * var(--co-chu, 1))';
+          return el;
+        };
+      }
+      const v = target[prop];
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+}
+
 function mountPanel(el, tt, opts = {}) {
-  const kit = tt.ui.kit;
+  const kit = wrapFastKit(tt.ui.kit);
   const root = document.createElement('div');
   root.className = 'tdcs-root';
   el.append(root);
@@ -488,11 +537,27 @@ function mountPanel(el, tt, opts = {}) {
   return unsub;
 }
 
+// Helpers DOM nhẹ thay kit.text (tránh tạo hàng chục React portal gây dựng giao diện giật cục từng dòng!)
+function makeTdcsHeading(text) {
+  const el = document.createElement('div');
+  el.style.fontWeight = '700';
+  el.style.fontSize = 'calc(14px * var(--co-chu, 1))';
+  el.style.color = 'var(--ui-ink, #2b2b2b)';
+  el.textContent = text;
+  return el;
+}
+function makeTdcsMuted(text) {
+  const el = document.createElement('div');
+  el.className = 'tdcs-usage-tag';
+  el.textContent = text;
+  return el;
+}
+
 // =========================================================================
 // TAB 1: TIỆN ÍCH (CƯỚC LỰC · 5 LOẠI TÚI/KHO CÓ KHÓA CỨNG · RƠI ĐỒ 2 TRỤC)
 // =========================================================================
 function renderTabTienIch(box, tt) {
-  const kit = tt.ui.kit;
+  const kit = wrapFastKit(tt.ui.kit);
   const wrap = document.createElement('div');
   wrap.className = 'tdcs-root';
   box.append(wrap);
@@ -515,8 +580,12 @@ function renderTabTienIch(box, tt) {
     // Thanh chọn phạm vi lưu
     const scopeBar = document.createElement('div');
     scopeBar.className = 'tdcs-scope-bar';
+    const scopeLbl = document.createElement('span');
+    scopeLbl.style.fontWeight = '700';
+    scopeLbl.style.fontSize = 'calc(12.5px * var(--co-chu, 1))';
+    scopeLbl.textContent = 'Áp dụng thiết lập cho:';
     scopeBar.append(
-      kit.text({ text: 'Áp dụng thiết lập cho:', bold: true, size: 'sm' }),
+      scopeLbl,
       kit.segmented({
         size: 'xs',
         value: scope,
@@ -601,7 +670,7 @@ function renderTabTienIch(box, tt) {
     // 1. Tốc độ di chuyển
     const c1 = document.createElement('div');
     c1.className = 'tdcs-card';
-    c1.append(kit.text({ text: 'Tốc độ di chuyển', variant: 'heading' }));
+    c1.append(makeTdcsHeading('Tốc độ di chuyển'));
     c1.append(
       makeMultRow({
         label: 'Tốc độ đi đường',
@@ -619,12 +688,8 @@ function renderTabTienIch(box, tt) {
     const c2 = document.createElement('div');
     c2.className = 'tdcs-card';
     c2.append(
-      kit.text({ text: 'Sức chứa túi & kho', variant: 'heading' }),
-      kit.text({
-        text: `Túi đang dùng ${parts.used} / ${parts.total} ô. Các mức thấp hơn số ô đang chứa đồ sẽ tự khóa để tránh mất đồ.`,
-        variant: 'muted',
-        size: 'sm',
-      }),
+      makeTdcsHeading('Sức chứa túi & kho'),
+      makeTdcsMuted(`Túi đang dùng ${parts.used} / ${parts.total} ô. Các mức thấp hơn số ô đang chứa đồ sẽ tự khóa để tránh mất đồ.`),
     );
 
     const lockFn = (field) => (step) => checkStorageLockReason(run, tt.content, field, step);
@@ -697,7 +762,7 @@ function renderTabTienIch(box, tt) {
     fundsRow.append(fundsLeft, fundsBtns);
 
     cShop.append(
-      kit.text({ text: 'Hàng bán & Vốn tiệm', variant: 'heading' }),
+      makeTdcsHeading('Hàng bán & Vốn tiệm'),
       makeMultRow({
         label: 'Số lượng hàng mỗi đợt',
         desc: 'Nhân số lượng đặc sản, linh dược, nguyên liệu, yêu tài, đan và phù bán ở tiệm (vũ khí, công pháp, đan đột phá và bảo vật vẫn giữ ×1).',
@@ -715,11 +780,7 @@ function renderTabTienIch(box, tt) {
           draw();
         },
       }),
-      kit.text({
-        text: 'Khi bật, hàng chưa mua ở các đợt trước sẽ cộng dồn sang đợt mới thay vì xóa về mức cũ (áp dụng cho hàng xếp chồng an toàn).',
-        variant: 'muted',
-        size: 'sm',
-      }),
+      makeTdcsMuted('Khi bật, hàng chưa mua ở các đợt trước sẽ cộng dồn sang đợt mới thay vì xóa về mức cũ (áp dụng cho hàng xếp chồng an toàn).'),
     );
     wrap.append(cShop);
 
@@ -727,7 +788,7 @@ function renderTabTienIch(box, tt) {
     const c3 = document.createElement('div');
     c3.className = 'tdcs-card';
     c3.append(
-      kit.text({ text: 'Đồ rơi & Thu hoạch', variant: 'heading' }),
+      makeTdcsHeading('Đồ rơi & Thu hoạch'),
       makeMultRow({
         label: 'Số lượng đồ rơi',
         desc: 'Nhân nguyên liệu, yêu tài, yêu đan, linh dược, đan dược, phù lục và đặc sản nhận từ đánh quái, đánh tu sĩ, khám phá, bí cảnh và thu hoạch (vũ khí, công pháp, bảo vật giữ ×1).',
@@ -770,7 +831,7 @@ function renderTabTienIch(box, tt) {
 // TAB 2: NHÂN VẬT, TU LUYỆN, 6 CHỈ SỐ, KINH MẠCH & TÀI NGUYÊN
 // =========================================================================
 function renderTabNhanVat(box, tt) {
-  const kit = tt.ui.kit;
+  const kit = wrapFastKit(tt.ui.kit);
   const wrap = document.createElement('div');
   wrap.className = 'tdcs-root';
   box.append(wrap);
@@ -1030,7 +1091,7 @@ function renderTabNhanVat(box, tt) {
 // TAB 3: BẢO KHỐ (LẤY VẬT PHẨM HẠ/TRUNG/THƯỢNG) & TỨ ĐẠI NGHỀ
 // =========================================================================
 function renderTabBaoKho(box, tt) {
-  const kit = tt.ui.kit;
+  const kit = wrapFastKit(tt.ui.kit);
   const content = tt.content;
   const wrap = document.createElement('div');
   wrap.className = 'tdcs-root';
@@ -1196,7 +1257,7 @@ function renderTabBaoKho(box, tt) {
 // TAB 4: CÔNG TẮC ĐẠO LUẬT · Ý CẢNH · BẢN MỆNH · DỊ HỎA · NGỰ LINH
 // =========================================================================
 function renderTabDaoVan(box, tt) {
-  const kit = tt.ui.kit;
+  const kit = wrapFastKit(tt.ui.kit);
   const wrap = document.createElement('div');
   wrap.className = 'tdcs-root';
   box.append(wrap);
@@ -1380,7 +1441,7 @@ function renderTabDaoVan(box, tt) {
 // TAB 5: TÔNG MÔN, NHÂN MẠCH (NPC) & THẾ GIỚI / BÍ CẢNH
 // =========================================================================
 function renderTabTheGioi(box, tt) {
-  const kit = tt.ui.kit;
+  const kit = wrapFastKit(tt.ui.kit);
   const wrap = document.createElement('div');
   wrap.className = 'tdcs-root';
   box.append(wrap);

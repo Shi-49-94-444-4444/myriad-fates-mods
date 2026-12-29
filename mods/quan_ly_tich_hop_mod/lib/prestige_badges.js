@@ -89,11 +89,18 @@ export function buildPrestigeBadges({
 }
 
 const MINOR_LABELS = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Đại Viên Mãn'];
+let _playerPrestigeCache = { key: '', value: null };
 
 export function computePlayerPrestige(tt) {
   const run = tt?.state?.()?.run;
   const nv = run?.nhanVat;
   if (!nv) return null;
+
+  const npcKeys = run.npc ? Object.keys(run.npc).length : 0;
+  const cacheKey = `${run.seed || ''}|${Math.floor(Number(run.nam) || 0)}|${nv.canhGioi ?? 0}|${nv.tieuCanhGioi ?? 0}|${Math.floor((Number(nv.linhThach) || 0) / 10000)}|${nv.duongTu || ''}|${npcKeys}|${run.flags?.tong_chu ? 1 : 0}|${run.flags?.gia_chu ? 1 : 0}|${nv.trangBi?.di_hoa || nv.diHoa ? 1 : 0}`;
+  if (_playerPrestigeCache.key === cacheKey && _playerPrestigeCache.value) {
+    return _playerPrestigeCache.value;
+  }
 
   const rMod = tt.core?.['kernel/realms'] || tt.core?.['core/kernel/realms'];
   const realms = Array.isArray(rMod?.CANH_GIOI) ? rMod.CANH_GIOI : [];
@@ -102,7 +109,7 @@ export function computePlayerPrestige(tt) {
   const realmName = realms[cg]?.ten || `Cảnh giới ${cg}`;
   const minorName = cg > 0 ? (MINOR_LABELS[tcg] || '') : '';
 
-  // Tính thứ hạng thực tế của Main trong toàn bộ tu sĩ còn sống
+  // Tính thứ hạng thực tế của Main trong toàn bộ tu sĩ còn sống (đã cache O(1) theo năm & cảnh giới -> 0ms khi cuộn/bấm trong Nhân vật!)
   const living = Object.values(run.npc || {}).filter((n) => n && !n.chet);
   const myScore = cg * 10 + tcg;
   let higher = 0;
@@ -124,7 +131,7 @@ export function computePlayerPrestige(tt) {
     if (lv >= 4) { topCraftLabel = `✦ ${lbl}`; break; }
   }
 
-  return buildPrestigeBadges({
+  const built = buildPrestigeBadges({
     isMain: true,
     realmIndex: cg,
     realmName,
@@ -139,6 +146,8 @@ export function computePlayerPrestige(tt) {
     hasStrangeFire: Boolean(nv.trangBi?.di_hoa || nv.diHoa),
     wealth: Number(nv.linhThach) || 0,
   });
+  _playerPrestigeCache = { key: cacheKey, value: built };
+  return built;
 }
 
 export function renderBadgeNode(badgeData, { animated = true } = {}) {

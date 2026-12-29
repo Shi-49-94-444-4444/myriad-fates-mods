@@ -467,9 +467,12 @@ export function isSlotUnlocked(tt, baseCtx, slotId) {
   if (!slotId || !baseCtx?.run) return true;
   if (baseCtx.run.viTri === slotId) return true;
   if (Array.isArray(baseCtx.run.daKhamPha) && baseCtx.run.daKhamPha.includes(slotId)) return true;
-  const suong = tt?.core?.['world/suong'];
-  if (suong?.slotDaMo) {
-    try { return !!suong.slotDaMo(baseCtx, slotId); } catch {}
+  const fog = tt?.core?.['world/fog'] || tt?.core?.['world/suong'];
+  if (fog?.isSlotRevealed) {
+    try { return !!fog.isSlotRevealed(baseCtx, slotId); } catch {}
+  }
+  if (fog?.slotDaMo) {
+    try { return !!fog.slotDaMo(baseCtx, slotId); } catch {}
   }
   const vung = baseCtx.run.vungDaMo;
   if (Array.isArray(vung) && baseCtx.world?.slot) {
@@ -486,10 +489,11 @@ export function isSlotUnlocked(tt, baseCtx, slotId) {
  */
 export function getSeaBlockReason(tt, baseCtx, fromSlot, toSlot) {
   if (!fromSlot || !toSlot || fromSlot === toSlot) return '';
-  const bien = tt?.core?.['world/bien'];
-  if (bien?.chanVuotBien) {
+  const bien = tt?.core?.['world/travel_block'] || tt?.core?.['world/sea'] || tt?.core?.['world/bien'];
+  const blockFn = bien?.seaBlockReason || bien?.chanVuotBien;
+  if (blockFn) {
     try {
-      const msg = bien.chanVuotBien(baseCtx, fromSlot, toSlot);
+      const msg = blockFn(baseCtx, fromSlot, toSlot);
       if (msg) return String(msg);
     } catch {}
   }
