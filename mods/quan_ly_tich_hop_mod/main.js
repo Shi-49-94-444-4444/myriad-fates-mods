@@ -67,22 +67,69 @@ function formatBytes(n) {
   return `${(v / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function pinOurStylesLast() {
-  if (typeof document === 'undefined' || !document.body) return;
+let _pinningStyles = false;
+let _lastPinAt = 0;
+
+function isOurStyleNode(nd) {
+  if (!nd || nd.nodeName !== 'STYLE') return false;
+  if (nd.id === 'qlth-dark-style' || nd.id === 'qlth-compat-style') return true;
+  const dm = nd.getAttribute?.('data-mod');
+  return dm === 'thien_dao_dai_tu' || dm === 'quan_ly_tich_hop_mod';
+}
+
+function pinOurStylesLast(force = false) {
+  if (_pinningStyles || typeof document === 'undefined' || !document.body) return false;
+  const now = Date.now();
+  if (!force && now - _lastPinAt < 500) return false;
+
+  const body = document.body;
   // Game 0.3.6a chèn toàn bộ <style data-mod="..."> vào cuối document.body.
   // Đặt style của bộ mod mình (thien_dao_dai_tu -> quan_ly_tich_hop_mod -> #qlth-compat-style -> #qlth-dark-style)
-  // luôn nằm SAU CÙNG document.body để màu sắc của mod mình luôn ưu tiên cao nhất, không bị Đồng Tu/QCBH/mod khác đè!
+  // nằm SAU mọi <style> của mod khác để màu sắc của mod mình luôn ưu tiên cao nhất.
   const ordered = [
     ...document.querySelectorAll('style[data-mod="thien_dao_dai_tu"]'),
     ...document.querySelectorAll('style[data-mod="quan_ly_tich_hop_mod"]'),
     document.getElementById('qlth-compat-style'),
     document.getElementById('qlth-dark-style'),
   ].filter(Boolean);
-  for (const el of ordered) {
-    if (el.parentNode !== document.body || el !== document.body.lastElementChild) {
-      try { document.body.appendChild(el); } catch {}
+  if (!ordered.length) return false;
+
+  // Chỉ di chuyển DOM khi THỰC SỰ sai thứ tự hoặc có <style> của mod KHÁC nằm sau style của mình!
+  // Tránh tuyệt đối appendChild thừa gây vòng lặp MutationObserver / treo màn vẽ bản đồ.
+  let needMove = false;
+  for (let i = 0; i < ordered.length; i++) {
+    if (ordered[i].parentNode !== body) {
+      needMove = true;
+      break;
+    }
+    if (i > 0 && !(ordered[i - 1].compareDocumentPosition(ordered[i]) & 4 /* DOCUMENT_POSITION_FOLLOWING */)) {
+      needMove = true;
+      break;
     }
   }
+  if (!needMove) {
+    let sib = ordered[0].nextElementSibling;
+    while (sib) {
+      if (sib.nodeName === 'STYLE' && !isOurStyleNode(sib)) {
+        needMove = true;
+        break;
+      }
+      sib = sib.nextElementSibling;
+    }
+  }
+  if (!needMove) return false;
+
+  _pinningStyles = true;
+  _lastPinAt = now;
+  try {
+    for (const el of ordered) {
+      try { body.appendChild(el); } catch {}
+    }
+  } finally {
+    // Giữ cờ qua hết microtask của MutationObserver để không bao giờ tự kích hoạt lại chính mình
+    Promise.resolve().then(() => { _pinningStyles = false; });
+  }
+  return true;
 }
 
 function applyDynamicStyleTag(id, cssText) {
@@ -100,7 +147,7 @@ function applyDynamicStyleTag(id, cssText) {
     host.append(tag);
   }
   if (tag.textContent !== cssText) tag.textContent = cssText;
-  pinOurStylesLast();
+  pinOurStylesLast(true);
 }
 
 function stripDongTuMapColorFilters(tt) {
@@ -937,14 +984,16 @@ function makeToggleRow(label, desc, checked, onChange) {
       refreshCounts();
     };
 
-    // 1 MutationObserver duy nhất nhẹ gọn cho Quản Lý & Tích Hợp Mod — bỏ qua hoàn toàn thay đổi tooltip khi rê chuột & gom nhịp 80ms
-    const isTooltipOnlyMut = (muts) => {
-      if (!Array.isArray(muts) || !muts.length) return false;
+    // 1 MutationObserver duy nhất nhẹ gọn cho Quản Lý & Tích Hợp Mod — bỏ qua hoàn toàn thay đổi tooltip/style của chính mình & gom nhịp 200ms
+    const isIgnoredMut = (muts) => {
+      if (_pinningStyles) return true;
+      if (!Array.isArray(muts) || !muts.length) return true;
       for (const m of muts) {
         if (m.type !== 'childList') return false;
         const nodes = [...m.addedNodes, ...m.removedNodes];
         for (const nd of nodes) {
           if (nd.nodeType === 3) continue;
+          if (isOurStyleNode(nd)) continue;
           const cl = nd.classList;
           if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip'))) return false;
         }
@@ -956,23 +1005,14 @@ function makeToggleRow(label, desc, checked, onChange) {
       if (tickTimer !== null) return;
       tickTimer = setTimeout(() => {
         tickTimer = null;
-        pinOurStylesLast();
+        pinOurStylesLast(false);
         if (document.querySelector('.mod-man')) injectModsBar();
         if (document.querySelector('.bnv, .ppl-card-pop, .rel-detail-npc')) syncMainBadgesAndDom();
         if (forceScan) adjustOverlappingTopWidgets(true);
-      }, 160);
+      }, 200);
     };
     const obs = new MutationObserver((muts) => {
-      if (isTooltipOnlyMut(muts)) return;
-      // Nếu có mod ngoài vừa chèn <style> mới vào cuối DOM -> ghim lại style của mình ngay
-      for (const m of muts) {
-        for (const nd of m.addedNodes) {
-          if (nd.nodeName === 'STYLE' && nd.id !== 'qlth-dark-style' && nd.id !== 'qlth-compat-style') {
-            pinOurStylesLast();
-            break;
-          }
-        }
-      }
+      if (isIgnoredMut(muts)) return;
       onTick(false);
     });
     obs.observe(document.body, { childList: true, subtree: true });

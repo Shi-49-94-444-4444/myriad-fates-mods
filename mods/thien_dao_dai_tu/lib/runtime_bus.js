@@ -260,6 +260,7 @@ function isPureTooltipMutation(mutations) {
     if (!nodes.length) continue;
     for (const nd of nodes) {
       if (nd.nodeType === 3) continue;
+      if (nd.nodeName === 'STYLE') continue;
       const cl = nd.classList;
       if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip') && !cl.contains('tddt-unread-dot'))) {
         return false;
