@@ -1,4 +1,5 @@
 
+const __subModQueue = [];
 // Kinh Mạch Sách Lược v1.4.3 — native kinh lộ theo pháp khí, strict realm, cache mod-aware, compact UI
 import {
   MAIN_GOALS,
@@ -40,7 +41,7 @@ import {
   summarizeCombatAuto,
 } from './lib/combat_auto.js';
 
-(window.tuTienMods ??= []).push({
+__subModQueue.push({
   id: MOD_ID,
   ready(tt, mod) {
     let activeModal = null;
@@ -1565,3 +1566,5 @@ function mountUi(el, tt, opts = {}) {
     stopRunningSearch();
   };
 }
+
+export const subMod = __subModQueue[0] || null;
