@@ -63,6 +63,7 @@ export function normalizeOptimizerConfig(goalOrConfig) {
       allowChinh: true,
       allowTa: true,
       minRealm: -1,
+      realmPolicy: 'prefer',
       balanceSpirit: true,
       depth: 'deep',
     };
@@ -77,6 +78,7 @@ export function normalizeOptimizerConfig(goalOrConfig) {
     allowChinh: c.allowChinh !== false,
     allowTa: c.allowTa !== false,
     minRealm: Number.isFinite(Number(c.minRealm)) ? Number(c.minRealm) : -1,
+    realmPolicy: c.realmPolicy === 'strict' ? 'strict' : 'prefer',
     balanceSpirit: c.balanceSpirit !== false,
     depth: SEARCH_DEPTHS.some((d) => d.value === c.depth) ? c.depth : 'deep',
   };

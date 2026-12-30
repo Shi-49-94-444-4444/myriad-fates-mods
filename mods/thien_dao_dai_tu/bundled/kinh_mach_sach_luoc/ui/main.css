@@ -8,6 +8,23 @@
   line-height: 1.45;
 }
 
+/* Compact controls: fit more build choices in the same viewport without shrinking hit targets excessively. */
+.kmsl-root .kmsl-opt-btn,
+.kmsl-root .kmsl-tag-btn,
+.kmsl-root .kmsl-clear-tags-btn {
+  padding: 2px 6px;
+  font-size: calc(10px * var(--co-chu, 1));
+  line-height: 1.2;
+}
+.kmsl-root .kmsl-row,
+.kmsl-root .kmsl-inline-group,
+.kmsl-root .kmsl-tag-row {
+  gap: 4px;
+}
+.kmsl-root .kmsl-tag-section { gap: 5px; }
+.kmsl-root .kmsl-tag-group { gap: 3px; }
+.kmsl-root .kmsl-card { gap: 6px; padding: 8px 9px; }
+
 .kmsl-card {
   display: flex;
   flex-direction: column;

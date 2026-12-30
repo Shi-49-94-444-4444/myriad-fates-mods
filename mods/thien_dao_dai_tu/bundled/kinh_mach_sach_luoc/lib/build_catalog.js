@@ -483,6 +483,7 @@ export function computeItemPriorityScore(tt, item, config = {}) {
   const tags = Array.isArray(config.tags) ? config.tags : [];
   const splashSlots = Array.isArray(config.splashSlots) ? config.splashSlots : [];
   const minRealm = Number.isFinite(config.minRealm) ? config.minRealm : -1;
+  const realmPolicy = config.realmPolicy === 'strict' ? 'strict' : 'prefer';
   const itemRealm = Number(item.canh_gioi) || 0;
   const grade = Number(item.pham_cap) || 1;
   const gradeW = grade === 8 ? 10 : grade;
@@ -519,9 +520,11 @@ export function computeItemPriorityScore(tt, item, config = {}) {
     score += 420 - cells * 22;
   }
 
-  // Cảnh giới tối thiểu: nếu dưới ngưỡng thì hạ ưu tiên mạnh (chỉ dùng chắp vá khi không còn mảnh đúng bậc!)
+  // Cảnh giới đồ là chính sách do người chơi chọn: mặc định chỉ ưu tiên mềm.
+  // Không để phạt cảnh giới che lấp chỉ số/đặc tính của pháp khí nghịch thiên bậc thấp.
   if (minRealm >= 0 && itemRealm < minRealm) {
-    score -= (minRealm - itemRealm) * 320;
+    if (realmPolicy === 'strict') score -= (minRealm - itemRealm) * 100000;
+    else score -= Math.min(900, (minRealm - itemRealm) * 24);
   }
 
   // Trọng số nền theo mục tiêu chính
@@ -542,5 +545,5 @@ export function computeItemPriorityScore(tt, item, config = {}) {
     score += maxUy * 60 + (Number(bd.toc_do) || 0) * 320 + (Number(bd.khi_huyet) || 0) * 350 + (Number(bd.ho_the) || 0) * 500 + (Number(item.linh_luc) || 0) * spiritW;
   }
 
-  return { score, matchCount, weightedMatch, isSplashSlot, belowMinRealm: minRealm >= 0 && itemRealm < minRealm };
+  return { score, matchCount, weightedMatch, isSplashSlot, belowMinRealm: minRealm >= 0 && itemRealm < minRealm, realmPolicy };
 }

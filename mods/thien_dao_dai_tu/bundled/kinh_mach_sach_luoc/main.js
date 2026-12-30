@@ -1,5 +1,5 @@
 const __subModQueue = [];
-// Kinh Mạch Sách Lược v1.4.0 — Tối ưu tổ hợp đa tiêu chí có thứ tự ưu tiên #1/#2/#3, 5 phân hệ Ngự linh, +1 slot Ngự linh, công tắc Cân đối Linh lực, Bộ trận & Tự chiến (không khóa Tỉ thí)
+// Kinh Mạch Sách Lược v1.4.1 — cảnh giới mềm/khóa bậc, lựa chọn gọn, đa tiêu chí + Bộ trận & Tự chiến
 import {
   MAIN_GOALS,
   SEARCH_DEPTHS,
@@ -129,6 +129,7 @@ function loadKmslPrefs() {
     allowChinh: true,
     allowTa: true,
     minRealm: -1,
+    realmPolicy: 'prefer',
     balanceSpirit: true,
     depth: 'deep',
     saveAutoWithLoadout: true,
@@ -158,6 +159,7 @@ function loadKmslPrefs() {
         allowChinh: raw.allowChinh !== false,
         allowTa: raw.allowTa !== false,
         minRealm: Number.isFinite(Number(raw.minRealm)) ? Number(raw.minRealm) : -1,
+        realmPolicy: raw.realmPolicy === 'strict' ? 'strict' : 'prefer',
         balanceSpirit: raw.balanceSpirit !== false,
         depth: validDepth,
         saveAutoWithLoadout: raw.saveAutoWithLoadout !== false,
@@ -272,6 +274,7 @@ function mountUi(el, tt, opts = {}) {
       allowChinh: savedPrefs.allowChinh,
       allowTa: savedPrefs.allowTa,
       minRealm,
+      realmPolicy: savedPrefs.realmPolicy,
       balanceSpirit: savedPrefs.balanceSpirit !== false,
       depth: savedPrefs.depth,
     };
@@ -579,6 +582,21 @@ function mountUi(el, tt, opts = {}) {
       };
       realmBox.append(b);
     }
+    const strictRealmBtn = document.createElement('button');
+    strictRealmBtn.type = 'button';
+    strictRealmBtn.className = `kmsl-opt-btn${cfg.realmPolicy === 'strict' ? ' is-on' : ''}`;
+    strictRealmBtn.textContent = cfg.realmPolicy === 'strict' ? 'Khóa bậc' : 'Ưu tiên mềm';
+    strictRealmBtn.title = cfg.realmPolicy === 'strict'
+      ? 'Loại hẳn đồ dưới ngưỡng cảnh giới; có thể bỏ qua pháp khí nghịch thiên phẩm thấp.'
+      : 'Chỉ giảm nhẹ điểm đồ dưới ngưỡng. Mặc định này vẫn cho pháp khí nghịch thiên hoặc món có chỉ số tốt cạnh tranh.';
+    strictRealmBtn.onclick = () => {
+      if (activeSearch) stopRunningSearch();
+      savedPrefs.realmPolicy = cfg.realmPolicy === 'strict' ? 'prefer' : 'strict';
+      persistKmslPrefs();
+      lastResult = null;
+      render();
+    };
+    realmBox.append(strictRealmBtn);
     filterGrid.append(realmBox);
 
     // Hàng phụ: Mở kèm 1 slot Ngự linh (chỉ gắn 1 tâm pháp lấy ô, phần lưới còn lại dồn cho build chính)
