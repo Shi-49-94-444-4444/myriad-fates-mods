@@ -95,10 +95,10 @@ export function installBoot(tt, mod) {
     );
     mod.patch('core/character/character', 'drugCapped', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? false : goc(...args),
-    , { expect: '92380fe7' });
+    { expect: '92380fe7' });
     mod.patch('core/character/character', 'drugUseFactor', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? 1 : goc(...args),
-    , { expect: 'db871ebe' });
+    { expect: 'db871ebe' });
   } catch {}
 
   // =========================================================================
