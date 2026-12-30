@@ -471,7 +471,9 @@ export function scoreLayout(m, goalOrConfig) {
   const avoidPenalty = m.avoidCount * 150;
   const wrongPathPenalty = m.wrongPathCount * 2200;
   const evilTipPenalty = cfg.allowChinh && !cfg.allowTa && m.evilShare >= 0.25 ? 1800 : 0;
-  const minRealmPenalty = cfg.minRealm >= 0 ? m.belowMinRealmCount * 290 : 0;
+  const minRealmPenalty = cfg.minRealm >= 0
+    ? m.belowMinRealmCount * (cfg.realmPolicy === 'strict' ? 100000 : 18)
+    : 0;
 
   // Điểm cân đối Linh lực (Hồi/Dùng): Bật -> siết chặt đủ LL xoay chiêu; Tắt -> Dồn full sát thương, bỏ qua thiếu LL!
   const balanceSpirit = cfg.balanceSpirit !== false;
