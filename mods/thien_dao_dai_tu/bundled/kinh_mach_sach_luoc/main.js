@@ -44,6 +44,9 @@ import {
 __subModQueue.push({
   id: MOD_ID,
   ready(tt, mod) {
+    gridContextRunGetter = () => tt.state?.()?.run;
+    gridContextToast = (msg) => tt.ui.toast(msg);
+    syncGridLockClasses();
     let activeModal = null;
     const openModal = (defaultTab = 'goi_y') => {
       try { activeModal?.close?.(); } catch {}
@@ -72,12 +75,16 @@ __subModQueue.push({
         return mountUi(el, tt);
       },
     });
+    if (typeof window !== 'undefined') {
+      window.__tddtOpenKinhMach = (defaultTab = 'goi_y') => openModal(defaultTab);
+    }
 
     if (typeof document !== 'undefined' && document.body) {
       const inject = () => {
+        syncGridLockClasses();
         const anchor = document.querySelector('.km-hien-thi-nut, .km-dan-nut');
         const bar = anchor?.parentElement;
-        if (!bar || bar.querySelector('.kmsl-km-btn')) return;
+        if (!bar) return;
         const helpBtn = bar.querySelector('.ui-help-nut');
 
         const mkBtn = (text, tab, tip) => {
@@ -93,15 +100,33 @@ __subModQueue.push({
           return b;
         };
 
-        const b1 = mkBtn('Gợi ý', 'goi_y', 'Tối ưu và so sánh cách xếp kinh mạch theo mục tiêu, hệ, phái và ngự linh');
-        const b2 = mkBtn('Bộ trận', 'bo_tran', 'Lưu và đổi nhanh bộ kinh mạch kèm cài đặt tự chiến');
-        const b3 = mkBtn('Tự chiến', 'tu_chien', 'Cài đặt tự chiến đấu và thứ tự ưu tiên chiêu theo lưới kinh mạch');
-        if (helpBtn) {
-          bar.insertBefore(b1, helpBtn);
-          bar.insertBefore(b2, helpBtn);
-          bar.insertBefore(b3, helpBtn);
-        } else {
-          bar.append(b1, b2, b3);
+        if (!bar.querySelector('.kmsl-km-btn')) {
+          const b1 = mkBtn('Gợi ý', 'goi_y', 'Tối ưu và so sánh cách xếp kinh mạch theo mục tiêu, hệ, phái và ngự linh');
+          const b2 = mkBtn('Bộ trận', 'bo_tran', 'Lưu và đổi nhanh bộ kinh mạch kèm cài đặt tự chiến');
+          const b3 = mkBtn('Tự chiến', 'tu_chien', 'Cài đặt tự chiến đấu và thứ tự ưu tiên chiêu theo lưới kinh mạch');
+          if (helpBtn) {
+            bar.insertBefore(b1, helpBtn);
+            bar.insertBefore(b2, helpBtn);
+            bar.insertBefore(b3, helpBtn);
+          } else {
+            bar.append(b1, b2, b3);
+          }
+        }
+        if (!bar.querySelector('.kmsl-clear-lock-btn')) {
+          const clear = document.createElement('button');
+          clear.type = 'button';
+          clear.className = 'btn-act btn-flat btn-xs km-dan-nut kmsl-clear-lock-btn';
+          clear.textContent = 'Clear khóa';
+          clear.title = 'Xóa toàn bộ khóa layout KMSL trên lưới hiện tại';
+          clear.onclick = (ev) => {
+            ev.stopPropagation();
+            for (const stop of gridContextStopSearches) stop();
+            savedLockModes.clear();
+            syncGridLockClasses();
+            for (const render of gridContextRenders) render();
+          };
+          if (helpBtn) bar.insertBefore(clear, helpBtn);
+          else bar.append(clear);
         }
       };
 
@@ -109,7 +134,16 @@ __subModQueue.push({
         window.__tddtBus.onDom('kmsl:kmBtns', inject, { pauseOnModal: true });
       } else {
         let queued = false;
-        const obs = new MutationObserver(() => {
+        const obs = new MutationObserver((mutations) => {
+          const relevant = mutations.some((mutation) => {
+            const nodes = [...mutation.addedNodes, ...mutation.removedNodes];
+            return nodes.some((node) => {
+              if (!(node instanceof Element)) return true;
+              return !node.matches('.kmsl-grid-lock-badge') &&
+                !node.closest('.kmsl-grid-lock-badge');
+            });
+          });
+          if (!relevant) return;
           if (queued) return;
           queued = true;
           requestAnimationFrame(() => { queued = false; inject(); });
@@ -176,7 +210,123 @@ function persistKmslPrefs() {
 }
 
 let savedLockSeed = null;
-const savedLockedIndices = new Set();
+const savedLockModes = new Map();
+const gridContextNvGetters = new Set();
+const gridContextStopSearches = new Set();
+const gridContextRenders = new Set();
+const gridContextToasts = new Set();
+let gridContextRunGetter = null;
+let gridContextToast = null;
+
+function syncGridLockClasses() {
+  if (typeof document === 'undefined') return;
+  for (const badge of document.querySelectorAll('.kmsl-grid-lock-badge')) badge.remove();
+  const cellsByIndex = new Map();
+  for (const cell of document.querySelectorAll('[data-manh]')) {
+    const idx = Number(cell.dataset.manh);
+    if (!Number.isInteger(idx) || idx < 0) continue;
+    const list = cellsByIndex.get(idx);
+    if (list) list.push(cell);
+    else cellsByIndex.set(idx, [cell]);
+  }
+  for (const [idx, mode] of savedLockModes.entries()) {
+    const cells = cellsByIndex.get(idx);
+    if (!cells.length) continue;
+    let cell = cells[0];
+    let top = Infinity;
+    let left = Infinity;
+    for (const candidate of cells) {
+      const rect = candidate.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      if (rect.top < top - 0.5 || (Math.abs(rect.top - top) <= 0.5 && rect.left < left)) {
+        cell = candidate;
+        top = rect.top;
+        left = rect.left;
+      }
+    }
+    const badge = document.createElement('span');
+    badge.className = `kmsl-grid-lock-badge ${mode === 1 ? 'is-item' : mode === 2 ? 'is-position' : 'is-exact'}`;
+    badge.textContent = 'L';
+    badge.title = mode === 1
+      ? 'KMSL: khóa món, cho phép đổi vị trí/xoay'
+      : mode === 2
+        ? 'KMSL: khóa món + vị trí, cho phép đổi xoay'
+        : 'KMSL: khóa hết = món + vị trí + xoay';
+    cell.style.position = 'relative';
+    cell.append(badge);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.id = 'kmsl-grid-lock-style';
+  style.textContent = `
+.kmsl-grid-lock-badge {
+  position:absolute!important;
+  z-index:2147483647!important;
+  width:10px!important;
+  height:10px!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border:1px solid rgba(255,255,255,.95)!important;
+  border-radius:50%!important;
+  box-shadow:0 0 0 0.5px rgba(255,255,255,.85), 0 0 1px rgba(0,0,0,.7)!important;
+  color:#fff!important;
+  font-size:7px!important;
+  font-weight:900!important;
+  line-height:1!important;
+  text-shadow:0 0 1px #000!important;
+  pointer-events:none!important;
+  top:3px!important;
+  left:3px!important;
+}
+.kmsl-grid-lock-badge.is-item { background:#187a3a!important; }
+.kmsl-grid-lock-badge.is-position { background:#b51f1f!important; }
+.kmsl-grid-lock-badge.is-exact { background:#7028a8!important; }
+`;
+  document.head.append(style);
+}
+
+if (typeof document !== 'undefined') {
+  let lastGridRightClick = null;
+  const handleGridRightClick = (ev) => {
+    if (ev.type === 'pointerdown' && ev.button !== 2) return;
+    const target = ev.target;
+    const pieceEl = target instanceof Element ? target.closest('[data-manh]') : null;
+    if (!pieceEl) return;
+    const idx = Number(pieceEl.dataset.manh);
+    if (!Number.isInteger(idx) || idx < 0) return;
+    const now = performance.now();
+    if (ev.type === 'contextmenu' && lastGridRightClick &&
+      lastGridRightClick.idx === idx && now - lastGridRightClick.time < 500) return;
+    lastGridRightClick = { idx, time: now };
+    const run = gridContextRunGetter?.();
+    const getNv = [...gridContextNvGetters].at(-1);
+    const nv = run?.nhanVat || getNv?.();
+    const curSeed = run?.seed ?? null;
+    if (curSeed !== savedLockSeed) {
+      savedLockSeed = curSeed;
+      savedLockModes.clear();
+      syncGridLockClasses();
+    }
+    const m = nv?.kinhMach?.manh?.[idx];
+    if (!m?.item) return;
+
+    ev.preventDefault();
+    ev.stopPropagation();
+    const mode = savedLockModes.get(idx) || 0;
+    const next = ev.shiftKey ? 0 : mode >= 3 ? 0 : mode + 1;
+    if (next) savedLockModes.set(idx, next);
+    else savedLockModes.delete(idx);
+    syncGridLockClasses();
+    for (const stop of gridContextStopSearches) stop();
+    for (const render of gridContextRenders) render();
+  };
+  document.addEventListener('pointerdown', handleGridRightClick, true);
+  document.addEventListener('contextmenu', handleGridRightClick, true);
+}
 
 function fmtNum(n) {
   return Math.round(Number(n) || 0).toLocaleString('vi-VN');
@@ -242,9 +392,17 @@ function mountUi(el, tt, opts = {}) {
   const curSeed = tt.state?.()?.run?.seed || null;
   if (curSeed !== savedLockSeed) {
     savedLockSeed = curSeed;
-    savedLockedIndices.clear();
+    savedLockModes.clear();
+    syncGridLockClasses();
   }
-  const lockedIndices = savedLockedIndices;
+  const lockModes = savedLockModes;
+  const getNv = () => tt.state?.()?.run?.nhanVat;
+  const toast = (msg) => tt.ui.toast(msg);
+  gridContextNvGetters.add(getNv);
+  gridContextToasts.add(toast);
+  gridContextRunGetter = () => tt.state?.()?.run;
+  gridContextToast = (msg) => tt.ui.toast(msg);
+  syncGridLockClasses();
 
   let lastResult = null;
   let activeSearch = null;
@@ -287,7 +445,10 @@ function mountUi(el, tt, opts = {}) {
     const now = performance.now();
     if (now - lastLivePaintAt < 50) return;
     lastLivePaintAt = now;
-    const pct = Math.min(99, Math.max(4, Math.round((liveProgress.evalCount / Math.max(1, liveProgress.targetEvals)) * 100)));
+    const isUnlimited = !Number.isFinite(liveProgress.targetEvals);
+    const pct = isUnlimited
+      ? 18 + ((liveProgress.evalCount % 3000) / 3000) * 82
+      : Math.min(99, Math.max(4, Math.round((liveProgress.evalCount / Math.max(1, liveProgress.targetEvals)) * 100)));
     liveDom.countEl.textContent = fmtNum(liveProgress.evalCount);
     liveDom.phaseEl.textContent = `${liveProgress.phaseLabel} · ${(liveProgress.elapsedMs / 1000).toFixed(1)} giây`;
     const gain = Math.round((liveProgress.bestScore - liveProgress.beforeScore) * 10) / 10;
@@ -398,6 +559,8 @@ function mountUi(el, tt, opts = {}) {
       else if (id === 'bo_tran') renderLoadoutTab(host);
       else if (id === 'tu_chien') renderAutoCombatTab(host);
     };
+    gridContextRenders.add(render);
+    gridContextStopSearches.add(stopRunningSearch);
 
     root.append(
       kit.tabs({
@@ -485,34 +648,6 @@ function mountUi(el, tt, opts = {}) {
       curCard.append(routeDetails);
     }
 
-    if (curManh.length) {
-      const hint = document.createElement('div');
-      hint.className = 'kmsl-sub';
-      hint.textContent = 'Bấm mảnh muốn giữ cố định vị trí khi chạy tối ưu:';
-      curCard.append(hint);
-      const lockRow = document.createElement('div');
-      lockRow.className = 'kmsl-row';
-      curManh.forEach((m, idx) => {
-        const name = tt.content?.items?.get?.(m.item)?.ten || m.item;
-        const locked = lockedIndices.has(idx);
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'kmsl-chip' + (locked ? ' is-locked' : '');
-        b.dataset.lockIdx = String(idx);
-        b.textContent = (locked ? '[Khóa] ' : '') + name;
-        b.setAttribute('aria-pressed', String(locked));
-        b.title = locked ? `Giữ ${name} cố định khi tối ưu` : `Khóa ${name} tại vị trí hiện tại`;
-        b.onclick = () => {
-          if (activeSearch) stopRunningSearch();
-          if (locked) lockedIndices.delete(idx);
-          else lockedIndices.add(idx);
-          lastResult = null;
-          render(`.kmsl-chip[data-lock-idx="${idx}"]`);
-        };
-        lockRow.append(b);
-      });
-      curCard.append(lockRow);
-    }
     wrap.append(curCard);
 
     // --- KHỐI 2: TIÊU CHÍ TỐI ƯU (HOÀN TOÀN BẰNG NÚT BẤM 1 CHẠM, LƯU TRẠNG THÁI) ---
@@ -943,7 +1078,11 @@ function mountUi(el, tt, opts = {}) {
         beforeScore: 0,
         elapsedMs: 0,
       };
-      activeSearch = startOptimizationSearch(tt, nv, runCfg, lockedIndices, {
+      const exactLockedIndices = new Set(
+        [...lockModes.entries()].filter(([, mode]) => mode === 3).map(([idx]) => idx),
+      );
+      activeSearch = startOptimizationSearch(tt, nv, runCfg, exactLockedIndices, {
+        lockModes,
         onProgress(prog) {
           liveProgress = prog;
           updateLiveDom();
@@ -1161,7 +1300,8 @@ function mountUi(el, tt, opts = {}) {
             const r = applyLayoutSafe(tt, lastResult.manh);
             tt.ui.toast(r.msg);
             lastResult = null;
-            lockedIndices.clear();
+            lockModes.clear();
+            syncGridLockClasses();
             render();
           },
           { kind: 'primary' },
@@ -1564,6 +1704,10 @@ function mountUi(el, tt, opts = {}) {
   render();
   return () => {
     stopRunningSearch();
+    gridContextNvGetters.delete(getNv);
+    gridContextToasts.delete(toast);
+    gridContextRenders.delete(render);
+    gridContextStopSearches.delete(stopRunningSearch);
   };
 }
 

@@ -406,6 +406,33 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+.tddt-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+.tddt-quick-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid rgba(122, 31, 26, .25);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .45);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.tddt-quick-btn:hover {
+  border-color: rgba(122, 31, 26, .55);
+  background: rgba(122, 31, 26, .06);
+}
+.tddt-quick-btn span {
+  opacity: .72;
+  font-size: 12px;
+}
 
 /* Đảm bảo modal Thương hội / Đại Tu luôn nổi ĐÈ LÊN TRÊN màn Tiệm và giữ kích thước ổn định 0px nhảy khi đổi tab (kể cả Tông môn!) */
 .hud-man.ui-modal-backdrop:has(.mod-kit-modal) {

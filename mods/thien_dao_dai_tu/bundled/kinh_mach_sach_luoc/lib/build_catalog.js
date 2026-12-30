@@ -8,9 +8,10 @@ export const MAIN_GOALS = Object.freeze([
 ]);
 
 export const SEARCH_DEPTHS = Object.freeze([
-  { value: 'fast', label: 'Nhanh', maxEvals: 450, starts: 6, localRounds: 2, hint: 'Tối đa 450 cấu hình; thời gian tùy số mảnh và mod đang bật' },
-  { value: 'deep', label: 'Sâu', maxEvals: 1400, starts: 10, localRounds: 3, hint: 'Tối đa 1.400 cấu hình; thời gian tùy số mảnh và mod đang bật' },
-  { value: 'ultra', label: 'Cực sâu', maxEvals: 3200, starts: 16, localRounds: 5, hint: 'Tối đa 3.200 cấu hình; thời gian tùy số mảnh và mod đang bật' },
+  { value: 'fast', label: 'Nhanh', maxEvals: 900, starts: 8, localRounds: 2, hint: 'Tối đa 900 cấu hình; thời gian tùy số mảnh và mod đang bật' },
+  { value: 'deep', label: 'Sâu', maxEvals: 2800, starts: 12, localRounds: 3, hint: 'Tối đa 2.800 cấu hình; thời gian tùy số mảnh và mod đang bật' },
+  { value: 'ultra', label: 'Cực sâu', maxEvals: 7500, starts: 20, localRounds: 5, hint: 'Tối đa 7.500 cấu hình; thời gian tùy số mảnh và mod đang bật' },
+  { value: 'infinite', label: 'Vô hạn', maxEvals: Infinity, starts: 24, localRounds: Infinity, hint: 'Chạy liên tục với seed mới sau mỗi chu kỳ; bấm Dừng & lấy kết quả này để kết thúc' },
 ]);
 
 // Tên module đổi ở game 0.3.6a. Giữ fallback để các bản game cũ còn dùng được.

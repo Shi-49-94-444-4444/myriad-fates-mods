@@ -328,7 +328,7 @@ export function installBootPatches(tt, mod) {
         if (merged) return merged;
       }
       return goc(content, nv);
-    });
+    }, { expect: '02e14105' });
   } catch (e) {
     mod.log('Không patch được constitutionOf:', e?.message);
   }
@@ -339,7 +339,7 @@ export function installBootPatches(tt, mod) {
       const cfg = loadConfig();
       if (cfg.enabled && cfg.unlimitedRelicCarry) return 99;
       return goc(meta);
-    });
+    }, { expect: '1450876b' });
   } catch (e) {
     mod.log('Không patch được relicCarrySlots:', e?.message);
   }
@@ -357,7 +357,7 @@ export function installBootPatches(tt, mod) {
         } catch {}
       }
       return best;
-    });
+    }, { expect: '8d9f8c6c' });
   } catch {}
 
   // 4.4. Can thiệp createRun để áp toàn bộ cấu hình Tạo Hóa Thiên Sinh khi vào kiếp mới
@@ -385,7 +385,7 @@ export function installBootPatches(tt, mod) {
           const matching = allSlots.filter((sid) => {
             const info = env.world.info(sid);
             return info && info.quocGia === cfg.quocGia && ['thon', 'tran', 'thanh', 'kinh_do'].includes(info.loai);
-          });
+          }, { expect: '10fcfc68' });
           if (matching.length) {
             nextOpts.slot = matching[Math.floor(Math.random() * matching.length)];
           }

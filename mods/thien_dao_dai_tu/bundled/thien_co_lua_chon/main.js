@@ -435,6 +435,26 @@ __subModQueue.push({
       },
     });
 
+    let settingsModal = null;
+    const openSettingsModal = () => {
+      try { settingsModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Thiên Cơ · Tùy chỉnh gợi ý',
+        size: 'md',
+        closeOnBackdrop: true,
+        mount(el) {
+          mountSettings(el, tt);
+        },
+      });
+      settingsModal = h;
+      h?.closed?.then?.(() => {
+        if (settingsModal === h) settingsModal = null;
+      });
+    };
+    if (typeof window !== 'undefined') {
+      window.__tddtOpenThienCo = () => openSettingsModal();
+    }
+
     mod.ui.addSlot('characterTab', {
       id: 'thien_co_tab',
       title: 'Thiên cơ',
@@ -484,6 +504,7 @@ __subModQueue.push({
         }
         const res = analyzeChoice(preview, ttApi);
         if (!res) return;
+        if (res.risk === 'skip') return;
 
         const wrap = document.createElement('div');
         wrap.className = 'tclc-choice-wrap';

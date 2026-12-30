@@ -59,6 +59,245 @@ const DANH_PHAN_LABEL = {
   ke_thu: 'Kẻ thù',
 };
 
+const EFFECT_META_KEYS = new Set([
+  'if', 'log', 'say', 'ten', 'muc', 'kem', 'co_luat', 'khong_gay_thu', 'xu_tri', 'tu_chien',
+]);
+
+const HANDLED_EFFECT_KEYS = new Set([
+  'combat', 'add_item', 'remove_item', 'roi_quy', 'roi_ho', 'mua', 'doi', 'linh_ngo',
+  'thach_dau', 'sect_spar', 'goto_encounter', 'goto_scene', 'loi_choi', 'luyen_thu',
+  'tu_luyen', 'kinh_nghiem_nghe', 'truyen_don_phuong', 'y_canh', 'break_obstacle',
+  'treo_thuong_xong', 'ket_thuc_the_cuc', 'phuc_phan', 'danh_vong_lap', 'hung_thinh',
+  'hung_thinh_doi_phuong', 'nhan_khach_khanh', 'lore', 'npc_danh_phan', 'mortal_stat',
+  'chi_so_quan_ly', 'cong_pha_phu_de', 'plant_seed', 'roi_mon_phai', 'npc_truc_xuat',
+  'ghi_thu', 'fail_chain', 'tam_ma', 'chi_so', 'thuong_the', 'injury', 'tho_nguyen',
+  'burn_lifespan', 'truy_na', 'wanted', 'mat_do', 'goto', 'scene', 'start_chain',
+  'advance_chain', 'qua_cua', 'seed_karma',
+]);
+
+const EFFECT_LABELS = {
+  linh_thach: 'Linh thạch',
+  time: 'Thời gian',
+  flag: 'Cờ sự kiện',
+  unflag: 'Xóa cờ',
+  repeat_choices: 'Lặp lựa chọn',
+  npc_relation: 'Quan hệ NPC',
+  tu_vi: 'Tu vi',
+  dao_tam: 'Đạo tâm',
+  danh_vong: 'Danh vọng',
+  nghiep: 'Nghiệp',
+  cong_hien: 'Cống hiến',
+  mortal_mark: 'Dấu đời phàm',
+  stage_cultivation: 'Tu vi tiểu cảnh',
+  self_defense: 'Tự vệ',
+  stat: 'Chỉ số',
+  khi_van: 'Khí vận',
+  nhan_vat_chi: 'Chỉ số nhân vật',
+  gate_lock: 'Khóa cửa',
+  quan_he_the_luc: 'Quan hệ thế lực',
+  nghia_vu_dem: 'Nghĩa vụ đêm',
+  npc_menh_do: 'Mệnh đồ NPC',
+  lap_cong: 'Lập công',
+  proxy_errand: 'Sai vặt thay',
+  worn: 'Đã mặc',
+  nghe_tin: 'Nghe tin',
+  keo_be: 'Kéo bè',
+  uu_tien: 'Ưu tiên',
+  heal: 'Chữa trị',
+  chi_diem_xong: 'Chỉ điểm xong',
+  npc_chet: 'NPC chết',
+  tranh_co_duyen: 'Tranh cơ duyên',
+  tin_tong: 'Tin tông',
+  tribe_pledge: 'Khế tộc',
+  giai_thu: 'Giải thù',
+  ket_cuc_trieu_dinh: 'Kết cục triều đình',
+  heaven_chosen: 'Người được trời chọn',
+  viec_rieng: 'Việc riêng',
+  thanh_tuu: 'Thành tựu',
+  nhan: 'Nhận',
+  dem_gan: 'Đếm gần',
+  pham_quy: 'Phẩm quý',
+  gia_nhap_mon_phai: 'Gia nhập môn phái',
+  lam_ngo_khach_khanh: 'Làm ngọ khách khanh',
+  thuong_toi_da: 'Thưởng tối đa',
+  mortal_reveal: 'Lộ thân phàm',
+  ban_loai: 'Bán loài',
+  san_nghiep_dung: 'Sản nghiệp dựng',
+  npc_dong_hanh: 'NPC đồng hành',
+  ban: 'Bán',
+  mat_dac_san: 'Mất đặc sản',
+  danh_nghe: 'Danh nghề',
+  npc_giet: 'NPC bị giết',
+  vao_bi_canh: 'Vào bí cảnh',
+  cuop_nop: 'Cướp nộp',
+  luan_dao_moi: 'Luân đạo mới',
+  npc_trong_thuong: 'NPC trọng thương',
+  tao_thien_tai: 'Tạo thiên tai',
+  roi_toc: 'Rời tộc',
+  luyen_che: 'Luyện chế',
+  ket_cuc_dai_chien: 'Kết cục đại chiến',
+  npc_tinh_y: 'NPC tình ý',
+  caravan_reclaim: 'Đòi caravan',
+  dau_chuyen: 'Đầu chuyện',
+  nghi_su_xong: 'Nghị sự xong',
+  phe_ung_vien: 'Phê ứng viên',
+  tin_vat_toc: 'Tin vật tộc',
+  gate_ending: 'Kết cục cửa',
+  mortal_family: 'Gia đình phàm',
+  day_sang_khu_ke: 'Dạy sáng khu kế',
+  ho_son: 'Hộ sơn',
+  gui_con_nhap_tong: 'Gửi con nhập tông',
+  tribe_gift: 'Quà tộc',
+  ta_gay_su: 'Tà gây sự',
+  truyen_cong: 'Truyền công',
+  bat_buoc: 'Bắt buộc',
+  san_nghiep_thu: 'Sản nghiệp thu',
+  npc_phe: 'NPC phế',
+  vuot_bien: 'Vượt biển',
+  overlord: 'Chúa tể',
+  be_quan: 'Bế quan',
+  dinh_phai: 'Định phái',
+  do_ghen: 'Dò ghén',
+  npc_dau_hieu: 'Dấu hiệu NPC',
+  chien_su_xong: 'Chiến sự xong',
+  lap_the_luc: 'Lập thế lực',
+  cau_vien: 'Cầu viện',
+  gate_settle: 'An cư cửa',
+  revive_sect: 'Phục tông',
+  ket_qua: 'Kết quả',
+  contest_enter: 'Vào thi',
+  npc_tang: 'NPC tặng',
+  caravan_exposed: 'Caravan bại lộ',
+  hop_muu: 'Họp mưu',
+  khach_khanh_tong: 'Khách khanh tông',
+  lo_toi_kin: 'Lỗ tội kín',
+  tra_do_tinh_that: 'Trả đồ tình thất',
+  xet_an: 'Xét án',
+  tranh_co_duyen_ket: 'Tranh cơ duyên kết',
+  clouds: 'Mây',
+  faction_prosperity: 'Thịnh thế lực',
+  awe_spare: 'Tha',
+  mo_quan_ly: 'Mở quản lý',
+  y_canh_tay: 'Ý cảnh tay',
+  giu_nui: 'Giữ núi',
+  lo_ta_phai: 'Lộ tà phái',
+  gui_con_vao_tong: 'Gửi con vào tông',
+  nhan_ho_toc: 'Nhận hộ tộc',
+  to_the_death: 'Tử chiến tới chết',
+  npc_depart: 'NPC rời',
+  set_var: 'Đặt biến',
+  mo_loi_tat: 'Mở lỗi tật',
+  awe_pardon: 'Tha',
+  moi_phai_xong: 'Mời phái xong',
+  adopt_child: 'Nhận con',
+  trung_ket: 'Trùng kết',
+  hen_tai: 'Hẹn tái',
+  npc_coach: 'NPC dạy',
+  mo_truyen_tong: 'Mở truyền tông',
+  lap_the_luc_ta: 'Lập thế lực tà',
+  giu_phu: 'Giữ phủ',
+  len_tong_chu: 'Lên tông chủ',
+  san_nghiep_phi: 'Sản nghiệp phí',
+  ban_dac_san: 'Bán đặc sản',
+  tu_thu: 'Tự thú',
+  lose_stones: 'Mất linh thạch',
+  be_quan_thap: 'Bế quan thấp',
+  nuoc_ve: 'Nước về',
+  ra_tay_chay: 'Ra tay chạy',
+  reveal: 'Lộ',
+  contest_watch: 'Xem thi',
+  dai_hoi_nhan_thuong: 'Đại hội nhận thưởng',
+  kho_tu_sam_hoi: 'Khổ tu sám hối',
+  lap_dong_phu: 'Lập động phủ',
+  npc_change: 'NPC đổi',
+  doi_ten_con: 'Đổi tên con',
+  ho_phap: 'Hộ pháp',
+  nghe_bang: 'Nghe bang',
+  ghi_thi_tuyen: 'Ghi thi tuyển',
+  mat_kho: 'Mất kho',
+  npc_ghi_nho: 'NPC ghi nhớ',
+  nhap_gia: 'Nhập gia',
+  tuyen_gia_chu: 'Tuyển gia chủ',
+  poach_claim: 'Tranh claim',
+  join_faction: 'Gia nhập phe',
+  loai_ung_cu: 'Loại ứng cử',
+  sect_spar: 'Luận bàn tông',
+  sect_realm_contest: 'Thi cương vực',
+  chuoc_toi: 'Chuộc tội',
+  nang_an: 'Nâng án',
+  grid_damage: 'Hỏng ô',
+  ghe_noi_con: 'Ghế nơi con',
+  hoc_don_phuong: 'Học đơn phương',
+  gate_step_through: 'Bước qua cửa',
+  pha_luat_hiep: 'Phá luật hiệp',
+  pha_luat_loi: 'Phá luật lỗi',
+  ti_thi_thang: 'Tỉ thí thắng',
+  tru_ma_ransom: 'Trừ ma chuộc',
+  tieu_canh_gioi: 'Tiêu cảnh giới',
+  dai_hoi_ket_qua: 'Kết quả đại hội',
+  tram_tam_ma: 'Trầm tâm ma',
+  be_quan_tiep: 'Bế quan tiếp',
+  be_quan_thoi: 'Bế quan thôi',
+  di_hoa: 'Dị hỏa',
+  cho_mua_thuoc: 'Chợ mua thuốc',
+  npc_muon: 'NPC mượn',
+  song_tu: 'Sống tu',
+  cau_tu: 'Cầu tu',
+  ap_che_tam_ma: 'Áp chế tâm ma',
+  bo_dong_phu: 'Bỏ động phủ',
+  chien_dich_ket: 'Chiến dịch kết',
+  festival_guest_join: 'Khách hội vào',
+  festival_guest_leave: 'Khách hội rời',
+  phan_gia: 'Phân gia',
+  bong_khach_khanh: 'Bóng khách khanh',
+  phieu_khach: 'Phiếu khách',
+  phe_tong_chu: 'Phê tông chủ',
+  move_manor: 'Dời phủ',
+  len_lao_to: 'Lên lão tổ',
+  ask_consort: 'Hỏi đạo lữ',
+  do_duong: 'Độ đường',
+  ky_uc_kiep_truoc: 'Ký ức kiếp trước',
+  ve_su_mon: 'Về sư môn',
+  nghe_chuyen_cu: 'Nghe chuyện cũ',
+  linh_bong_loc: 'Linh bổng lộc',
+  thanh_tich: 'Thành tích',
+  doi_nghia_vu: 'Đổi nghĩa vụ',
+  be_quan_linh_mach: 'Bế quan linh mạch',
+  dai_bi_ket_qua: 'Kết quả đại bí',
+  mo_nhan_su: 'Mở nhân sự',
+  mo_tinh_that: 'Mở tình thất',
+  heal_cell: 'Chữa ô',
+  thu_do_de: 'Thủ đồ đệ',
+};
+
+function formatEffectValue(value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value === 'number') return Number.isFinite(value) ? (value > 0 ? `+${value}` : String(value)) : '';
+  if (typeof value === 'boolean') return value ? 'Bật' : 'Tắt';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.slice(0, 3).map((x) => formatEffectValue(x)).filter(Boolean).join(', ');
+  if (typeof value === 'object') {
+    const entries = Object.entries(value)
+      .slice(0, 4)
+      .map(([k, v]) => `${k}=${formatEffectValue(v)}`)
+      .filter((x) => x && !x.endsWith('='));
+    return entries.join(', ');
+  }
+  return String(value);
+}
+
+function describeUnknownEffect(key, value) {
+  const label = EFFECT_LABELS[key] || key.replace(/_/g, ' ');
+  const val = formatEffectValue(value);
+  return val ? `${label}: ${val}` : label;
+}
+
+const TRAP_EFFECT_KEYS = new Set([
+  'to_the_death', 'tieu_canh_gioi', 'tram_tam_ma',
+  'pha_luat_hiep', 'pha_luat_loi', 'tru_ma_ransom', 'thua_thach_dau', 'bo_dong_phu',
+  'phan_gia', 'mat_su_mon', 'mat_kho', 'roi_toc', 'mat_dac_san', 'lose_stones',
+]);
+
 function classifyIfCondition(cond) {
   if (!cond) return 'always';
   if (typeof cond === 'string') {
@@ -82,8 +321,22 @@ function pushUnique(arr, line) {
   if (!arr.includes(line)) arr.push(line);
 }
 
+function dedupeRewardLines(lines) {
+  const seen = new Set();
+  return lines.filter((line) => {
+    const key = stripRichMarkers(String(line || ''))
+      .toLowerCase()
+      .replace(/[\s:,.·+×-]+/g, '')
+      .trim();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function resolveTemplateRef(tt, raw) {
-  const s = typeof raw === 'string' ? raw : raw?.id;
+  const source = Array.isArray(raw) ? raw[0] : raw;
+  const s = typeof source === 'string' ? source : source?.id;
   if (!s || typeof s !== 'string') return '';
   if (!s.includes('{')) return s;
   const vars = tt?.state?.()?.run?.active?.vars;
@@ -99,6 +352,15 @@ function resolveItemName(tt, raw) {
   if (!id || typeof id !== 'string') return { id: '', name: '' };
   const it = tt?.content?.items?.get?.(id);
   return { id, name: it?.ten || '' };
+}
+
+function extractItemIds(raw) {
+  const list = Array.isArray(raw) ? raw : [raw];
+  return list.flatMap((x) => {
+    if (typeof x === 'string') return [x];
+    if (x && typeof x === 'object' && typeof x.id === 'string') return [x.id];
+    return [];
+  });
 }
 
 function resolveEncounterName(tt, raw) {
@@ -129,19 +391,38 @@ function inspectEffects(effects = [], tt = null) {
     chainHint: '',
     karmaSeed: false,
     hasNarrativeOnly: false,
+    hasAnyEffect: false,
+    hasConditionalEffect: false,
   };
 
   for (const ef of effects) {
     if (!ef || typeof ef !== 'object') continue;
+    flags.hasAnyEffect = true;
     const condBucket = classifyIfCondition(ef.if);
+    if (condBucket === 'other') flags.hasConditionalEffect = true;
     const addLine = (text) => {
       if (!text) return;
       if (condBucket === 'won') pushUnique(flags.onWin, text);
       else if (condBucket === 'lost') pushUnique(flags.onLose, text);
-      else pushUnique(flags.extraCommon, text);
+      else if (condBucket === 'always') pushUnique(flags.extraCommon, text);
     };
 
     if (ef.log || ef.say) flags.hasNarrativeOnly = true;
+
+    for (const [key, value] of Object.entries(ef)) {
+      if (
+        EFFECT_META_KEYS.has(key) ||
+        HANDLED_EFFECT_KEYS.has(key) ||
+        key === 'if'
+      ) continue;
+      if (condBucket === 'always' || condBucket === 'won' || condBucket === 'lost') {
+        const line = describeUnknownEffect(key, value);
+        if (line) addLine(line);
+      }
+      if (TRAP_EFFECT_KEYS.has(key)) {
+        pushUnique(flags.trapReasons, `Hiệu ứng nguy hiểm: ${EFFECT_LABELS[key] || key}`);
+      }
+    }
 
     // 1. Chiến đấu & luật trận
     if (ef.combat) {
@@ -174,12 +455,10 @@ function inspectEffects(effects = [], tt = null) {
 
     // 2. Vật phẩm & mua/đổi/rơi bảo vật
     if (ef.add_item) {
-      const id = typeof ef.add_item === 'string' ? ef.add_item : ef.add_item?.id;
-      if (id) flags.itemIds.push(id);
+      for (const id of extractItemIds(ef.add_item)) flags.itemIds.push(id);
     }
     if (ef.remove_item) {
-      const id = typeof ef.remove_item === 'string' ? ef.remove_item : ef.remove_item?.id;
-      if (id) flags.itemIds.push(id);
+      for (const id of extractItemIds(ef.remove_item)) flags.itemIds.push(id);
       pushUnique(flags.trapReasons, 'Mất vật phẩm');
     }
     if (ef.roi_quy) {
@@ -390,7 +669,7 @@ export function analyzeChoice(preview, tt = null) {
       extraCommon.length +
       onWinLines.length;
     const anyChain = !!(fCommon.chainHint || fSucc.chainHint || fCommon.nextScene || fSucc.nextScene);
-    if (!anySummary && !anyChain) {
+    if (!anySummary && !anyChain && !fCommon.hasAnyEffect && !fSucc.hasAnyEffect && !fPart.hasAnyEffect && !fFail.hasAnyEffect) {
       risk = 'skip';
       tag = 'Bỏ qua / Khác';
     }
@@ -403,7 +682,7 @@ export function analyzeChoice(preview, tt = null) {
     parts.push(`${statName} ${pct}%`);
   }
 
-  const rawRewards = [...new Set([...(s.common || []), ...(s.success || []), ...extraCommon])].filter(Boolean);
+  const rawRewards = dedupeRewardLines([...(s.common || []), ...(s.success || []), ...extraCommon]).filter(Boolean);
   const cleanRewards = rawRewards.map((x) => stripRichMarkers(x)).filter(Boolean);
   if (cleanRewards.length) {
     parts.push(cleanRewards.slice(0, 3).join(' · ') + (cleanRewards.length > 3 ? ` (+${cleanRewards.length - 3})` : ''));
@@ -423,7 +702,7 @@ export function analyzeChoice(preview, tt = null) {
   return {
     risk,
     tag,
-    compactText: parts.join(' | ') || (chainNote || (hasNarrativeOnly ? 'Hội thoại / diễn tiến tiếp' : 'Rời đi / không phát sinh thêm')),
+    compactText: parts.join(' | ') || (chainNote || (hasNarrativeOnly ? 'Hội thoại / diễn tiến tiếp' : (fCommon.hasConditionalEffect || fSucc.hasConditionalEffect || fPart.hasConditionalEffect || fFail.hasConditionalEffect ? 'Có hiệu ứng có điều kiện' : 'Rời đi / không phát sinh thêm'))),
     rawRewards,
     onWinLines,
     onLoseLines,

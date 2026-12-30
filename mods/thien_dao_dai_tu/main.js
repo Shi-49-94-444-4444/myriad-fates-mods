@@ -91,6 +91,9 @@ const SUB_MODULES = [
 const ICON_BELL =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+const ICON_BOLT =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 
 const ICON_CAVE =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -137,6 +140,14 @@ function restoreLinhVanSeal(itemId, sealData) {
 }
 
 let activePrefs = loadModulePrefs();
+const moduleErrors = new Set();
+function recordModuleError(entry, phase, error) {
+  moduleErrors.add(`${entry.key}:${phase}`);
+  if (typeof window !== 'undefined') {
+    window.__tddtModuleErrors = [...moduleErrors];
+  }
+  console.warn(`[Thiên Đạo Đại Tu] ${phase} ${entry.key}:`, error);
+}
 
 const BUILTIN_DANG_TIEN_REALMS = [
   { id: 'luyen_hu', ten: 'Luyện Hư', thoNguyen: 4500, tuViMoiTieu: 12000, tiLeDotPha: 0.06, namXungKich: 20, mocBeQuan: [50, 200, 500, 1000, 2000], tocDoDiLai: 45, tamDiLai: 580, cachDi: 'Phá Không Độn' },
@@ -174,7 +185,7 @@ const BUILTIN_DANG_TIEN_REALMS = [
       try {
         entry.mod.boot(tt, mod);
       } catch (e) {
-        console.warn(`[Thiên Đạo Đại Tu] boot ${entry.key}:`, e);
+        recordModuleError(entry, 'boot', e);
       }
     }
   },
@@ -214,7 +225,7 @@ const BUILTIN_DANG_TIEN_REALMS = [
       try {
         entry.mod.ready(tt, mod);
       } catch (e) {
-        console.warn(`[Thiên Đạo Đại Tu] ready ${entry.key}:`, e);
+        recordModuleError(entry, 'ready', e);
       }
     }
 
@@ -314,6 +325,46 @@ const BUILTIN_DANG_TIEN_REALMS = [
     };
     if (typeof window !== 'undefined') window.__tddtOpenDongPhu = (tab = 'dong_phu_lh') => openDongPhuModal(tab, false);
 
+    let activeQuickModal = null;
+    const openQuickPanel = () => {
+      try { activeQuickModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Truy cập nhanh Thiên Đạo Đại Tu',
+        size: 'md',
+        closeOnBackdrop: true,
+        mount(el) {
+          const grid = document.createElement('div');
+          grid.className = 'tddt-quick-grid';
+          const items = [
+            ['Hộp tin', 'Thông báo sự kiện & cơ duyên', () => openNotifyModal(true)],
+            ['Cẩm nang', 'Sổ tay & Đồ Giám', () => window.__tddtOpenCamNang?.('kiep_nay')],
+            ['Tiện ích', 'Tiện ích & Mô-đun', () => window.__tddtOpenTienIch?.('tien_ich')],
+            ['Thương hội', 'Tuyến buôn & Tiệm', () => window.__tddtOpenThuongHoi?.('routes')],
+            ['Động phủ', 'Động phủ & Trợ lý 1-Click', () => window.__tddtOpenDongPhu?.('dong_phu_lh')],
+            ['Tông môn', 'Tông Môn & Lôi Đài', () => window.__tddtOpenDongPhu?.('tong_mon')],
+            ['Kinh mạch', 'Gợi ý, Bộ trận & Tự chiến', () => window.__tddtOpenKinhMach?.('goi_y')],
+            ['Thiên Cơ', 'Tùy chỉnh gợi ý lựa chọn', () => window.__tddtOpenThienCo?.()],
+          ];
+          for (const [label, desc, run] of items) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tddt-quick-btn';
+            btn.innerHTML = `<strong>${label}</strong><span>${desc}</span>`;
+            btn.onclick = () => {
+              try { h?.close?.(); } catch {}
+              try { run?.(); } catch (e) { window.__tddtQuickErr = String(e?.stack || e); }
+            };
+            grid.append(btn);
+          }
+          el.append(grid);
+        },
+      });
+      activeQuickModal = h;
+      h?.closed?.then?.(() => {
+        if (activeQuickModal === h) activeQuickModal = null;
+      });
+    };
+
     // Modal 2: THÔNG BÁO (tách riêng Hộp tin sự kiện bản đồ khỏi Động phủ)
     let activeNotifyModal = null;
     const setNotifyNavActive = (on) => {
@@ -368,7 +419,7 @@ const BUILTIN_DANG_TIEN_REALMS = [
           if (activePrefs.dong_phu_luan_hoi && metaArg && runArg) recordCompletedLife(metaArg, runArg);
         } catch {}
         return orig.call(this, metaArg, runArg, contentArg);
-      });
+      }, { expect: '6e391336' });
     } catch {}
 
     let lastRunSnap = null;
@@ -447,6 +498,23 @@ const BUILTIN_DANG_TIEN_REALMS = [
       // Dọn các nút cũ (Đại Tu / Động phủ LH / Hộp tin / Tông môn tách lẻ) để thanh trên chỉ giữ đúng 5 nút gọn:
       // Thông báo · Cẩm nang · Tiện ích · Động phủ · Thương hội
       group.querySelectorAll('button[data-nav-id="tddt_inbox"], button[data-nav-id="tddt_cave"], button[data-nav-id="tddt_codex"], button[data-nav-id="tong_mon_tong_quan"]').forEach((b) => b.remove());
+
+      const quickBtn = ensureNav('tddt_quick', 10, 'Nhanh', ICON_BOLT, 'Truy cập nhanh Cẩm nang, Tiện ích, Thương hội, Động phủ, Tông môn, Kinh mạch và Thiên Cơ', openQuickPanel);
+      const inboxPrefs = loadInboxPrefs();
+      const msgs = scanWorldInbox(tt).filter((m) => inboxPrefs.enabled[m.kind] !== false);
+      const unread = msgs.filter((m) => !inboxPrefs.seenKeys.includes(m.key)).length;
+      const errorCount = Array.isArray(window.__tddtModuleErrors) ? window.__tddtModuleErrors.length : 0;
+      let quickDot = quickBtn.querySelector('.tddt-unread-dot');
+      if (unread > 0 || errorCount > 0) {
+        if (!quickDot) {
+          quickDot = document.createElement('span');
+          quickDot.className = 'tddt-unread-dot';
+          quickBtn.append(quickDot);
+        }
+        quickDot.textContent = errorCount > 0 ? '!' : String(unread);
+      } else if (quickDot) {
+        quickDot.remove();
+      }
 
       if (activePrefs.su_kien_hop_tin) {
         const bellBtn = ensureNav('tddt_notify', 15, 'Thông báo', ICON_BELL, 'Thông báo sự kiện bản đồ và cảnh báo cơ duyên sắp hết hạn', () => openNotifyModal(true));

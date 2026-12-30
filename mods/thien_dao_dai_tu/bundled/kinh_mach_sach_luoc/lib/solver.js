@@ -1018,7 +1018,7 @@ function createFastPlacementIndex(nv, content, kmMod) {
  * và cập nhật trực tiếp bộ đếm số phép tính + nút Dừng ngay cho người chơi).
  */
 export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = new Set(), callbacks = {}) {
-  const { onProgress, onDone } = callbacks;
+  const { onProgress, onDone, lockModes = null } = callbacks;
   const content = tt.content;
   const kmMod = getMeridiansApi(tt);
   const cfg = normalizeOptimizerConfig(goalOrConfig);
@@ -1036,14 +1036,21 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   const beforeScore = scoreLayout(before, cfg);
 
   const { lockedManh, candidates } = buildCandidatePool(tt, nv, cfg, lockedIndices);
-  const strategies = buildStrategyOrders(candidates, depthDef.starts, curManh.length * 31 + cfg.tags.length * 97);
+  let strategies = buildStrategyOrders(candidates, depthDef.starts, curManh.length * 31 + cfg.tags.length * 97);
   const maxEvals = depthDef.maxEvals;
+  const isInfinite = maxEvals === Infinity;
+  let infiniteCycle = 0;
 
   let evalCount = 0;
   let cancelled = false;
   let forceFinish = false;
+  let stopReason = null;
   let timerId = null;
   let rafId = null;
+  const stagnationWindowMs = 3000;
+  const startedAt = Date.now();
+  let lastScoreImprovementAt = startedAt;
+  let lastNewLayoutAt = startedAt;
 
   const scheduleNext = (fn) => {
     // Dùng setTimeout(0) để nhường luồng giữa các lát tìm kiếm khi nhiều mod cùng chạy.
@@ -1071,6 +1078,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     if (elites.length > 4) elites.length = 4;
     if (state.score > bestState.score) {
       bestState = { manh: state.manh.map((m) => ({ ...m })), metrics: state.metrics, score: state.score };
+      lastScoreImprovementAt = Date.now();
     }
   };
   pushElite(bestState);
@@ -1082,6 +1090,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     evalCount += 1;
     const met = evaluateLayout(tt, nv, manh, cfg, { fastMode: true });
     const sc = scoreLayout(met, cfg);
+    lastNewLayoutAt = Date.now();
     const res = { metrics: met, score: sc };
     if (seenScores.size < 16000) seenScores.set(fp, res);
     return res;
@@ -1162,6 +1171,16 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     phaseLabel = `Khởi tạo hướng ${stratIdx + 1}/${strategies.length}`;
   };
 
+  const restartInfiniteCycle = () => {
+    infiniteCycle += 1;
+    const seed = curManh.length * 31 + cfg.tags.length * 97 + infiniteCycle * 7919;
+    strategies = buildStrategyOrders(candidates, depthDef.starts, seed);
+    stratIdx = 0;
+    phase = 'multi_start';
+    phaseLabel = `Vô hạn · Chu kỳ ${infiniteCycle + 1} · seed mới`;
+    initStrategy();
+  };
+
   const initLocalElite = (nextPhase) => {
     const el = elites[eliteIdx] || elites[0];
     workingManh = el.manh.map((m) => ({ ...m }));
@@ -1229,6 +1248,96 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
         afterFullScore = fs;
       }
     }
+    if (lockModes instanceof Map && lockModes.size) {
+      const itemLocks = new Set();
+      const positionLocks = [];
+      const exactProtected = new Set(
+        [...lockedIndices].map((idx) => {
+          const m = curManh[idx];
+          return m ? `${m.item}@${m.x},${m.y},${m.xoay || 0}` : '';
+        }).filter(Boolean),
+      );
+      const isExactProtected = (m) => exactProtected.has(`${m.item}@${m.x},${m.y},${m.xoay || 0}`);
+      for (const [idx, mode] of lockModes.entries()) {
+        const m = curManh[idx];
+        if (!m?.item || mode < 1 || mode > 2) continue;
+        if (mode === 1) itemLocks.add(m.item);
+        if (mode === 2) positionLocks.push({ item: m.item, x: Number(m.x), y: Number(m.y) });
+      }
+
+      const tryInsertAt = (placed, itemId, x, y, allowAnyRotation = true) => {
+        const base = placed.filter((m) => !(Number(m.x) === x && Number(m.y) === y));
+        const spots = fastGrid.getValidSpotsFast(base, itemId, 100);
+        const candidates = spots.filter((sp) =>
+          Number(sp.x) === x && Number(sp.y) === y &&
+          (allowAnyRotation || Number(sp.xoay || 0) === 0),
+        );
+        let best = null;
+        let bestEv = null;
+        for (const sp of candidates) {
+          const ev = evalCandidate([...base, sp]);
+          if (!bestEv || ev.score > bestEv.score) {
+            best = sp;
+            bestEv = ev;
+          }
+        }
+        return best ? { placed: [...base, best], ev: bestEv } : null;
+      };
+
+      let enforced = finalManh.map((m) => ({ ...m }));
+      for (const lock of positionLocks) {
+        const atPosition = enforced.find((m) =>
+          m.item === lock.item && Number(m.x) === lock.x && Number(m.y) === lock.y,
+        );
+        if (atPosition) {
+          if (isExactProtected(atPosition)) continue;
+          const base = enforced.filter((m) => m !== atPosition);
+          const spots = fastGrid.getValidSpotsFast(base, lock.item, 100)
+            .filter((sp) => Number(sp.x) === lock.x && Number(sp.y) === lock.y);
+          let best = null;
+          let bestEv = null;
+          for (const sp of spots) {
+            const ev = evalCandidate([...base, sp]);
+            if (!bestEv || ev.score > bestEv.score) {
+              best = sp;
+              bestEv = ev;
+            }
+          }
+          if (best) enforced = [...base, best];
+          continue;
+        }
+
+        const targetProtected = enforced.find((m) =>
+          Number(m.x) === lock.x && Number(m.y) === lock.y && isExactProtected(m),
+        );
+        if (targetProtected) continue;
+        const elsewhere = enforced.findIndex((m) => m.item === lock.item && !isExactProtected(m));
+        const base = elsewhere >= 0
+          ? enforced.filter((_, idx) => idx !== elsewhere)
+          : enforced.filter((m) => !(Number(m.x) === lock.x && Number(m.y) === lock.y));
+        const inserted = tryInsertAt(base, lock.item, lock.x, lock.y, true);
+        if (inserted) enforced = inserted.placed;
+      }
+
+      for (const itemId of itemLocks) {
+        if (enforced.some((m) => m.item === itemId)) continue;
+        const spots = fastGrid.getValidSpotsFast(enforced, itemId, 14);
+        let best = null;
+        let bestEv = null;
+        for (const sp of spots) {
+          const ev = evalCandidate([...enforced, sp]);
+          if (!bestEv || ev.score > bestEv.score) {
+            best = sp;
+            bestEv = ev;
+          }
+        }
+        if (best) enforced = [...enforced, best];
+      }
+      finalManh = enforced;
+    }
+
+    afterFull = evaluateLayout(tt, nv, finalManh, cfg, { fastMode: false });
+    afterFullScore = scoreLayout(afterFull, cfg);
     const { added, removed } = buildDiff(curManh, finalManh);
     const result = {
       goal: cfg.goal,
@@ -1243,6 +1352,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
       strategiesTested: Math.min(strategies.length, stratIdx + (phase === 'multi_start' ? 1 : 0)),
       added,
       removed,
+      stopReason,
     };
     onDone?.(result);
   };
@@ -1328,6 +1438,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
             curRemaining[candIdx - 1] = null;
             if (curBestScore > bestState.score) {
               bestState = { manh: curPlaced.map((m) => ({ ...m })), metrics: curBestMet, score: curBestScore };
+              lastScoreImprovementAt = Date.now();
             }
           }
           msCand = null;
@@ -1510,6 +1621,26 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     }
 
     emitProgress(false);
+    const now = Date.now();
+    if (
+      isInfinite &&
+      !forceFinish &&
+      (
+        now - lastScoreImprovementAt >= stagnationWindowMs ||
+        now - lastNewLayoutAt >= stagnationWindowMs
+      )
+    ) {
+      stopReason = 'stagnation';
+      forceFinish = true;
+      finish();
+      return;
+    }
+    if (phase === 'done' && isInfinite && !forceFinish) {
+      restartInfiniteCycle();
+      emitProgress(true);
+      scheduleNext(stepSlice);
+      return;
+    }
     if (phase === 'done' || evalCount >= maxEvals || forceFinish) {
       finish();
     } else {

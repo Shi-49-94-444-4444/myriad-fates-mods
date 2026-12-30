@@ -67,7 +67,7 @@ export function installBoot(tt, mod) {
         return goc(nv, content);
       }
       return computeBagParts(nv, content, cfg).total;
-    });
+    }, bagApi ? { expect: '1cd7ab22' } : undefined);
 
     mod.patch(bagPath, bagApi ? 'bagZones' : 'vungTui', (goc) => (nv, content) => {
       const cfg = runtime.cfg;
@@ -83,7 +83,7 @@ export function installBoot(tt, mod) {
       if (nv?.trangBi?.tru_vat && p.ringSlots > 0) push(nv.trangBi.tru_vat, p.ringSlots);
       if (nv?.trangBi?.phuong_tien && p.vehSlots > 0) push(nv.trangBi.phuong_tien, p.vehSlots);
       return list;
-    });
+    }, bagApi ? { expect: 'befbe7fc' } : undefined);
   } catch (e) {
     mod.log('Không patch được sucChua/vungTui:', e?.message);
   }
@@ -95,10 +95,10 @@ export function installBoot(tt, mod) {
     );
     mod.patch('core/character/character', 'drugCapped', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? false : goc(...args),
-    );
+    , { expect: '92380fe7' });
     mod.patch('core/character/character', 'drugUseFactor', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? 1 : goc(...args),
-    );
+    , { expect: 'db871ebe' });
   } catch {}
 
   // =========================================================================
@@ -160,7 +160,7 @@ export function installBoot(tt, mod) {
           currentYear: ctx?.run?.nam ?? 1000,
           baseYear: getBaseYear(ctx?.run),
           totalBought,
-        });
+        }, { expect: 'a2d2c8a5' });
         return pool.effectiveBase;
       };
     });
@@ -193,7 +193,7 @@ export function installBoot(tt, mod) {
         currentYear: ctx?.run?.nam ?? 1000,
         baseYear: getBaseYear(ctx?.run),
         totalBought,
-      });
+      }, { expect: 'cabbc1d1' });
       return pool.effectiveBought ?? 0;
     });
 
@@ -210,7 +210,7 @@ export function installBoot(tt, mod) {
         }
       } catch {}
       return res;
-    });
+    }, { expect: 'dee80c4c' });
   } catch (e) {
     mod.log('Không patch được tồn kho tiệm:', e?.message);
   }
@@ -220,7 +220,7 @@ export function installBoot(tt, mod) {
     mod.patch('core/encounter/shop/funds', 'shopFundsBase', (goc) => (ctx, slot, enc) => {
       const orig = goc(ctx, slot, enc);
       return scaleShopFundsBase(orig, runtime.cfg.shopFundsMult || 1);
-    });
+    }, { expect: '71fcd509' });
   } catch (e) {
     mod.log('Không patch được vốn tiệm:', e?.message);
   }
@@ -243,29 +243,30 @@ export function installBoot(tt, mod) {
       } finally {
         ctx.__tdcsInEffects = Math.max(0, (ctx.__tdcsInEffects || 1) - 1);
       }
-    });
+    }, { expect: '3fc22f2a' });
 
-    // Dùng hook chính thức `mod.addItemGainHook` thay vì `mod.patch('core/character/tui_do', 'nhanVaoTui')`
-    // để không bao giờ gây cảnh báo "Mod đè nhau: core/character/bag · receiveToBag" với Hồng Trần Tiên!
-    if (typeof mod.addItemGainHook === 'function') {
-      mod.addItemGainHook((ctx, { id, count, source }) => {
-        const mult = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
-        if (
-          mult > 1 &&
-          !ctx?.__tdcsInEffects &&
-          (source === 'loot' || source === 'harvest') &&
-          id &&
-          count > 0 &&
-          isSafeDropScaleItem(ctx?.content?.items?.get?.(id))
-        ) {
-          const nextQty = Math.min(999, Math.max(1, Math.round(Number(count) * mult)));
-          if (nextQty > count) {
-            return Array(nextQty).fill(id);
-          }
-        }
-        return undefined;
-      });
-    }
+    // receiveToBag gọi runItemGain trước khi thêm vật vào túi. Patch đúng điểm này
+    // để nhân count trực tiếp, không patch receiveToBag và không xung đột Hồng Trần Tiên.
+    mod.patch('core/kernel/modHooks', 'runItemGain', (goc) => (ctx, id, count, source) => {
+      const pairs = goc(ctx, id, count, source);
+      const mult = Math.max(1, Number(runtime.cfg.lootQtyMult) || 1);
+      if (
+        mult <= 1 ||
+        ctx?.__tdcsInEffects ||
+        (source !== 'loot' && source !== 'harvest' && source !== 'encounter') ||
+        !id ||
+        count <= 0 ||
+        !isSafeDropScaleItem(ctx?.content?.items?.get?.(id)) ||
+        !Array.isArray(pairs)
+      ) {
+        return pairs;
+      }
+      return pairs.map(([outId, outCount]) => {
+        const qty = Math.max(1, Number(outCount) || 1);
+        const nextQty = Math.min(999, Math.max(1, Math.round(qty * mult)));
+        return [outId, nextQty];
+      }, { expect: '9c496b35' });
+    });
   } catch (e) {
     mod.log('Không patch được nhân đồ rơi toàn cục:', e?.message);
   }
