@@ -1,8 +1,8 @@
 id: kinh_mach_sach_luoc
 name: Kinh Mạch Sách Lược
-version: 1.4.2
+version: 1.4.3
 api_version: 1
-game_version: "0.3.5k"
+game_version: "0.3.6a"
 author: Vạn Kiếp Đạo Hữu
 devices: [desktop, mobile]
 description: |

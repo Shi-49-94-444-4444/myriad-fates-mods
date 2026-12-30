@@ -297,6 +297,13 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
   const connectedArtifacts = thongManh.filter((m) => m.item?.loai === 'phap_khi');
   const kinhLoTotal = connectedArtifacts.reduce((sum, m) => sum + (Number(m.kinhLo) || 1), 0);
   const kinhLoAvg = connectedArtifacts.length ? kinhLoTotal / connectedArtifacts.length : 0;
+  const kinhLoRoutes = connectedArtifacts.map((m) => ({
+    item: m.item.ten || m.item.id,
+    factor: Math.round((Number(m.kinhLo) || 1) * 100) / 100,
+    path: (Array.isArray(m.kinhLoDuong) ? m.kinhLoDuong : [])
+      .map((idx) => kq.manh?.[idx]?.item?.ten || kq.manh?.[idx]?.item?.id)
+      .filter(Boolean),
+  }));
   const totalCount = manh.length;
 
   // Thống kê Ngự linh (5 dòng), hình học (Huyệt vị, Tương sinh), tỉ lệ Tà đạo và độ khớp tiêu chí
@@ -434,6 +441,7 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
     connectedArtifactCount: connectedArtifacts.length,
     kinhLoTotal: Math.round(kinhLoTotal * 100) / 100,
     kinhLoAvg: Math.round(kinhLoAvg * 100) / 100,
+    kinhLoRoutes,
     brokenCount: Math.max(0, totalCount - connectedCount),
     totalCount,
     perksCount: (kq.perks || []).length,
@@ -634,10 +642,12 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
 
   const lockedManh = [];
   const availCounts = new Map();
+  const lockedCounts = new Map();
 
   curManh.forEach((m, idx) => {
     if (lockedIndices.has(idx)) {
       lockedManh.push({ ...m });
+      if (m?.item) lockedCounts.set(m.item, (lockedCounts.get(m.item) || 0) + 1);
     } else if (m?.item) {
       availCounts.set(m.item, (availCounts.get(m.item) || 0) + 1);
     }
@@ -675,10 +685,16 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
 
   // Đếm bộ đồ sở hữu để ưu tiên ghép đủ bộ khi chạy chiến lược kích bộ
   const setCounts = new Map();
-  for (const id of availCounts.keys()) {
+  for (const [id, qty] of availCounts) {
     try {
       const sid = setMod?.setIdOf?.(id);
-      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + 1);
+      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + qty);
+    } catch {}
+  }
+  for (const [id, qty] of lockedCounts) {
+    try {
+      const sid = setMod?.setIdOf?.(id);
+      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + qty);
     } catch {}
   }
 
@@ -693,6 +709,7 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
       if (!evil && !cfg.allowChinh) continue;
     }
     const pri = computeItemPriorityScore(tt, it, cfg);
+    if (cfg.realmPolicy === 'strict' && cfg.minRealm >= 0 && pri.belowMinRealm) continue;
     const isCongPhap = it.loai === 'cong_phap' ? 1 : 0;
     const grade = rankOfGrade(it.pham_cap);
     const spiritGen = Number(it.linh_luc) || 0;

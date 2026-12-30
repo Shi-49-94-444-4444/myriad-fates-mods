@@ -1,4 +1,4 @@
-/* Kinh Mạch Sách Lược v1.3.0 — Giao diện nút bấm 1 chạm, bộ đếm phép tính trực tiếp & bảng so sánh */
+/* Kinh Mạch Sách Lược — bảng điều khiển gọn, số liệu native và tuyến pháp khí */
 .kmsl-root {
   display: flex;
   flex-direction: column;
@@ -8,6 +8,28 @@
   line-height: 1.45;
 }
 
+/* Compact controls: fit more build choices in the same viewport without shrinking hit targets excessively. */
+.kmsl-root .kmsl-opt-btn,
+.kmsl-root .kmsl-goal-btn,
+.kmsl-root .kmsl-tag-btn,
+.kmsl-root .kmsl-clear-tags-btn {
+  padding: 2px 6px;
+  font-size: calc(10.5px * var(--co-chu, 1));
+  line-height: 1.2;
+}
+.kmsl-root .kmsl-goal-btn { padding: 4px 7px; }
+.kmsl-root .kmsl-opt-btn,
+.kmsl-root .kmsl-goal-btn,
+.kmsl-root .kmsl-tag-btn { min-height: 26px; }
+.kmsl-root .kmsl-row,
+.kmsl-root .kmsl-inline-group,
+.kmsl-root .kmsl-tag-row {
+  gap: 4px;
+}
+.kmsl-root .kmsl-tag-section { gap: 5px; }
+.kmsl-root .kmsl-tag-group { gap: 3px; }
+.kmsl-root .kmsl-card { gap: 6px; padding: 8px 9px; }
+
 .kmsl-card {
   display: flex;
   flex-direction: column;
@@ -16,6 +38,7 @@
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
   background: var(--ui-surface, rgba(255, 252, 244, 0.74));
   border-radius: 3px;
+  contain: layout style;
 }
 
 .kmsl-row {
@@ -218,7 +241,7 @@
   cursor: default;
 }
 
-/* Nhóm thẻ ưu tiên chi tiết: giữ min-height bằng Giao chiến (430px) để đổi qua lại giữa 4 mục tiêu không bao giờ làm nhảy thanh dưới */
+/* Nhóm thẻ ưu tiên cuộn trong vùng giới hạn để không đẩy bộ điều khiển khỏi màn hình */
 .kmsl-goal-hint {
   min-height: 20px;
 }
@@ -228,8 +251,23 @@
   flex-direction: column;
   gap: 7px;
   padding-top: 2px;
-  min-height: 430px;
+  min-height: 0;
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: layout style;
 }
+
+.kmsl-route-details {
+  padding: 5px 8px;
+  border: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.15));
+  border-radius: 3px;
+  background: rgba(43, 43, 43, 0.025);
+  font-size: calc(11px * var(--co-chu, 1));
+}
+.kmsl-route-details summary { cursor: pointer; color: var(--ui-ink-soft, #5f584c); font-weight: 700; }
+.kmsl-route-details ul { margin: 5px 0 0; padding-left: 18px; }
+.kmsl-route-details li { margin: 3px 0; overflow-wrap: anywhere; }
 
 .kmsl-tag-head {
   flex-wrap: nowrap;
@@ -737,6 +775,7 @@ html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::after {
 }
 
 @media (max-width: 560px) {
+  .kmsl-tag-section { max-height: 38vh; }
   .kmsl-seg-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

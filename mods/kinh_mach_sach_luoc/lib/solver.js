@@ -9,6 +9,7 @@ import {
   tagRankWeight,
   isFamiliarSlotUnlocker,
   computeItemPriorityScore,
+  classifyHttPiece,
 } from './build_catalog.js';
 
 export const MOD_ID = 'kinh_mach_sach_luoc';
@@ -52,14 +53,17 @@ const FALLBACK_COMBO_PAIRS = [
 ];
 
 export function normalizeOptimizerConfig(goalOrConfig) {
+  if (goalOrConfig && goalOrConfig._norm) return goalOrConfig;
   if (typeof goalOrConfig === 'string') {
     return {
+      _norm: true,
       goal: goalOrConfig || 'can_bang',
       tags: [],
       splashSlots: [],
       allowChinh: true,
       allowTa: true,
       minRealm: -1,
+      realmPolicy: 'prefer',
       balanceSpirit: true,
       depth: 'deep',
     };
@@ -67,15 +71,44 @@ export function normalizeOptimizerConfig(goalOrConfig) {
   const c = goalOrConfig && typeof goalOrConfig === 'object' ? goalOrConfig : {};
   const validKinds = new Set(['thu', 'khoi_loi', 'trung', 'thi', 'hon']);
   return {
+    _norm: true,
     goal: typeof c.goal === 'string' ? c.goal : 'can_bang',
     tags: Array.isArray(c.tags) ? [...new Set(c.tags.filter((x) => typeof x === 'string' && x.includes(':')))] : [],
     splashSlots: Array.isArray(c.splashSlots) ? [...new Set(c.splashSlots.filter((x) => validKinds.has(x)))] : [],
     allowChinh: c.allowChinh !== false,
     allowTa: c.allowTa !== false,
     minRealm: Number.isFinite(Number(c.minRealm)) ? Number(c.minRealm) : -1,
+    realmPolicy: c.realmPolicy === 'strict' ? 'strict' : 'prefer',
     balanceSpirit: c.balanceSpirit !== false,
     depth: SEARCH_DEPTHS.some((d) => d.value === c.depth) ? c.depth : 'deep',
   };
+}
+
+// Cache nhẹ theo đối tượng `item` để không gọi lặp isEvilItem / classifyHttPiece / itemMatchesTag hàng chục nghìn lần trong vòng lặp tối ưu
+const _itemStaticCache = new WeakMap();
+function getItemStaticMeta(tt, it) {
+  let m = _itemStaticCache.get(it);
+  if (!m) {
+    const nl = it.ngu_linh;
+    const nlKind = nl?.loai ? (nl.loai === 'linh_thu' ? 'thu' : nl.loai) : '';
+    m = {
+      evil: isEvilItem(tt, it),
+      httCls: classifyHttPiece(it),
+      nlKind,
+      hasTamPhap: nlKind ? isFamiliarSlotUnlocker(it, nlKind) : false,
+      tagCache: new Map(),
+    };
+    _itemStaticCache.set(it, m);
+  }
+  return m;
+}
+function itemMatchesTagCached(tt, it, meta, tag) {
+  let hit = meta.tagCache.get(tag);
+  if (hit === undefined) {
+    hit = itemMatchesTag(tt, it, tag);
+    meta.tagCache.set(tag, hit);
+  }
+  return hit;
 }
 
 function cloneNvWithManh(nv, manh) {
@@ -158,11 +191,11 @@ function analyzeSets(tt, thongManh) {
       const def = content.itemSets.get(a.setId);
       const tiers = Array.isArray(a.tiers) ? a.tiers : [];
       if (!tiers.length) continue;
-      setScore += tiers.length;
+      setScore += tiers.length * (def?.mon?.length >= 6 ? 1.6 : 1);
       const maxTier = def ? Math.max(0, ...Object.keys(def.bac || {}).map(Number)) : 0;
       const hasUlt = Boolean(def && a.count >= (def.mon?.length || 99) && def.bac?.[maxTier]?.chieu);
       if (hasUlt) {
-        setScore += 2;
+        setScore += 2.5;
         fullSetUltCount += 1;
       }
       activeSetNames.push(`${def?.ten || a.setId} (${a.count}/${def?.mon?.length || a.count}${hasUlt ? ' · Tuyệt chiêu' : ''})`);
@@ -261,6 +294,16 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
   const allEvaluated = (kq.manh || []).filter(Boolean);
   const thongManh = allEvaluated.filter((m) => m.thong);
   const connectedCount = thongManh.length;
+  const connectedArtifacts = thongManh.filter((m) => m.item?.loai === 'phap_khi');
+  const kinhLoTotal = connectedArtifacts.reduce((sum, m) => sum + (Number(m.kinhLo) || 1), 0);
+  const kinhLoAvg = connectedArtifacts.length ? kinhLoTotal / connectedArtifacts.length : 0;
+  const kinhLoRoutes = connectedArtifacts.map((m) => ({
+    item: m.item.ten || m.item.id,
+    factor: Math.round((Number(m.kinhLo) || 1) * 100) / 100,
+    path: (Array.isArray(m.kinhLoDuong) ? m.kinhLoDuong : [])
+      .map((idx) => kq.manh?.[idx]?.item?.ten || kq.manh?.[idx]?.item?.id)
+      .filter(Boolean),
+  }));
   const totalCount = manh.length;
 
   // Thống kê Ngự linh (5 dòng), hình học (Huyệt vị, Tương sinh), tỉ lệ Tà đạo và độ khớp tiêu chí
@@ -281,6 +324,8 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
   const coveredTags = new Set();
   let belowMinRealmCount = 0;
   let wrongPathCount = 0;
+  let httPowerScore = 0;
+  const httCounts = { cuu_bi: 0, thap_hung: 0, luc_tu: 0, tien_de: 0, thai_so_kiem: 0 };
 
   const bothPathsOff = cfg ? (!cfg.allowChinh && !cfg.allowTa) : false;
 
@@ -293,7 +338,15 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
     acupointHits += Number(m.acupoints) || 0;
     generators += Number(m.generators) || 0;
 
-    const evil = isEvilItem(tt, it);
+    const sm = getItemStaticMeta(tt, it);
+    const httCls = sm.httCls;
+    if (httCls) {
+      httCounts[httCls] += 1;
+      const baseHtt = httCls === 'tien_de' ? 420 : httCls === 'cuu_bi' ? 360 : httCls === 'thap_hung' ? 320 : 280;
+      httPowerScore += baseHtt * heSo;
+    }
+
+    const evil = sm.evil;
     if (evil) evilCells += cells;
 
     if (cfg) {
@@ -308,7 +361,7 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
         let weightedHits = 0;
         for (let ti = 0; ti < cfg.tags.length; ti++) {
           const t = cfg.tags[ti];
-          if (itemMatchesTag(tt, it, t)) {
+          if (itemMatchesTagCached(tt, it, sm, t)) {
             weightedHits += tagRankWeight(ti);
             coveredTags.add(t);
           }
@@ -321,13 +374,12 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
     }
 
     const nl = it.ngu_linh;
-    if (nl && nl.loai) {
-      const k = nl.loai === 'linh_thu' ? 'thu' : nl.loai;
-      const bucket = nguLinh[k];
+    if (nl && sm.nlKind) {
+      const bucket = nguLinh[sm.nlKind];
       if (bucket) {
         bucket.count += 1;
         bucket.factor += heSo;
-        if (isFamiliarSlotUnlocker(it, k)) bucket.hasTamPhap = true;
+        if (sm.hasTamPhap) bucket.hasTamPhap = true;
         if (nl.giam_gia) bucket.discount = Math.max(bucket.discount, Number(nl.giam_gia) || 0);
         if (nl.duong_thuong) bucket.support += Number(nl.duong_thuong) * 100;
         if (nl.hoi_con) bucket.support += Number(nl.hoi_con) * 60;
@@ -386,6 +438,10 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
     reflectSkillCount: reflectSkills.length,
     diemNghich: kq.diemNghich || 0,
     connectedCount,
+    connectedArtifactCount: connectedArtifacts.length,
+    kinhLoTotal: Math.round(kinhLoTotal * 100) / 100,
+    kinhLoAvg: Math.round(kinhLoAvg * 100) / 100,
+    kinhLoRoutes,
     brokenCount: Math.max(0, totalCount - connectedCount),
     totalCount,
     perksCount: (kq.perks || []).length,
@@ -407,6 +463,8 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
     splashUnlocked,
     belowMinRealmCount,
     wrongPathCount,
+    httPowerScore: Math.round(httPowerScore),
+    httCounts,
   };
 }
 
@@ -427,7 +485,9 @@ export function scoreLayout(m, goalOrConfig) {
   const avoidPenalty = m.avoidCount * 150;
   const wrongPathPenalty = m.wrongPathCount * 2200;
   const evilTipPenalty = cfg.allowChinh && !cfg.allowTa && m.evilShare >= 0.25 ? 1800 : 0;
-  const minRealmPenalty = cfg.minRealm >= 0 ? m.belowMinRealmCount * 290 : 0;
+  const minRealmPenalty = cfg.minRealm >= 0
+    ? m.belowMinRealmCount * (cfg.realmPolicy === 'strict' ? 100000 : 18)
+    : 0;
 
   // Điểm cân đối Linh lực (Hồi/Dùng): Bật -> siết chặt đủ LL xoay chiêu; Tắt -> Dồn full sát thương, bỏ qua thiếu LL!
   const balanceSpirit = cfg.balanceSpirit !== false;
@@ -439,6 +499,16 @@ export function scoreLayout(m, goalOrConfig) {
     spiritTerm = balanceBonus + m.linhLuc * 20 - deficitPen - peakPen;
   }
 
+  // Cộng hưởng bộ lớn Hồng Trần Tiên (Cửu Bí 9 món, Thập Hung 10 món, Lục Tự 6 món, Tiên Đế, Thái Sơ Kiếm)
+  const hc = m.httCounts || {};
+  const httSynergyBonus =
+    (Number(m.httPowerScore) || 0) +
+    (hc.cuu_bi >= 2 ? hc.cuu_bi * hc.cuu_bi * 55 : 0) +
+    (hc.thap_hung >= 2 ? hc.thap_hung * hc.thap_hung * 45 : 0) +
+    (hc.luc_tu >= 2 ? hc.luc_tu * hc.luc_tu * 50 : 0) +
+    (hc.thai_so_kiem >= 2 ? hc.thai_so_kiem * 180 : 0) +
+    (hc.tien_de >= 2 ? hc.tien_de * 210 : 0);
+
   const synergyBonus =
     m.setScore * 145 +
     m.fullSetUltCount * 180 +
@@ -446,7 +516,8 @@ export function scoreLayout(m, goalOrConfig) {
     m.perksCount * 36 +
     m.acupointHits * 34 +
     m.generators * 22 +
-    m.hoUng * 25;
+    m.hoUng * 25 +
+    httSynergyBonus;
 
   let baseScore = 0;
   if (goal === 'cong') {
@@ -571,10 +642,12 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
 
   const lockedManh = [];
   const availCounts = new Map();
+  const lockedCounts = new Map();
 
   curManh.forEach((m, idx) => {
     if (lockedIndices.has(idx)) {
       lockedManh.push({ ...m });
+      if (m?.item) lockedCounts.set(m.item, (lockedCounts.get(m.item) || 0) + 1);
     } else if (m?.item) {
       availCounts.set(m.item, (availCounts.get(m.item) || 0) + 1);
     }
@@ -589,7 +662,16 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
     if (free <= 0) continue;
     const it = content.items?.get?.(id);
     if (!it || (kmMod?.laManh ? !kmMod.laManh(it) : !it.hinh)) continue;
-    if ((Number(it.canh_gioi) || 0) > (Number(nv.canhGioi) || 0)) continue;
+    // Tôn trọng đúng cổng cảnh giới của Hồng Trần Tiên (`canhGioiDungManh` / `itemPlaceError`)
+    const reqRealm = typeof kmMod?.canhGioiDungManh === 'function'
+      ? Number(kmMod.canhGioiDungManh(it))
+      : Number(it.canh_gioi);
+    if (Number.isFinite(reqRealm) && reqRealm > (Number(nv.canhGioi) || 0)) continue;
+    if (typeof kmMod?.itemPlaceError === 'function') {
+      try {
+        if (kmMod.itemPlaceError(nv, it, id)) continue;
+      } catch {}
+    }
     availCounts.set(id, (availCounts.get(id) || 0) + free);
   }
 
@@ -603,10 +685,16 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
 
   // Đếm bộ đồ sở hữu để ưu tiên ghép đủ bộ khi chạy chiến lược kích bộ
   const setCounts = new Map();
-  for (const id of availCounts.keys()) {
+  for (const [id, qty] of availCounts) {
     try {
       const sid = setMod?.setIdOf?.(id);
-      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + 1);
+      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + qty);
+    } catch {}
+  }
+  for (const [id, qty] of lockedCounts) {
+    try {
+      const sid = setMod?.setIdOf?.(id);
+      if (sid) setCounts.set(sid, (setCounts.get(sid) || 0) + qty);
     } catch {}
   }
 
@@ -621,6 +709,7 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
       if (!evil && !cfg.allowChinh) continue;
     }
     const pri = computeItemPriorityScore(tt, it, cfg);
+    if (cfg.realmPolicy === 'strict' && cfg.minRealm >= 0 && pri.belowMinRealm) continue;
     const isCongPhap = it.loai === 'cong_phap' ? 1 : 0;
     const grade = rankOfGrade(it.pham_cap);
     const spiritGen = Number(it.linh_luc) || 0;
@@ -711,6 +800,220 @@ function buildDiff(curManh, bestManh) {
 }
 
 /**
+ * Bộ chỉ mục hình học siêu tốc bằng BigInt bitmask:
+ * - Gọi `kmMod.validPlacements(emptyNv, ...)` ĐÚNG 1 LẦN duy nhất cho mỗi mảnh (thay vì 500–3.000 lần qua Proxy của Hồng Trần Tiên!).
+ * - Mọi kiểm tra chồng lấn & kề cạnh trong suốt quá trình tối ưu chỉ tốn phép toán bit O(1) (~0.002ms)!
+ * - Tự xếp hạng sẵn vị trí theo Huyệt vị + Kề mảnh đã đặt + Khớp hệ, chỉ đánh giá top K vị trí sáng giá nhất!
+ */
+function createFastPlacementIndex(nv, content, kmMod) {
+  const emptyNv = cloneNvWithManh(nv, []);
+  // Bảng ánh xạ tọa độ (x,y) -> chỉ số bit 0..127 không dùng chuỗi (tốc độ thanh ghi SMI!)
+  const GRID_STRIDE = 32;
+  const GRID_OFF = 4;
+  const coordBits = new Int16Array(GRID_STRIDE * GRID_STRIDE).fill(-1);
+  const acupointBits = new Uint8Array(256);
+  const cellElemByBit = new Array(256);
+  let nextBit = 0;
+
+  const getBitFast = (x, y) => {
+    const gx = x + GRID_OFF;
+    const gy = y + GRID_OFF;
+    if (gx < 0 || gx >= GRID_STRIDE || gy < 0 || gy >= GRID_STRIDE) return -1;
+    return coordBits[gy * GRID_STRIDE + gx];
+  };
+
+  const ensureBit = (x, y) => {
+    const gx = x + GRID_OFF;
+    const gy = y + GRID_OFF;
+    if (gx < 0 || gx >= GRID_STRIDE || gy < 0 || gy >= GRID_STRIDE) return -1;
+    const pos = gy * GRID_STRIDE + gx;
+    let b = coordBits[pos];
+    if (b < 0) {
+      if (nextBit >= 128) return -1;
+      b = nextBit++;
+      coordBits[pos] = b;
+    }
+    return b;
+  };
+
+  const rawCells = Array.isArray(nv?.kinhMach?.o) ? nv.kinhMach.o : [];
+  for (let i = 0; i < rawCells.length; i++) {
+    const c = rawCells[i];
+    if (!c || typeof c.x !== 'number' || typeof c.y !== 'number') continue;
+    const b = ensureBit(c.x, c.y);
+    if (b >= 0) {
+      if (c.huyet || c.acupoint) acupointBits[b] = 1;
+      if (c.he) cellElemByBit[b] = c.he;
+    }
+  }
+  if (Array.isArray(nv?.kinhMach?.huyet)) {
+    for (let i = 0; i < nv.kinhMach.huyet.length; i++) {
+      const h = nv.kinhMach.huyet[i];
+      if (h && typeof h.x === 'number' && typeof h.y === 'number') {
+        const b = ensureBit(h.x, h.y);
+        if (b >= 0) acupointBits[b] = 1;
+      }
+    }
+  }
+
+  const shapeCache = new Map();
+  const getShapePoints = (itemId, rot) => {
+    const rNorm = ((Number(rot) || 0) % 4 + 4) % 4;
+    const key = `${itemId}|${rNorm}`;
+    const hit = shapeCache.get(key);
+    if (hit) return hit;
+    const it = content?.items?.get?.(itemId);
+    let pts = null;
+    if (typeof kmMod?.oHinh === 'function' && it?.hinh) {
+      try {
+        const res = kmMod.oHinh(it.hinh, rNorm);
+        if (Array.isArray(res) && res.length) {
+          pts = res.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.y]));
+        }
+      } catch {}
+    }
+    if (!pts) {
+      const hinh = Array.isArray(it?.hinh) ? it.hinh : ['X'];
+      let raw = [];
+      for (let r = 0; r < hinh.length; r++) {
+        const row = String(hinh[r] || '');
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] === 'X' || row[c] === '#' || row[c] === '1') raw.push([c, r]);
+        }
+      }
+      if (!raw.length) raw = [[0, 0]];
+      for (let t = 0; t < rNorm; t++) raw = raw.map(([x, y]) => [-y, x]);
+      let minX = Infinity, minY = Infinity;
+      for (const [x, y] of raw) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+      }
+      pts = raw.map(([x, y]) => [x - minX, y - minY]);
+    }
+    shapeCache.set(key, pts);
+    return pts;
+  };
+
+  // Mã hóa 128 bit bằng 4 số nguyên 32-bit (m0..m3 & adj a0..a3) -> 0 cấp phát BigInt, 0 tạo chuỗi!
+  const maskCache = new Map();
+  const buildMask4 = (itemId, x, y, rot) => {
+    const pts = getShapePoints(itemId, rot);
+    let m0 = 0, m1 = 0, m2 = 0, m3 = 0;
+    let a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+    let acu = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const cx = x + pts[i][0];
+      const cy = y + pts[i][1];
+      const b = ensureBit(cx, cy);
+      if (b >= 0) {
+        if (b < 32) m0 |= (1 << b);
+        else if (b < 64) m1 |= (1 << (b - 32));
+        else if (b < 96) m2 |= (1 << (b - 64));
+        else m3 |= (1 << (b - 96));
+        if (acupointBits[b]) acu += 1;
+      }
+      // 4 ô kề cạnh
+      const n0 = getBitFast(cx + 1, cy), n1 = getBitFast(cx - 1, cy), n2 = getBitFast(cx, cy + 1), n3 = getBitFast(cx, cy - 1);
+      for (const nb of [n0, n1, n2, n3]) {
+        if (nb < 0) continue;
+        if (nb < 32) a0 |= (1 << nb);
+        else if (nb < 64) a1 |= (1 << (nb - 32));
+        else if (nb < 96) a2 |= (1 << (nb - 64));
+        else a3 |= (1 << (nb - 96));
+      }
+    }
+    return { m0, m1, m2, m3, a0: a0 & ~m0, a1: a1 & ~m1, a2: a2 & ~m2, a3: a3 & ~m3, acu };
+  };
+
+  const getPlacementMask = (m) => {
+    const key = `${m.item}|${m.x}|${m.y}|${m.xoay || 0}`;
+    let hit = maskCache.get(key);
+    if (!hit) {
+      hit = buildMask4(m.item, m.x, m.y, m.xoay || 0);
+      if (maskCache.size < 12000) maskCache.set(key, hit);
+    }
+    return hit;
+  };
+
+  const baseSpotsByItem = new Map();
+  const getBaseSpots = (itemId) => {
+    const hit = baseSpotsByItem.get(itemId);
+    if (hit) return hit;
+    let raw = [];
+    try {
+      raw = kmMod.validPlacements(emptyNv, content, itemId, [0, 1, 2, 3]) || [];
+    } catch {
+      raw = [];
+    }
+    const it = content?.items?.get?.(itemId);
+    const itElems = Array.isArray(it?.he) ? it.he : it?.he ? [it.he] : [];
+    // Bảo đảm mọi ô trong raw đều có bit trước khi tính adj
+    for (let i = 0; i < raw.length; i++) {
+      const sp = raw[i];
+      const pts = getShapePoints(itemId, sp.xoay || 0);
+      for (let j = 0; j < pts.length; j++) ensureBit(sp.x + pts[j][0], sp.y + pts[j][1]);
+    }
+    const enriched = new Array(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      const sp = raw[i];
+      const mk = buildMask4(itemId, sp.x, sp.y, sp.xoay || 0);
+      const pts = getShapePoints(itemId, sp.xoay || 0);
+      let elemHits = 0;
+      if (itElems.length) {
+        for (let j = 0; j < pts.length; j++) {
+          const b = getBitFast(sp.x + pts[j][0], sp.y + pts[j][1]);
+          if (b >= 0 && cellElemByBit[b] && itElems.includes(cellElemByBit[b])) elemHits += 1;
+        }
+      }
+      maskCache.set(`${itemId}|${sp.x}|${sp.y}|${sp.xoay || 0}`, mk);
+      enriched[i] = {
+        spot: sp,
+        m0: mk.m0, m1: mk.m1, m2: mk.m2, m3: mk.m3,
+        geomScore: mk.acu * 42 + elemHits * 14,
+      };
+    }
+    enriched.sort((a, b) => b.geomScore - a.geomScore);
+    baseSpotsByItem.set(itemId, enriched);
+    return enriched;
+  };
+
+  const getValidSpotsFast = (placed, itemId, maxSpots = 14) => {
+    const base = getBaseSpots(itemId);
+    if (!base.length) return [];
+    let o0 = 0, o1 = 0, o2 = 0, o3 = 0;
+    let a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+    for (let i = 0; i < placed.length; i++) {
+      const pm = getPlacementMask(placed[i]);
+      o0 |= pm.m0; o1 |= pm.m1; o2 |= pm.m2; o3 |= pm.m3;
+      a0 |= pm.a0; a1 |= pm.a1; a2 |= pm.a2; a3 |= pm.a3;
+    }
+    const hasPlaced = placed.length > 0;
+    const limit = Math.max(4, Math.min(maxSpots, 16));
+    const adjList = [];
+    const freeList = [];
+    for (let i = 0; i < base.length; i++) {
+      const e = base[i];
+      if ((e.m0 & o0) | (e.m1 & o1) | (e.m2 & o2) | (e.m3 & o3)) continue;
+      if (hasPlaced && ((e.m0 & a0) | (e.m1 & a1) | (e.m2 & a2) | (e.m3 & a3))) {
+        adjList.push(e.spot);
+        if (adjList.length >= limit) return adjList;
+      } else {
+        freeList.push(e.spot);
+      }
+    }
+    if (adjList.length >= limit) return adjList.slice(0, limit);
+    const out = adjList;
+    const need = limit - out.length;
+    if (freeList.length <= need) return out.concat(freeList);
+    const step = Math.max(1, Math.floor(freeList.length / need));
+    for (let i = 0; i < freeList.length && out.length < limit; i += step) out.push(freeList[i]);
+    return out;
+  };
+
+  return { getValidSpotsFast };
+}
+
+/**
  * Bộ tối ưu tổ hợp bất đồng bộ nhiều giai đoạn (chạy theo lát cắt 14ms để không đơ game
  * và cập nhật trực tiếp bộ đếm số phép tính + nút Dừng ngay cho người chơi).
  */
@@ -743,11 +1046,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   let rafId = null;
 
   const scheduleNext = (fn) => {
-    if (typeof requestAnimationFrame === 'function') {
-      rafId = requestAnimationFrame(fn);
-    } else {
-      timerId = setTimeout(fn, 0);
-    }
+    // Dùng setTimeout(0) thay vì rAF để không bị bó 1 phép tính/khung hình khi máy đang mở nhiều mod (rAF 20 FPS -> 185s)!
+    timerId = setTimeout(fn, 0);
   };
   const clearScheduled = () => {
     if (timerId !== null) { clearTimeout(timerId); timerId = null; }
@@ -787,24 +1087,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
     return res;
   };
 
-  const spotsCache = new Map();
-  const getValidSpots = (placed, itemId, maxSpots = 44) => {
-    const cacheKey = `${layoutFingerprint(placed)}|${itemId}|${maxSpots}`;
-    const hit = spotsCache.get(cacheKey);
-    if (hit) return hit;
-    const simNv = cloneNvWithManh(nv, placed);
-    let spots = [];
-    try {
-      spots = kmMod.validPlacements(simNv, content, itemId, [0, 1, 2, 3]) || [];
-    } catch {
-      spots = [];
-    }
-    const res = spots.length <= maxSpots
-      ? spots
-      : spots.filter((_, idx) => idx % Math.ceil(spots.length / maxSpots) === 0);
-    if (spotsCache.size < 4000) spotsCache.set(cacheKey, res);
-    return res;
-  };
+  const fastGrid = createFastPlacementIndex(nv, content, kmMod);
+  const getValidSpots = (placed, itemId, maxSpots = 14) => fastGrid.getValidSpotsFast(placed, itemId, maxSpots);
 
   // Trạng thái máy hữu hạn từng bước mịn (mọi pha đều kiểm ngân sách 8ms sau TỪNG phép tính -> tuyệt đối 60 FPS)
   let phase = 'multi_start'; // 'multi_start' | 'local_relocate' | 'local_swap' | 'local_ruin' | 'done'
@@ -931,16 +1215,29 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   const finish = () => {
     clearScheduled();
     const elapsedMs = Math.max(1, Date.now() - startTime);
-    const afterFull = evaluateLayout(tt, nv, bestState.manh, cfg, { fastMode: false });
-    const { added, removed } = buildDiff(curManh, bestState.manh);
+    // Đánh giá CHÍNH XÁC top elite bằng `fastMode: false` (gọi cả `taoBenTa` của Hồng Trần Tiên) để chọn bộ mạnh nhất thực tế!
+    let finalManh = bestState.manh;
+    let afterFull = evaluateLayout(tt, nv, finalManh, cfg, { fastMode: false });
+    let afterFullScore = scoreLayout(afterFull, cfg);
+    for (const el of elites.slice(0, 3)) {
+      if (!el?.manh || layoutFingerprint(el.manh) === layoutFingerprint(finalManh)) continue;
+      const fm = evaluateLayout(tt, nv, el.manh, cfg, { fastMode: false });
+      const fs = scoreLayout(fm, cfg);
+      if (fs > afterFullScore) {
+        finalManh = el.manh;
+        afterFull = fm;
+        afterFullScore = fs;
+      }
+    }
+    const { added, removed } = buildDiff(curManh, finalManh);
     const result = {
       goal: cfg.goal,
       config: cfg,
-      manh: bestState.manh,
+      manh: finalManh,
       before: beforeFull,
       after: afterFull,
       beforeScore: scoreLayout(beforeFull, cfg),
-      afterScore: scoreLayout(afterFull, cfg),
+      afterScore: afterFullScore,
       evalCount,
       elapsedMs,
       strategiesTested: Math.min(strategies.length, stratIdx + (phase === 'multi_start' ? 1 : 0)),
@@ -978,8 +1275,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
       return;
     }
 
-    // Ngân sách JS chặt 8ms / khung hình 16.6ms: mỗi bước chỉ làm 1 phép tính rồi kiểm đồng hồ -> tuyệt đối không giật khung!
-    const sliceDeadline = nowMs() + 8;
+    // Ngân sách 18ms mỗi lát cắt với setTimeout(0): siêu nhanh (xong trong 1–3 giây) mà vẫn nhả luồng mượt cho nút Dừng!
+    const sliceDeadline = nowMs() + 18;
 
     while (nowMs() < sliceDeadline && evalCount < maxEvals && !forceFinish && phase !== 'done') {
       if (phase === 'multi_start') {
@@ -1003,7 +1300,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
           }
           const cand = curRemaining[candIdx++];
           if (!cand) continue;
-          const spots = getValidSpots(curPlaced, cand.id, stratIdx < 4 ? 48 : 32);
+          const spots = getValidSpots(curPlaced, cand.id, stratIdx < 4 ? 14 : 10);
           if (!spots.length) continue;
           msCand = cand;
           msSpots = spots;
@@ -1046,7 +1343,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
           const idx = pieceCursor++;
           relPiece = workingManh[idx];
           relBase = workingManh.filter((_, i) => i !== idx);
-          relSpots = getValidSpots(relBase, relPiece.item, 44);
+          relSpots = getValidSpots(relBase, relPiece.item, 14);
           relSpotIdx = 0;
           relBestSpot = null;
           relBestSc = workingScore;
@@ -1107,7 +1404,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
             continue;
           }
           const cand = swapUnused[swapCandIdx++];
-          const spots = getValidSpots(swapBase, cand.id, 28);
+          const spots = getValidSpots(swapBase, cand.id, 10);
           if (!spots.length) continue;
           swapSpots = spots;
           swapSpotIdx = 0;
@@ -1192,7 +1489,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
             continue;
           }
           const cand = ruinPool[ruinCandIdx++];
-          const spots = getValidSpots(ruinCur, cand.id, 18);
+          const spots = getValidSpots(ruinCur, cand.id, 8);
           if (!spots.length) continue;
           ruinSpots = spots;
           ruinSpotIdx = 0;
@@ -1272,6 +1569,8 @@ export function computeSuggestion(tt, nv, goalOrConfig, lockedIndices = new Set(
   ];
   let best = { manh: normalizedInit, metrics: before, score: beforeScore };
 
+  const fastGrid = createFastPlacementIndex(nv, content, kmMod);
+
   for (const order of strategies) {
     const placed = lockedManh.map((m) => ({ ...m }));
     let curEv = evalOne(placed);
@@ -1280,11 +1579,8 @@ export function computeSuggestion(tt, nv, goalOrConfig, lockedIndices = new Set(
       for (let i = 0; i < remaining.length; i++) {
         const cand = remaining[i];
         if (!cand) continue;
-        const simNv = cloneNvWithManh(nv, placed);
-        let spots = [];
-        try { spots = kmMod.validPlacements(simNv, content, cand.id, [0, 1, 2, 3]) || []; } catch { spots = []; }
-        if (!spots.length) continue;
-        const sample = spots.length > 36 ? spots.filter((_, idx) => idx % Math.ceil(spots.length / 36) === 0) : spots;
+        const sample = fastGrid.getValidSpotsFast(placed, cand.id, 12);
+        if (!sample.length) continue;
         let bestSpot = null;
         let bestEv = curEv;
         for (const sp of sample) {
@@ -1312,10 +1608,8 @@ export function computeSuggestion(tt, nv, goalOrConfig, lockedIndices = new Set(
   for (let i = lockedCount; i < best.manh.length; i++) {
     const piece = best.manh[i];
     const base = best.manh.filter((_, idx) => idx !== i);
-    const simNv = cloneNvWithManh(nv, base);
-    let spots = [];
-    try { spots = kmMod.validPlacements(simNv, content, piece.item, [0, 1, 2, 3]) || []; } catch { spots = []; }
-    for (const sp of spots.slice(0, 36)) {
+    const spots = fastGrid.getValidSpotsFast(base, piece.item, 14);
+    for (const sp of spots) {
       const ev = evalOne([...base, sp]);
       if (ev.score > best.score + 0.5) {
         best = { manh: [...base, sp], metrics: ev.metrics, score: ev.score };

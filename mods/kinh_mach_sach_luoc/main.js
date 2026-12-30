@@ -1,10 +1,12 @@
-// Kinh Mạch Sách Lược v1.4.0 — Tối ưu tổ hợp đa tiêu chí có thứ tự ưu tiên #1/#2/#3, 5 phân hệ Ngự linh, +1 slot Ngự linh, công tắc Cân đối Linh lực, Bộ trận & Tự chiến (không khóa Tỉ thí)
+
+// Kinh Mạch Sách Lược v1.4.3 — native kinh lộ theo pháp khí, strict realm, cache mod-aware, compact UI
 import {
   MAIN_GOALS,
   SEARCH_DEPTHS,
   PATH_OPTIONS,
   FAMILIAR_SPLASH_OPTIONS,
   TAG_GROUPS_BY_GOAL,
+  getTagGroupsForGoal,
   getAllChipsForGoal,
   getChipLabel,
   getMinRealmOptions,
@@ -102,14 +104,18 @@ import {
         }
       };
 
-      let queued = false;
-      const obs = new MutationObserver(() => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => { queued = false; inject(); });
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      inject();
+      if (typeof window !== 'undefined' && window.__tddtBus) {
+        window.__tddtBus.onDom('kmsl:kmBtns', inject, { pauseOnModal: true });
+      } else {
+        let queued = false;
+        const obs = new MutationObserver(() => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => { queued = false; inject(); });
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        inject();
+      }
     }
   },
 });
@@ -123,6 +129,7 @@ function loadKmslPrefs() {
     allowChinh: true,
     allowTa: true,
     minRealm: -1,
+    realmPolicy: 'prefer',
     balanceSpirit: true,
     depth: 'deep',
     saveAutoWithLoadout: true,
@@ -152,6 +159,7 @@ function loadKmslPrefs() {
         allowChinh: raw.allowChinh !== false,
         allowTa: raw.allowTa !== false,
         minRealm: Number.isFinite(Number(raw.minRealm)) ? Number(raw.minRealm) : -1,
+        realmPolicy: raw.realmPolicy === 'strict' ? 'strict' : 'prefer',
         balanceSpirit: raw.balanceSpirit !== false,
         depth: validDepth,
         saveAutoWithLoadout: raw.saveAutoWithLoadout !== false,
@@ -266,13 +274,18 @@ function mountUi(el, tt, opts = {}) {
       allowChinh: savedPrefs.allowChinh,
       allowTa: savedPrefs.allowTa,
       minRealm,
+      realmPolicy: savedPrefs.realmPolicy,
       balanceSpirit: savedPrefs.balanceSpirit !== false,
       depth: savedPrefs.depth,
     };
   };
 
+  let lastLivePaintAt = 0;
   const updateLiveDom = () => {
     if (!liveDom || !liveProgress) return;
+    const now = performance.now();
+    if (now - lastLivePaintAt < 50) return;
+    lastLivePaintAt = now;
     const pct = Math.min(99, Math.max(4, Math.round((liveProgress.evalCount / Math.max(1, liveProgress.targetEvals)) * 100)));
     liveDom.countEl.textContent = fmtNum(liveProgress.evalCount);
     liveDom.phaseEl.textContent = `${liveProgress.phaseLabel} · ${(liveProgress.elapsedMs / 1000).toFixed(1)} giây`;
@@ -418,8 +431,18 @@ function mountUi(el, tt, opts = {}) {
     const cfg = getCurrentConfig(nv);
     const curManh = nv.kinhMach?.manh || [];
     const manhKey = curManh.map((m) => `${m.item}@${m.x},${m.y},${m.xoay || 0}`).join(';');
-    const bagKey = `${Object.keys(nv.tuiDo || {}).length}|${nv.canhGioi || 0}`;
-    const metKey = `${run.seed}|${manhKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}`;
+    // Native tinhKinhMach phụ thuộc cả trạng thái ô thông/tắc, huyệt và số lượng từng vật phẩm.
+    // Chỉ đếm số key túi như trước làm cache stale khi thay số lượng/đổi trạng thái ô.
+    const bagKey = Object.entries(nv.tuiDo || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, count]) => `${id}:${count}`).join('|');
+    const meridianStateKey = JSON.stringify([
+      nv.kinhMach?.trangThai, nv.kinhMach?.huyetThem, nv.kinhMach?.cho,
+      nv.kinhMach?.mastery, nv.kinhMach?.wornYears,
+    ]);
+    // Native fit/route and mod hooks also read constitution, natal, grade/mastery and character traits.
+    const characterStateKey = JSON.stringify([
+      nv.theChat, nv.linhCan, nv.phamChat, nv.natal, nv.natalRunes, nv.dacTinh, nv.tuChat,
+    ]);
+    const metKey = `${run.seed}|${manhKey}|${meridianStateKey}|${bagKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}|${characterStateKey}`;
     if (metKey !== cachedCurMetKey) {
       cachedCurMetKey = metKey;
       cachedCurMet = evaluateLayout(tt, nv, curManh);
@@ -443,9 +466,23 @@ function mountUi(el, tt, opts = {}) {
     const metLine = document.createElement('div');
     metLine.className = 'kmsl-sub';
     metLine.textContent = curMet
-      ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} mảnh · Nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần ${curMet.spellCap})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
+      ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} · Pháp khí thông: ${curMet.connectedArtifactCount} · Kinh lộ TB ×${curMet.kinhLoAvg.toFixed(2)} · Nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần ${curMet.spellCap})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
       : 'Chưa đọc được số liệu kinh mạch.';
     curCard.append(metLine);
+    if (curMet?.kinhLoRoutes?.length) {
+      const routeDetails = document.createElement('details');
+      routeDetails.className = 'kmsl-route-details';
+      const routeSummary = document.createElement('summary');
+      routeSummary.textContent = 'Xem kinh lộ từng pháp khí';
+      const routeList = document.createElement('ul');
+      for (const route of curMet.kinhLoRoutes) {
+        const li = document.createElement('li');
+        li.textContent = `${route.item} · ×${Number(route.factor).toFixed(2)} · ${route.path.length ? route.path.join(' → ') : 'đan điền / tuyến trực tiếp'}`;
+        routeList.append(li);
+      }
+      routeDetails.append(routeSummary, routeList);
+      curCard.append(routeDetails);
+    }
 
     if (curManh.length) {
       const hint = document.createElement('div');
@@ -573,6 +610,21 @@ function mountUi(el, tt, opts = {}) {
       };
       realmBox.append(b);
     }
+    const strictRealmBtn = document.createElement('button');
+    strictRealmBtn.type = 'button';
+    strictRealmBtn.className = `kmsl-opt-btn${cfg.realmPolicy === 'strict' ? ' is-on' : ''}`;
+    strictRealmBtn.textContent = cfg.realmPolicy === 'strict' ? 'Khóa bậc' : 'Ưu tiên mềm';
+    strictRealmBtn.title = cfg.realmPolicy === 'strict'
+      ? 'Loại hẳn đồ dưới ngưỡng cảnh giới; có thể bỏ qua pháp khí nghịch thiên phẩm thấp.'
+      : 'Chỉ giảm nhẹ điểm đồ dưới ngưỡng. Mặc định này vẫn cho pháp khí nghịch thiên hoặc món có chỉ số tốt cạnh tranh.';
+    strictRealmBtn.onclick = () => {
+      if (activeSearch) stopRunningSearch();
+      savedPrefs.realmPolicy = cfg.realmPolicy === 'strict' ? 'prefer' : 'strict';
+      persistKmslPrefs();
+      lastResult = null;
+      render();
+    };
+    realmBox.append(strictRealmBtn);
     filterGrid.append(realmBox);
 
     // Hàng phụ: Mở kèm 1 slot Ngự linh (chỉ gắn 1 tâm pháp lấy ô, phần lưới còn lại dồn cho build chính)
@@ -627,7 +679,7 @@ function mountUi(el, tt, opts = {}) {
       }).counts;
       poolCountsCache.set(poolKey, poolCounts);
     }
-    const groups = TAG_GROUPS_BY_GOAL[cfg.goal] || TAG_GROUPS_BY_GOAL.can_bang;
+    const groups = getTagGroupsForGoal(tt, cfg.goal);
     const tagRankMap = new Map(cfg.tags.map((id, i) => [id, i + 1]));
 
     const tagSection = document.createElement('div');
@@ -980,6 +1032,20 @@ function mountUi(el, tt, opts = {}) {
         pillRow.append(cp);
       }
       if (pillRow.children.length) cmpCard.append(pillRow);
+      if (a.kinhLoRoutes?.length) {
+        const details = document.createElement('details');
+        details.className = 'kmsl-route-details';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Lộ tuyến pháp khí trong phương án mới';
+        const list = document.createElement('ul');
+        for (const route of a.kinhLoRoutes) {
+          const li = document.createElement('li');
+          li.textContent = `${route.item} · ×${Number(route.factor).toFixed(2)} · ${route.path.length ? route.path.join(' → ') : 'đan điền / tuyến trực tiếp'}`;
+          list.append(li);
+        }
+        details.append(summary, list);
+        cmpCard.append(details);
+      }
 
       const fmtDiff = (oldV, newV, suffix = '', lowerIsBetter = false) => {
         const d = Math.round((newV - oldV) * 10) / 10;
@@ -992,6 +1058,8 @@ function mountUi(el, tt, opts = {}) {
       };
 
       const rows = [
+        ['Pháp khí thông', b.connectedArtifactCount, a.connectedArtifactCount, '', false],
+        ['Kinh lộ trung bình', b.kinhLoAvg, a.kinhLoAvg, '×', false],
         ['Chiêu mạnh nhất', b.maxAtk, a.maxAtk, '', false],
         ['Tổng 3 chiêu đầu', b.sumTopAtk, a.sumTopAtk, '', false],
         ['Pháp lực', b.spellPower, a.spellPower, '', false],

@@ -1,5 +1,4 @@
-// Danh mục mục tiêu, hệ, vũ khí, phái, lối đánh, tu luyện & 5 dòng Ngự linh cho Kinh Mạch Sách Lược v1.3.0
-// 100% chỉ đọc theo đúng dữ liệu 0.3.5k (không mod.patch, không khóa Tỉ thí)
+// Danh mục build và thẻ ưu tiên. Phép tính bố trí luôn lấy từ engine runtime (bao gồm patch mod đang bật).
 
 export const MAIN_GOALS = Object.freeze([
   { value: 'cong', label: 'Giao chiến', hint: 'Ưu tiên sát thương thực chiến, đủ linh lực xoay chiêu, kích hoạt bộ đồ và combo.' },

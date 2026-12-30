@@ -1,5 +1,5 @@
 const __subModQueue = [];
-// Kinh Mạch Sách Lược v1.4.1 — cảnh giới mềm/khóa bậc, lựa chọn gọn, đa tiêu chí + Bộ trận & Tự chiến
+// Kinh Mạch Sách Lược v1.4.3 — native kinh lộ theo pháp khí, strict realm, cache mod-aware, compact UI
 import {
   MAIN_GOALS,
   SEARCH_DEPTHS,
@@ -280,8 +280,12 @@ function mountUi(el, tt, opts = {}) {
     };
   };
 
+  let lastLivePaintAt = 0;
   const updateLiveDom = () => {
     if (!liveDom || !liveProgress) return;
+    const now = performance.now();
+    if (now - lastLivePaintAt < 50) return;
+    lastLivePaintAt = now;
     const pct = Math.min(99, Math.max(4, Math.round((liveProgress.evalCount / Math.max(1, liveProgress.targetEvals)) * 100)));
     liveDom.countEl.textContent = fmtNum(liveProgress.evalCount);
     liveDom.phaseEl.textContent = `${liveProgress.phaseLabel} · ${(liveProgress.elapsedMs / 1000).toFixed(1)} giây`;
@@ -430,8 +434,15 @@ function mountUi(el, tt, opts = {}) {
     // Native tinhKinhMach phụ thuộc cả trạng thái ô thông/tắc, huyệt và số lượng từng vật phẩm.
     // Chỉ đếm số key túi như trước làm cache stale khi thay số lượng/đổi trạng thái ô.
     const bagKey = Object.entries(nv.tuiDo || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, count]) => `${id}:${count}`).join('|');
-    const meridianStateKey = `${(nv.kinhMach?.trangThai || []).join(',')}|${(nv.kinhMach?.huyetThem || []).join(',')}|${nv.kinhMach?.cho?.mo || 0}|${(nv.kinhMach?.cho?.moDan || []).join(',')}`;
-    const metKey = `${run.seed}|${manhKey}|${meridianStateKey}|${bagKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}|${nv.linhCan?.he?.join(',') || ''}|${JSON.stringify(nv.theChat || null)}|${JSON.stringify(nv.dacTinh || null)}`;
+    const meridianStateKey = JSON.stringify([
+      nv.kinhMach?.trangThai, nv.kinhMach?.huyetThem, nv.kinhMach?.cho,
+      nv.kinhMach?.mastery, nv.kinhMach?.wornYears,
+    ]);
+    // Native fit/route and mod hooks also read constitution, natal, grade/mastery and character traits.
+    const characterStateKey = JSON.stringify([
+      nv.theChat, nv.linhCan, nv.phamChat, nv.natal, nv.natalRunes, nv.dacTinh, nv.tuChat,
+    ]);
+    const metKey = `${run.seed}|${manhKey}|${meridianStateKey}|${bagKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}|${characterStateKey}`;
     if (metKey !== cachedCurMetKey) {
       cachedCurMetKey = metKey;
       cachedCurMet = evaluateLayout(tt, nv, curManh);
@@ -458,6 +469,20 @@ function mountUi(el, tt, opts = {}) {
       ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} · Pháp khí thông: ${curMet.connectedArtifactCount} · Kinh lộ TB ×${curMet.kinhLoAvg.toFixed(2)} · Nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần ${curMet.spellCap})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
       : 'Chưa đọc được số liệu kinh mạch.';
     curCard.append(metLine);
+    if (curMet?.kinhLoRoutes?.length) {
+      const routeDetails = document.createElement('details');
+      routeDetails.className = 'kmsl-route-details';
+      const routeSummary = document.createElement('summary');
+      routeSummary.textContent = 'Xem kinh lộ từng pháp khí';
+      const routeList = document.createElement('ul');
+      for (const route of curMet.kinhLoRoutes) {
+        const li = document.createElement('li');
+        li.textContent = `${route.item} · ×${Number(route.factor).toFixed(2)} · ${route.path.length ? route.path.join(' → ') : 'đan điền / tuyến trực tiếp'}`;
+        routeList.append(li);
+      }
+      routeDetails.append(routeSummary, routeList);
+      curCard.append(routeDetails);
+    }
 
     if (curManh.length) {
       const hint = document.createElement('div');
@@ -1007,6 +1032,20 @@ function mountUi(el, tt, opts = {}) {
         pillRow.append(cp);
       }
       if (pillRow.children.length) cmpCard.append(pillRow);
+      if (a.kinhLoRoutes?.length) {
+        const details = document.createElement('details');
+        details.className = 'kmsl-route-details';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Lộ tuyến pháp khí trong phương án mới';
+        const list = document.createElement('ul');
+        for (const route of a.kinhLoRoutes) {
+          const li = document.createElement('li');
+          li.textContent = `${route.item} · ×${Number(route.factor).toFixed(2)} · ${route.path.length ? route.path.join(' → ') : 'đan điền / tuyến trực tiếp'}`;
+          list.append(li);
+        }
+        details.append(summary, list);
+        cmpCard.append(details);
+      }
 
       const fmtDiff = (oldV, newV, suffix = '', lowerIsBetter = false) => {
         const d = Math.round((newV - oldV) * 10) / 10;
