@@ -427,8 +427,11 @@ function mountUi(el, tt, opts = {}) {
     const cfg = getCurrentConfig(nv);
     const curManh = nv.kinhMach?.manh || [];
     const manhKey = curManh.map((m) => `${m.item}@${m.x},${m.y},${m.xoay || 0}`).join(';');
-    const bagKey = `${Object.keys(nv.tuiDo || {}).length}|${nv.canhGioi || 0}`;
-    const metKey = `${run.seed}|${manhKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}`;
+    // Native tinhKinhMach phụ thuộc cả trạng thái ô thông/tắc, huyệt và số lượng từng vật phẩm.
+    // Chỉ đếm số key túi như trước làm cache stale khi thay số lượng/đổi trạng thái ô.
+    const bagKey = Object.entries(nv.tuiDo || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, count]) => `${id}:${count}`).join('|');
+    const meridianStateKey = `${(nv.kinhMach?.trangThai || []).join(',')}|${(nv.kinhMach?.huyetThem || []).join(',')}|${nv.kinhMach?.cho?.mo || 0}|${(nv.kinhMach?.cho?.moDan || []).join(',')}`;
+    const metKey = `${run.seed}|${manhKey}|${meridianStateKey}|${bagKey}|${nv.canhGioi || 0}|${nv.tieuCanhGioi || 0}|${nv.linhCan?.he?.join(',') || ''}|${JSON.stringify(nv.theChat || null)}|${JSON.stringify(nv.dacTinh || null)}`;
     if (metKey !== cachedCurMetKey) {
       cachedCurMetKey = metKey;
       cachedCurMet = evaluateLayout(tt, nv, curManh);
@@ -452,7 +455,7 @@ function mountUi(el, tt, opts = {}) {
     const metLine = document.createElement('div');
     metLine.className = 'kmsl-sub';
     metLine.textContent = curMet
-      ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} mảnh · Nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần ${curMet.spellCap})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
+      ? `Thông mạch: ${curMet.connectedCount}/${curMet.totalCount} · Pháp khí thông: ${curMet.connectedArtifactCount} · Kinh lộ TB ×${curMet.kinhLoAvg.toFixed(2)} · Nghịch: ${curMet.diemNghich} · Chiêu mạnh nhất: ${curMet.maxAtk} · Pháp lực: ${curMet.spellPower}${curMet.spellCap ? ` (trần ${curMet.spellCap})` : ''} · Tốc độ tu: +${curMet.tocDoTu}%`
       : 'Chưa đọc được số liệu kinh mạch.';
     curCard.append(metLine);
 
@@ -1016,6 +1019,8 @@ function mountUi(el, tt, opts = {}) {
       };
 
       const rows = [
+        ['Pháp khí thông', b.connectedArtifactCount, a.connectedArtifactCount, '', false],
+        ['Kinh lộ trung bình', b.kinhLoAvg, a.kinhLoAvg, '×', false],
         ['Chiêu mạnh nhất', b.maxAtk, a.maxAtk, '', false],
         ['Tổng 3 chiêu đầu', b.sumTopAtk, a.sumTopAtk, '', false],
         ['Pháp lực', b.spellPower, a.spellPower, '', false],

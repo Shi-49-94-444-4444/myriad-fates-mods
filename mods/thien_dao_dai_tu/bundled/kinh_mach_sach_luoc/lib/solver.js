@@ -294,6 +294,9 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
   const allEvaluated = (kq.manh || []).filter(Boolean);
   const thongManh = allEvaluated.filter((m) => m.thong);
   const connectedCount = thongManh.length;
+  const connectedArtifacts = thongManh.filter((m) => m.item?.loai === 'phap_khi');
+  const kinhLoTotal = connectedArtifacts.reduce((sum, m) => sum + (Number(m.kinhLo) || 1), 0);
+  const kinhLoAvg = connectedArtifacts.length ? kinhLoTotal / connectedArtifacts.length : 0;
   const totalCount = manh.length;
 
   // Thống kê Ngự linh (5 dòng), hình học (Huyệt vị, Tương sinh), tỉ lệ Tà đạo và độ khớp tiêu chí
@@ -428,6 +431,9 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
     reflectSkillCount: reflectSkills.length,
     diemNghich: kq.diemNghich || 0,
     connectedCount,
+    connectedArtifactCount: connectedArtifacts.length,
+    kinhLoTotal: Math.round(kinhLoTotal * 100) / 100,
+    kinhLoAvg: Math.round(kinhLoAvg * 100) / 100,
     brokenCount: Math.max(0, totalCount - connectedCount),
     totalCount,
     perksCount: (kq.perks || []).length,
