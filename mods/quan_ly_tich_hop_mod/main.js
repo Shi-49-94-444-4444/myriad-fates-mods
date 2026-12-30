@@ -353,10 +353,15 @@ function makeToggleRow(label, desc, checked, onChange) {
         }
       }
 
-      // Gắn huy hiệu Main trên màn Nhân vật (`.bnv-trai`)
+      // Gắn huy hiệu Main bên trong vùng cuộn `.bnv-trai-cuon` (để cuộn tự nhiên theo nội dung, không bị đứng ghim trên đầu!)
       const bnvLeft = document.querySelector('.bnv-trai');
       if (bnvLeft) {
-        let slot = bnvLeft.querySelector('.qlth-main-badge-host');
+        const bnvScroll = bnvLeft.querySelector('.bnv-trai-cuon') || bnvLeft;
+        // Dọn bản cũ nếu trước đó gắn nhầm ra ngoài `.bnv-trai-cuon`
+        for (const stale of bnvLeft.querySelectorAll(':scope > .qlth-main-badge-host')) {
+          if (bnvScroll !== bnvLeft) stale.remove();
+        }
+        let slot = bnvScroll.querySelector('.qlth-main-badge-host');
         if (!prefs.enablePrestigeBadges) {
           slot?.remove();
         } else {
@@ -367,9 +372,9 @@ function makeToggleRow(label, desc, checked, onChange) {
             if (!slot) {
               slot = document.createElement('div');
               slot.className = 'qlth-main-badge-host';
-              const anchor = bnvLeft.querySelector('.bnv-ten, .bnv-trai-dau, .bnv-dau');
+              const anchor = bnvScroll.querySelector('.bnv-ten, .bnv-trai-dau, .bnv-dau');
               if (anchor) anchor.insertAdjacentElement('afterend', slot);
-              else bnvLeft.prepend(slot);
+              else bnvScroll.prepend(slot);
             }
             slot.dataset.sig = sig;
             slot.replaceChildren(renderBadgeNode(data, { animated: prefs.animatePrestigeBadges }));

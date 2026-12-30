@@ -156,7 +156,6 @@ export function renderBadgeNode(badgeData, { animated = true } = {}) {
 
   const rp = document.createElement('span');
   rp.className = 'qlth-realm-pill';
-  rp.textContent = badgeData.realmPill.text;
   rp.style.background = badgeData.realmPill.style.bg;
   rp.style.borderColor = badgeData.realmPill.style.border;
   rp.style.color = badgeData.realmPill.style.text;
