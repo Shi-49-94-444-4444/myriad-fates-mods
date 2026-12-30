@@ -64,7 +64,7 @@ const EFFECT_META_KEYS = new Set([
 ]);
 
 const HANDLED_EFFECT_KEYS = new Set([
-  'combat', 'add_item', 'remove_item', 'roi_quy', 'roi_ho', 'mua', 'doi', 'linh_ngo',
+  'combat', 'add_item', 'remove_item', 'roi_quy', 'roi_toc', 'roi_ho', 'mua', 'doi', 'linh_ngo',
   'thach_dau', 'sect_spar', 'goto_encounter', 'goto_scene', 'loi_choi', 'luyen_thu',
   'tu_luyen', 'kinh_nghiem_nghe', 'truyen_don_phuong', 'y_canh', 'break_obstacle',
   'treo_thuong_xong', 'ket_thuc_the_cuc', 'phuc_phan', 'danh_vong_lap', 'hung_thinh',
@@ -133,7 +133,8 @@ const EFFECT_LABELS = {
   luan_dao_moi: 'Luân đạo mới',
   npc_trong_thuong: 'NPC trọng thương',
   tao_thien_tai: 'Tạo thiên tai',
-  roi_toc: 'Rời tộc',
+  roi_toc: 'Rơi tộc',
+  roi_ho: 'Rơi họ',
   luyen_che: 'Luyện chế',
   ket_cuc_dai_chien: 'Kết cục đại chiến',
   npc_tinh_y: 'NPC tình ý',
@@ -270,32 +271,47 @@ const EFFECT_LABELS = {
   thu_do_de: 'Thủ đồ đệ',
 };
 
-function formatEffectValue(value) {
+function resolveIdName(tt, raw) {
+  const s = resolveTemplateRef(tt, raw);
+  if (!s || typeof s !== 'string') return '';
+  if (s.includes('{')) return s;
+  if (s.startsWith('enemy.')) return tt?.content?.enemies?.get?.(s)?.ten || s;
+  if (s.startsWith('npc.')) {
+    const npc = tt?.content?.npcs?.get?.(s);
+    return npc?.ten || npc?.name || s;
+  }
+  if (s.startsWith('item.')) return tt?.content?.items?.get?.(s)?.ten || s;
+  if (s.startsWith('enc.')) return tt?.content?.encounters?.get?.(s)?.ten || s;
+  if (s.startsWith('toc.')) return tt?.content?.tocYeu?.get?.(s)?.ten || s;
+  return s;
+}
+
+function formatEffectValue(value, tt = null) {
   if (value === undefined || value === null || value === '') return '';
   if (typeof value === 'number') return Number.isFinite(value) ? (value > 0 ? `+${value}` : String(value)) : '';
   if (typeof value === 'boolean') return value ? 'Bật' : 'Tắt';
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.slice(0, 3).map((x) => formatEffectValue(x)).filter(Boolean).join(', ');
+  if (typeof value === 'string') return resolveIdName(tt, value);
+  if (Array.isArray(value)) return value.slice(0, 3).map((x) => formatEffectValue(x, tt)).filter(Boolean).join(', ');
   if (typeof value === 'object') {
     const entries = Object.entries(value)
       .slice(0, 4)
-      .map(([k, v]) => `${k}=${formatEffectValue(v)}`)
+      .map(([k, v]) => `${k}=${formatEffectValue(v, tt)}`)
       .filter((x) => x && !x.endsWith('='));
     return entries.join(', ');
   }
   return String(value);
 }
 
-function describeUnknownEffect(key, value) {
+function describeUnknownEffect(key, value, tt = null) {
   const label = EFFECT_LABELS[key] || key.replace(/_/g, ' ');
-  const val = formatEffectValue(value);
+  const val = formatEffectValue(value, tt);
   return val ? `${label}: ${val}` : label;
 }
 
 const TRAP_EFFECT_KEYS = new Set([
   'to_the_death', 'tieu_canh_gioi', 'tram_tam_ma',
   'pha_luat_hiep', 'pha_luat_loi', 'tru_ma_ransom', 'thua_thach_dau', 'bo_dong_phu',
-  'phan_gia', 'mat_su_mon', 'mat_kho', 'roi_toc', 'mat_dac_san', 'lose_stones',
+  'phan_gia', 'mat_su_mon', 'mat_kho', 'mat_dac_san', 'lose_stones',
 ]);
 
 function classifyIfCondition(cond) {
@@ -352,6 +368,13 @@ function resolveItemName(tt, raw) {
   if (!id || typeof id !== 'string') return { id: '', name: '' };
   const it = tt?.content?.items?.get?.(id);
   return { id, name: it?.ten || '' };
+}
+
+function resolveEnemyName(tt, raw) {
+  const id = resolveTemplateRef(tt, raw);
+  if (!id || typeof id !== 'string') return { id: '', name: '' };
+  const enemy = tt?.content?.enemies?.get?.(id);
+  return { id, name: enemy?.ten || '' };
 }
 
 function extractItemIds(raw) {
@@ -416,7 +439,7 @@ function inspectEffects(effects = [], tt = null) {
         key === 'if'
       ) continue;
       if (condBucket === 'always' || condBucket === 'won' || condBucket === 'lost') {
-        const line = describeUnknownEffect(key, value);
+        const line = describeUnknownEffect(key, value, tt);
         if (line) addLine(line);
       }
       if (TRAP_EFFECT_KEYS.has(key)) {
@@ -466,8 +489,13 @@ function inspectEffects(effects = [], tt = null) {
       if (id) flags.itemIds.push(id);
       addLine(name ? `Rơi bảo vật: ${name}` : 'Có cơ hội rơi bảo vật');
     }
+    if (ef.roi_toc) {
+      const { name } = resolveEnemyName(tt, ef.roi_toc);
+      addLine(name ? `Rơi tộc: ${name}` : 'Rơi tộc (bảng rơi tộc)');
+    }
     if (ef.roi_ho) {
-      addLine('Rơi chiến lợi phẩm của đối thủ');
+      const { name } = resolveEnemyName(tt, ef.roi_ho);
+      addLine(name ? `Rơi họ: ${name}` : 'Rơi họ (bảng rơi họ)');
     }
     if (ef.mua) {
       const { id, name } = resolveItemName(tt, ef.mua);
