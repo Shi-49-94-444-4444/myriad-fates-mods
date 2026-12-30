@@ -97,8 +97,10 @@ function passesDropCondition(cond, run) {
 function getGradeRank(tt, item) {
   const g = Number(item?.pham_cap) || 1;
   try {
-    const pham = tt?.core?.['character/pham'];
+    const pham = tt?.core?.['character/gradeOrder'] || tt?.core?.['character/pham'];
     if (pham?.gradeRank) return Math.max(1, Number(pham.gradeRank(g)) || g);
+    const gradeMod = tt?.core?.['character/grades'];
+    if (gradeMod?.gradeRankOf) return Math.max(1, Number(gradeMod.gradeRankOf(item)) || g);
   } catch {}
   return Math.max(1, g);
 }

@@ -1,6 +1,6 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.11
+version: 1.0.12
 api_version: 1
 game_version: "0.3.6a"
 author: Shi
@@ -64,8 +64,8 @@ options:
     type: bool
     default: true
   - key: disable_qcbh_blur
-    label: Tắt lớp mờ nền nặng của QCBH (tăng FPS)
-    hint: Bỏ backdrop-filter blur(5px) giúp hết slow-motion khi mở tủ đồ hoặc kinh mạch.
+    label: Tắt lớp mờ nền nặng của QCBH
+    hint: Bỏ backdrop-filter blur(5px) để giảm tác vụ làm mờ khi mở tủ đồ hoặc kinh mạch.
     type: bool
     default: true
   - key: block_dong_tu_vn_map

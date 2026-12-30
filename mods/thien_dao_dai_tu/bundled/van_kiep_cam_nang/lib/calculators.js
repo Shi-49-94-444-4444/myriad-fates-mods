@@ -70,7 +70,7 @@ export function calcBreakthroughView(tt) {
   const ctx = makeCtx(tt);
   if (!ctx?.run?.nhanVat) return { available: false, reason: 'Chưa vào kiếp.' };
   const nv = ctx.run.nhanVat;
-  const dp = tt.core?.['progress/dot_pha'];
+  const dp = tt.core?.['progress/breakthrough'] || tt.core?.['progress/dot_pha'];
   const realms = tt.core?.['kernel/realms']?.CANH_GIOI || [];
   const nextRealm = (nv.canhGioi || 0) + 1;
   if (nextRealm >= realms.length || !dp) {
@@ -79,38 +79,53 @@ export function calcBreakthroughView(tt) {
 
   const nextRealmName = realms[nextRealm]?.ten || `Cảnh giới ${nextRealm}`;
   let blockReason = '';
+  const prepare = typeof dp.prepareBreakthrough === 'function'
+    ? (options) => dp.prepareBreakthrough(ctx, options)
+    : null;
+  let basePrep = null;
+  try { basePrep = prepare?.({ dan: [], thieuDot: 0, siteRent: false, biQuay: false }) || null; } catch {}
   try {
-    const blk = dp.lyDoChan?.(ctx);
+    const blk = basePrep?.chan || dp.breakthroughBlock?.(ctx) || dp.lyDoChan?.(ctx);
     if (typeof blk === 'string') blockReason = blk;
   } catch {}
 
   const baseOpt = { dan: [], thieuDot: 0, siteRent: false, biQuay: false };
   let baseSources = [];
-  let basePct = 0;
-  let baseGrades = null;
+  let basePct = basePrep ? roundPct(basePrep.tiLe) : 0;
+  let baseGrades = basePrep?.gradeOdds ? normalizeGradeOdds(basePrep.gradeOdds) : null;
   try {
-    baseSources = (dp.nguonTiLe?.(ctx, baseOpt) || []).map((s) => ({
+    const sources = basePrep?.nguon || dp.chanceSources?.(ctx, baseOpt) || dp.nguonTiLe?.(ctx, baseOpt) || [];
+    baseSources = sources.map((s) => ({
       key: s.ma,
       label: s.ten,
       pct: Math.round((Number(s.gt) || 0) * 100),
     }));
-    basePct = roundPct(dp.tiLeDotPha?.(ctx, baseOpt));
-    baseGrades = readGradeOdds(dp, ctx, baseOpt);
+    if (!basePrep) {
+      basePct = roundPct(dp.breakthroughChance?.(ctx, baseOpt) ?? dp.tiLeDotPha?.(ctx, baseOpt));
+      baseGrades = readGradeOdds(dp, ctx, baseOpt);
+    }
   } catch {}
 
   // Tự chọn tối đa 2 loại đan trợ đột phá tốt nhất đang có sẵn trong túi (không bị chặn)
   const ownedPills = [];
   try {
-    const opts = dp.breakthroughPillOptions?.(ctx, nextRealm) || [];
-    for (const o of opts) {
-      if (!o || o.block || o.reason) continue;
-      const id = o.id || o.itemId;
-      if (!id) continue;
-      const cnt = Number(nv.tuiDo?.[id]) || 0;
-      if (cnt <= 0) continue;
-      const it = tt.content?.items?.get?.(id);
-      const bonus = (it?.dot_pha?.ti_le || 0) + (it?.dot_pha?.pham || 0) * 0.25 + (it?.dot_pha?.grade_up || 0) * 0.2;
-      ownedPills.push({ id, name: o.ten || it?.ten || id, bonus });
+    if (typeof dp.breakthroughPills === 'function') {
+      for (const id of dp.breakthroughPills(ctx, 2) || []) {
+        const it = tt.content?.items?.get?.(id);
+        if (it) ownedPills.push({ id, name: it.ten || id, bonus: 0 });
+      }
+    } else {
+      const opts = dp.breakthroughPillOptions?.(ctx, nextRealm) || [];
+      for (const o of opts) {
+        if (!o || o.block || o.reason) continue;
+        const id = o.id || o.itemId;
+        if (!id) continue;
+        const cnt = Number(nv.tuiDo?.[id]) || 0;
+        if (cnt <= 0) continue;
+        const it = tt.content?.items?.get?.(id);
+        const bonus = (it?.dot_pha?.ti_le || 0) + (it?.dot_pha?.pham || 0) * 0.25 + (it?.dot_pha?.grade_up || 0) * 0.2;
+        ownedPills.push({ id, name: o.ten || it?.ten || id, bonus });
+      }
     }
   } catch {}
   ownedPills.sort((a, b) => b.bonus - a.bonus);
@@ -122,15 +137,18 @@ export function calcBreakthroughView(tt) {
   if (bestDan.length) {
     const pillOpt = { ...baseOpt, dan: bestDan };
     try {
-      withPillsPct = roundPct(dp.tiLeDotPha?.(ctx, pillOpt));
-      withPillsGrades = readGradeOdds(dp, ctx, pillOpt) || baseGrades;
+      const prep = prepare?.(pillOpt);
+      withPillsPct = roundPct(prep?.tiLe ?? dp.breakthroughChance?.(ctx, pillOpt) ?? dp.tiLeDotPha?.(ctx, pillOpt));
+      withPillsGrades = prep?.gradeOdds ? normalizeGradeOdds(prep.gradeOdds) : readGradeOdds(dp, ctx, pillOpt) || baseGrades;
     } catch {}
   }
 
   // Giả lập thêm mượn linh mạch nếu có lợi
   let withSiteRentPct = withPillsPct;
   try {
-    withSiteRentPct = roundPct(dp.tiLeDotPha?.(ctx, { ...baseOpt, dan: bestDan, siteRent: true }));
+    const siteOpt = { ...baseOpt, dan: bestDan, siteRent: true };
+    const prep = prepare?.(siteOpt);
+    withSiteRentPct = roundPct(prep?.tiLe ?? dp.breakthroughChance?.(ctx, siteOpt) ?? dp.tiLeDotPha?.(ctx, siteOpt));
   } catch {}
 
   return {

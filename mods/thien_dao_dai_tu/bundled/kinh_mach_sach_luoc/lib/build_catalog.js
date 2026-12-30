@@ -8,10 +8,62 @@ export const MAIN_GOALS = Object.freeze([
 ]);
 
 export const SEARCH_DEPTHS = Object.freeze([
-  { value: 'fast', label: 'Nhanh', maxEvals: 450, starts: 6, localRounds: 2, hint: 'Khoảng 300–450 phép tính (~0,3 giây)' },
-  { value: 'deep', label: 'Sâu', maxEvals: 1400, starts: 10, localRounds: 3, hint: 'Khoảng 900–1.400 phép tính (~1–2 giây)' },
-  { value: 'ultra', label: 'Cực sâu', maxEvals: 3200, starts: 16, localRounds: 5, hint: 'Khoảng 2.000–3.200 phép tính (~3–4 giây)' },
+  { value: 'fast', label: 'Nhanh', maxEvals: 450, starts: 6, localRounds: 2, hint: 'Tối đa 450 cấu hình; thời gian tùy số mảnh và mod đang bật' },
+  { value: 'deep', label: 'Sâu', maxEvals: 1400, starts: 10, localRounds: 3, hint: 'Tối đa 1.400 cấu hình; thời gian tùy số mảnh và mod đang bật' },
+  { value: 'ultra', label: 'Cực sâu', maxEvals: 3200, starts: 16, localRounds: 5, hint: 'Tối đa 3.200 cấu hình; thời gian tùy số mảnh và mod đang bật' },
 ]);
+
+// Tên module đổi ở game 0.3.6a. Giữ fallback để các bản game cũ còn dùng được.
+export function getMeridiansApi(tt) {
+  return tt?.core?.['character/meridians'] || tt?.core?.['character/kinh_mach'] || null;
+}
+
+export function evaluateMeridians(tt, nv, content, owner = 'player') {
+  const api = getMeridiansApi(tt);
+  const fn = api?.computeMeridianEffects || api?.tinhKinhMach;
+  if (typeof fn !== 'function') return null;
+  return fn.call(api, nv, content, owner);
+}
+
+export function isMeridianPiece(tt, item) {
+  const api = getMeridiansApi(tt);
+  const fn = api?.isPiece || api?.laManh;
+  try {
+    return typeof fn === 'function' ? Boolean(fn.call(api, item)) : Boolean(item?.hinh);
+  } catch {
+    return Boolean(item?.hinh);
+  }
+}
+
+export function pieceRealmOf(tt, item) {
+  const api = getMeridiansApi(tt);
+  const fn = api?.pieceRealm || api?.canhGioiDungManh;
+  try {
+    const value = typeof fn === 'function' ? Number(fn.call(api, item)) : Number(item?.canh_gioi);
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return Number(item?.canh_gioi) || 0;
+  }
+}
+
+export function itemRealmForOptimizer(tt, item) {
+  const gradeApi = tt?.core?.['character/grades'];
+  try {
+    if (typeof gradeApi?.itemRealmOf === 'function') return Number(gradeApi.itemRealmOf(item)) || 0;
+  } catch {}
+  return Number(item?.canh_gioi) || 0;
+}
+
+export function gradeRankForOptimizer(tt, grade) {
+  const rankApi = tt?.core?.['character/gradeOrder'];
+  const gradeApi = tt?.core?.['character/grades'];
+  try {
+    if (typeof rankApi?.gradeRank === 'function') return Number(rankApi.gradeRank(Number(grade) || 1)) || 1;
+    if (typeof gradeApi?.gradeRankOf === 'function') return Number(gradeApi.gradeRankOf({ pham_cap: Number(grade) || 1 })) || 1;
+  } catch {}
+  const value = Number(grade) || 1;
+  return value === 8 ? 100 : value;
+}
 
 export const PATH_OPTIONS = Object.freeze([
   { value: 'chinh', label: 'Chính đạo', hint: 'Dùng công pháp và pháp khí chính đạo' },
@@ -419,7 +471,6 @@ export function itemMatchesTag(tt, item, tagId) {
  */
 export function collectOwnedMeridianPieces(tt, nv, { allowChinh = true, allowTa = true } = {}) {
   const content = tt?.content;
-  const kmMod = tt?.core?.['character/kinh_mach'];
   if (!nv || !content?.items) return [];
 
   const counts = new Map();
@@ -437,13 +488,16 @@ export function collectOwnedMeridianPieces(tt, nv, { allowChinh = true, allowTa 
   for (const [id, count] of counts.entries()) {
     const it = content.items.get(id);
     if (!it) continue;
-    const isPiece = kmMod?.laManh ? kmMod.laManh(it) : Boolean(it.hinh);
-    if (!isPiece) continue;
-    // Tôn trọng đúng cổng cảnh giới của Hồng Trần Tiên (canhGioiDungManh / itemPlaceError) thay vì chỉ đọc it.canh_gioi tĩnh
-    const reqRealm = typeof kmMod?.canhGioiDungManh === 'function'
-      ? Number(kmMod.canhGioiDungManh(it))
-      : Number(it.canh_gioi);
+    if (!isMeridianPiece(tt, it)) continue;
+    // Dùng cổng cảnh giới động của game/mod; vẫn gọi lỗi đặt đồ riêng nếu mod mở rộng API.
+    const kmMod = getMeridiansApi(tt);
+    const reqRealm = pieceRealmOf(tt, it);
     if (Number.isFinite(reqRealm) && reqRealm > (Number(nv.canhGioi) || 0)) continue;
+    if (typeof kmMod?.itemPlaceError === 'function') {
+      try {
+        if (kmMod.itemPlaceError(nv, it, id)) continue;
+      } catch {}
+    }
     const evil = isEvilItem(tt, it);
     if (!bothOff) {
       if (evil && !allowTa) continue;
@@ -464,7 +518,7 @@ export function countPoolByTags(tt, nv, { goal = 'cong', allowChinh = true, allo
   for (const ch of chips) counts[ch.id] = 0;
 
   for (const entry of owned) {
-    if (minRealm >= 0 && (Number(entry.item.canh_gioi) || 0) < minRealm) continue;
+    if (minRealm >= 0 && itemRealmForOptimizer(tt, entry.item) < minRealm) continue;
     for (const ch of chips) {
       if (itemMatchesTag(tt, entry.item, ch.id)) counts[ch.id] += 1;
     }
@@ -483,9 +537,9 @@ export function computeItemPriorityScore(tt, item, config = {}) {
   const splashSlots = Array.isArray(config.splashSlots) ? config.splashSlots : [];
   const minRealm = Number.isFinite(config.minRealm) ? config.minRealm : -1;
   const realmPolicy = config.realmPolicy === 'strict' ? 'strict' : 'prefer';
-  const itemRealm = Number(item.canh_gioi) || 0;
+  const itemRealm = itemRealmForOptimizer(tt, item);
   const grade = Number(item.pham_cap) || 1;
-  const gradeW = grade === 8 ? 10 : grade;
+  const gradeW = gradeRankForOptimizer(tt, grade);
   const bd = item.bi_dong || {};
   const cs = bd.chi_so || {};
   const chs = getSkillList(item);

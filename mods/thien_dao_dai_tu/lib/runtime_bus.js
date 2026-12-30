@@ -31,7 +31,7 @@ export const MODULE_CATALOG = Object.freeze([
   { id: 'su_kien_hop_tin', name: 'Hộp Tin Sự Kiện Bản Đồ', desc: 'Cảnh báo Cơ duyên sắp hết hạn, Thế cục, Vô Tự Bia, Cao nhân, Kẻ thù gần, Kinh mạch tổn và Ngự linh tiến hóa.' },
   { id: 'tro_ly_1click', name: 'Trợ Lý Toàn Năng 1-Click', desc: 'Thu hoạch Động phủ / Sơn trang 1 chạm, xử lý Nghị sự & bổ nhiệm Tông môn / Gia tộc 1 chạm.' },
   { id: 'dong_phu_luan_hoi', name: 'Động Phủ Luân Hồi', desc: 'Kho, linh điền, ao cá, chuồng chim, Khắc Ấn Linh Vận và Bản Mệnh Pháp Bảo lưu qua mọi kiếp (có Cấm chế đầu kiếp).' },
-  { id: 'kinh_mach', name: 'Kinh Mạch Sách Lược & Tự Chiến', desc: 'Tối ưu kinh mạch 120 FPS theo thứ tự ưu tiên #1/#2/#3, +1 ô Ngự linh, bộ trận và cài đặt Tự chiến.' },
+  { id: 'kinh_mach', name: 'Kinh Mạch Sách Lược & Tự Chiến', desc: 'Tối ưu kinh mạch theo engine game, thứ tự ưu tiên #1/#2/#3, +1 ô Ngự linh, bộ trận và cài đặt Tự chiến.' },
   { id: 'thien_co', name: 'Thiên Cơ Lựa Chọn', desc: 'Xem trước kết quả lựa chọn, chú giải khi rê chuột và bảng % rơi đồ kèm ảnh khi săn quái.' },
   { id: 'tong_mon', name: 'Tông Môn Tổng Quản & Lôi Đài', desc: 'Quản lý sơn môn, nhật ký, đối thủ và Lôi Đài giao hữu thử bộ trận.' },
   { id: 'gia_toc', name: 'Gia Tộc Hộ Đạo & Biên Niên Sử', desc: 'Theo dõi thân quyến, thọ nguyên gia tộc và xuất Biên Niên Sử HTML / Markdown.' },
@@ -202,19 +202,30 @@ export function realmNameOf(tt, realmIdx) {
 }
 
 /**
- * Đọc danh sách phẩm chất ĐỘNG trực tiếp từ engine 0.3.5n (gồm cả phẩm mod như Chân Tiên Phẩm / Thánh phẩm / Đạo Bảo).
+ * Đọc danh sách phẩm chất động từ engine hiện tại (gồm phẩm do mod khai báo).
  */
 export function getDynamicGrades(tt) {
-  const phamMod = tt?.core?.['character/pham'] || tt?.core?.['core/character/pham'];
+  const gradeOrder = tt?.core?.['character/gradeOrder'];
+  const gradeMod = tt?.core?.['character/grades'];
+  try {
+    const ids = gradeOrder?.gradeIds?.();
+    const arr = Array.isArray(ids) && gradeMod?.gradeAt
+      ? ids.map((num) => ({ num, ...gradeMod.gradeAt(num) }))
+      : gradeMod?.GRADE_DEFS;
+    if (Array.isArray(arr) && arr.length) {
+      return arr.map((g, i) => ({
+        num: g?.num ?? (Array.isArray(ids) ? ids[i] : i + 1),
+        id: g?.id || `grade_${Array.isArray(ids) ? ids[i] : i + 1}`,
+        ten: g?.ten || `Phẩm ${i + 1}`,
+        mau: g?.mau || '',
+        canhGioi: Number(g?.canhGioi) || 0,
+      }));
+    }
+  } catch {}
+  const phamMod = tt?.core?.['character/pham'];
   const arr = phamMod?.PHAM;
   if (Array.isArray(arr) && arr.length) {
-    return arr.map((g, i) => ({
-      num: g?.num ?? (i + 1),
-      id: g?.id || `grade_${i + 1}`,
-      ten: g?.ten || `Phẩm ${i + 1}`,
-      mau: g?.mau || '',
-      canhGioi: Number(g?.canhGioi) || 0,
-    }));
+    return arr.map((g, i) => ({ num: g?.num ?? i + 1, id: g?.id || `grade_${i + 1}`, ten: g?.ten || `Phẩm ${i + 1}`, mau: g?.mau || '', canhGioi: Number(g?.canhGioi) || 0 }));
   }
   return [
     { num: 1, id: 'pham', ten: 'Phàm phẩm', canhGioi: 0 },

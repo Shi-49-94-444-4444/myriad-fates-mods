@@ -635,7 +635,7 @@ html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) 
   z-index: 1;
 }
 
-/* Viền phát sáng tĩnh sắc nét (bỏ animation lặp liên tục trên ::before/::after giúp cuộn Nhân vật & Túi đồ 200+ ô mượt 120 FPS!) */
+/* Viền phát sáng tĩnh, tránh animation lặp trên ::before/::after khi cuộn Nhân vật và Túi đồ. */
 [data-ui="item_tile"][data-sth-tier]::before {
   content: "";
   position: absolute;

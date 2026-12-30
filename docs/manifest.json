@@ -1,35 +1,35 @@
 {
     "title":  "Bộ Mod Vạn Kiếp Tu Tiên",
     "gameVersion":  "0.3.6a",
-    "updatedAt":  "2026-12-29 23:04",
+    "updatedAt":  "2026-12-30 11:19",
     "mods":  [
                  {
                      "order":  1,
                      "id":  "thien_dao_dai_tu",
                      "slug":  "thien-dao-dai-tu",
                      "name":  "Thiên Đạo Đại Tu",
-                     "version":  "1.0.15",
+                     "version":  "1.0.16",
                      "gameVersion":  "0.3.6a",
                      "group":  "flagship",
                      "affectsRules":  true,
                      "zip":  "latest/thien-dao-dai-tu.zip",
-                     "size":  487263,
+                     "size":  488890,
                      "where":  "Thanh chính (Thương hội · Tông môn · Cẩm nang · Tiện ích · Hộp tin · Động phủ LH · Đồ giám) · Tiệm · Kinh mạch · Nhân vật",
-                     "summary":  "Bộ mod hợp nhất; Kinh Mạch Sách Lược dùng engine runtime theo mod đang bật, hiển thị kinh lộ từng pháp khí, khóa cảnh giới nghiêm ngặt và so sánh build."
+                     "summary":  "Bộ mod hợp nhất; Kinh Mạch dùng API game 0.3.6a, đọc mảnh/cảnh giới động từ mod đang bật và chia nhỏ lượt tìm kiếm để nhường luồng."
                  },
                  {
                      "order":  2,
                      "id":  "quan_ly_tich_hop_mod",
                      "slug":  "quan-ly-tich-hop-mod",
                      "name":  "Quản Lý \u0026 Tích Hợp Mod",
-                     "version":  "1.0.11",
+                     "version":  "1.0.12",
                      "gameVersion":  "0.3.6a",
                      "group":  "flagship",
                      "affectsRules":  false,
                      "zip":  "latest/quan-ly-tich-hop-mod.zip",
-                     "size":  46309,
+                     "size":  46856,
                      "where":  "Cấu hình -\u003e Mods (thanh cập nhật + nút Dark Mode · Xung đột · Backup) · Đầu màn Nhân vật \u0026 Thẻ NPC (Huy hiệu lưu quang)",
-                     "summary":  "Luôn đặt DƯỚI CÙNG danh sách mod (100% chỉ đọc). Vá xung đột QCBH / Đồng Tu / Độc Hành / Trợ Lý Mèo, Dark Mode bảo vệ màu bản đồ Sơn Hà Đồ, ưu tiên Chân Dung NPC \u003e Họa Đồ Giám \u003e QCBH, huy hiệu lưu quang Main \u0026 NPC, cập nhật hàng loạt, bắt lỗi mod và sao lưu/đồng bộ Save."
+                     "summary":  "Luôn đặt dưới cùng. Huy hiệu Main/NPC có bảng màu tương phản tốt hơn, cache cập nhật theo object NPC và hiệu ứng sáng nhẹ hơn; các chức năng quản lý mod khác giữ nguyên."
                  },
                  {
                      "order":  3,
@@ -134,14 +134,14 @@
                      "id":  "kinh_mach_sach_luoc",
                      "slug":  "kinh-mach-sach-luoc",
                      "name":  "Kinh Mạch Sách Lược",
-                     "version":  "1.4.3",
+                     "version":  "1.4.4",
                      "gameVersion":  "0.3.6a",
                      "group":  "support",
                      "affectsRules":  false,
                      "zip":  "latest/kinh-mach-sach-luoc.zip",
-                     "size":   51856,
+                     "size":  52881,
                      "where":  "Nút Gợi ý trận \u0026 Bộ trận trên thanh Kinh mạch",
-                     "summary":  "Tối ưu kinh mạch bằng engine runtime theo mod đang bật; xem thông mạch, kinh lộ từng pháp khí, so sánh build, khóa cảnh giới nghiêm ngặt, bộ trận và tự chiến."
+                     "summary":  "Gợi ý bố cục bằng engine Kinh Mạch hiện hành: thông mạch, linh lực, điểm nghịch, kinh lộ từng pháp khí, so sánh build, khóa vị trí, bộ trận và Tự chiến. Điểm xếp hạng là heuristic hữu hạn theo mục tiêu, không mô phỏng boss cụ thể."
                  },
                  {
                      "order":  11,

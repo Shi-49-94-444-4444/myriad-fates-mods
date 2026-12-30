@@ -128,7 +128,7 @@ export function collectAlerts(tt, cfg = DEFAULT_ALERT_CFG) {
   const alerts = [];
   const cg = nv.canhGioi || 0;
   const realmsMod = tt.core?.['kernel/realms'];
-  const kmMod = tt.core?.['character/kinh_mach'];
+  const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
   const statsMod = tt.core?.['character/stats'];
 
   // 1. Nhắc hớ Đột phá
@@ -185,9 +185,10 @@ export function collectAlerts(tt, cfg = DEFAULT_ALERT_CFG) {
   }
 
   // 2. Nhắc hớ Kinh mạch & Trần nén Đan điền
-  if (cfg.kinh_mach && kmMod?.tinhKinhMach) {
+  const computeMeridians = kmMod?.computeMeridianEffects || kmMod?.tinhKinhMach;
+  if (cfg.kinh_mach && computeMeridians) {
     try {
-      const kq = kmMod.tinhKinhMach(nv, content, 'player');
+      const kq = computeMeridians.call(kmMod, nv, content, 'player');
       if (kq.diemNghich > 0) {
         alerts.push({
           cat: 'kinh_mach',
@@ -303,8 +304,10 @@ export function buildPersonalBrief(tt) {
   if (!run?.nhanVat || !content) return null;
   const nv = run.nhanVat;
   const lcDef = content.linhCan?.get?.(`linh_can.${nv.linhCan?.pham}`);
-  const tcDef = tt.core?.['character/kinh_mach']?.theChatCua
-    ? tt.core['character/kinh_mach'].theChatCua(content, nv)
+  const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
+  const getConstitution = kmMod?.constitutionOf || kmMod?.theChatCua;
+  const tcDef = getConstitution
+    ? getConstitution.call(kmMod, content, nv)
     : content.theChat?.get?.(nv.theChat);
   const mainHe = nv.linhCan?.he?.[0];
   const realmsMod = tt.core?.['kernel/realms'];

@@ -68,7 +68,8 @@ function getGradeNum(item) {
 
 function getGradeName(tt, grade) {
   try {
-    const def = tt?.core?.['character/pham']?.pham?.(grade);
+    const grades = tt?.core?.['character/grades'] || tt?.core?.['character/pham'];
+    const def = grades?.pham?.(grade) || grades?.gradeAt?.(grade);
     if (def?.ten) return def.ten;
   } catch {}
   return PRESTIGE_TIERS[`g${grade}`]?.label?.split(' (')[0] || `Phẩm ${grade}`;

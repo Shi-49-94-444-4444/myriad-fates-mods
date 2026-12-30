@@ -160,7 +160,7 @@ function buildLinhCan(tt, pham, chosenHe) {
   const nguHanh = HE_NGU_HANH.map((x) => x.id);
   const bienDi = HE_BIEN_DI.map((x) => x.id);
   const picked = (chosenHe || []).filter(Boolean);
-  const km = tt.core?.['character/kinh_mach'];
+  const km = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
   const heGoc = (h) => {
     try {
       if (km?.heGoc) return km.heGoc(h);
@@ -208,10 +208,11 @@ function applyKinhMachMode(tt, run, content, mode) {
   if (!mode || mode === 'mac_dinh') return;
   const nv = run.nhanVat;
   const km = nv.kinhMach;
-  const kmMod = tt.core?.['character/kinh_mach'];
-  if (!km || !kmMod?.khuonCua) return;
+  const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
+  const getTemplate = kmMod?.templateOf || kmMod?.khuonCua;
+  if (!km || !getTemplate) return;
 
-  const khuon = kmMod.khuonCua(content, nv);
+  const khuon = getTemplate.call(kmMod, content, nv);
   const hePool = nv.linhCan?.he?.length ? nv.linhCan.he : ['kim', 'moc', 'thuy', 'hoa', 'tho'];
 
   // Mở toàn lưới cho chế độ Tiên Thiên Thánh Mạch
@@ -321,7 +322,7 @@ function applyGiaPha(run, cfg) {
 export function installBootPatches(tt, mod) {
   // 4.1. Ghép Đa Thể Chất / Đa Mệnh & Khuôn Kinh Mạch riêng (1 điểm chạm sạch sẽ)
   try {
-    mod.patch('core/character/kinh_mach', 'theChatCua', (goc) => (content, nv) => {
+    mod.patch('core/character/meridians', 'constitutionOf', (goc) => (content, nv) => {
       if (nv && (nv._thtsExtra?.length || nv._thtsKhuon)) {
         const merged = buildMergedTheChat(content, nv.theChat, nv._thtsExtra, nv._thtsKhuon);
         if (merged) return merged;
@@ -329,7 +330,7 @@ export function installBootPatches(tt, mod) {
       return goc(content, nv);
     });
   } catch (e) {
-    mod.log('Không patch được theChatCua:', e?.message);
+    mod.log('Không patch được constitutionOf:', e?.message);
   }
 
   // 4.2. Phá trần số Bảo vật mang theo hồn tại Bến Vong Xuyên
@@ -443,13 +444,13 @@ export function installBootPatches(tt, mod) {
         const rngMod = tt.core?.['kernel/rng'];
         const lcDef = content.linhCan?.get?.(`linh_can.${nv.linhCan.pham}`);
         const getConst = kmMod?.constitutionOf || kmMod?.theChatCua;
-        const tcDef = getConst ? getConst(content, nv) : content.theChat.get(nv.theChat);
+        const tcDef = getConst ? getConst.call(kmMod, content, nv) : content.theChat.get(nv.theChat);
         const mkKm = kmMod?.createMeridians || kmMod?.taoKinhMach;
         if (mkKm && lcDef && tcDef) {
           const rng = rngMod?.Rng?.fromSeed
             ? rngMod.Rng.fromSeed(`${run.seed}|thts_km`)
             : { int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)), next: () => Math.random(), chance: (p) => Math.random() < p, pick: (arr) => arr[Math.floor(Math.random() * arr.length)] };
-          nv.kinhMach = mkKm(tcDef, nv.linhCan, rng, lcDef);
+          nv.kinhMach = mkKm.call(kmMod, tcDef, nv.linhCan, rng, lcDef);
         }
         // Cập nhật lại thoNguyenThem theo thể chất chính mới (tránh dính hạn thọ cũ nếu ban đầu bốc trúng Cửu Âm / Bệnh thể)
         const dt = tcDef?.dac_tinh || {};
@@ -495,9 +496,10 @@ export function installBootPatches(tt, mod) {
         nv.tuVi = 0;
         if (startRealm >= 2) nv.peakCleared = true;
         // Mở vùng kinh mạch tương ứng cảnh giới
-        const kmMod = tt.core?.['character/kinh_mach'];
-        if (kmMod?.khuonCua && nv.kinhMach?.trangThai) {
-          const kh = kmMod.khuonCua(content, nv);
+        const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
+        const getTemplate = kmMod?.templateOf || kmMod?.khuonCua;
+        if (getTemplate && nv.kinhMach?.trangThai) {
+          const kh = getTemplate.call(kmMod, content, nv);
           for (let i = 0; i < kh.vung.length; i++) {
             if (kh.vung[i] <= startRealm && nv.kinhMach.trangThai[i] === 'an') {
               nv.kinhMach.trangThai[i] = 'thong';

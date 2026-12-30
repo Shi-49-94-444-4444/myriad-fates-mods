@@ -1,12 +1,12 @@
 id: thien_dao_dai_tu
 name: Thiên Đạo Đại Tu
-version: 1.0.15
+version: 1.0.16
 api_version: 1
 game_version: "0.3.6a"
 author: Shi
 devices: [desktop, mobile]
 description: |
-  Bộ mod hợp nhất toàn diện (bật/tắt từng mô-đun ngay bên dưới hoặc trong thẻ Đại Tu -> Mô-đun): Sổ Thương Hội mở đè trên Tiệm + Đổi tiệm trong thành + 4 chế độ Gian Thương + Dọn kho 1-click, Động Phủ Luân Hồi (giữ Khắc Ấn Linh Vận & Bản Mệnh qua kiếp), Đồ Giám 2 Wiki, Hộp Tin Sự Kiện Bản Đồ, Trợ Lý 1-Click, Kinh Mạch 120 FPS, Thiên Cơ, Tạo Hóa Thiên Sinh và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
+  Bộ mod hợp nhất toàn diện (bật/tắt từng mô-đun ngay bên dưới hoặc trong thẻ Đại Tu -> Mô-đun): Sổ Thương Hội, Động Phủ Luân Hồi, Đồ Giám, Hộp Tin, Trợ Lý 1-Click, Kinh Mạch dùng engine game hiện tại và nhường luồng khi tìm kiếm, Thiên Cơ, Tạo Hóa Thiên Sinh và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
 options:
   - key: thuong_hoi
     label: Sổ Thương Hội & Nâng cấp Tiệm
@@ -40,7 +40,7 @@ options:
     default: true
   - key: kinh_mach
     label: Kinh Mạch Sách Lược & Tự Chiến
-    hint: Tối ưu kinh mạch 120 FPS theo thứ tự ưu tiên #1/#2/#3, +1 ô Ngự linh, bộ trận và chỉnh Cài đặt Tự chiến.
+    hint: Tối ưu kinh mạch theo thứ tự ưu tiên #1/#2/#3, dùng phép tính game và nhường luồng khi tìm kiếm; có +1 ô Ngự linh, bộ trận và Tự chiến.
     type: bool
     default: true
   - key: thien_co

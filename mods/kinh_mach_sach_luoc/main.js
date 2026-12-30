@@ -499,6 +499,8 @@ function mountUi(el, tt, opts = {}) {
         b.className = 'kmsl-chip' + (locked ? ' is-locked' : '');
         b.dataset.lockIdx = String(idx);
         b.textContent = (locked ? '[Khóa] ' : '') + name;
+        b.setAttribute('aria-pressed', String(locked));
+        b.title = locked ? `Giữ ${name} cố định khi tối ưu` : `Khóa ${name} tại vị trí hiện tại`;
         b.onclick = () => {
           if (activeSearch) stopRunningSearch();
           if (locked) lockedIndices.delete(idx);
@@ -520,6 +522,8 @@ function mountUi(el, tt, opts = {}) {
     // Hàng 1: 4 nút mục tiêu chính (Giao chiến / Phòng thủ / Tu luyện / Cân bằng)
     const goalRow = document.createElement('div');
     goalRow.className = 'kmsl-seg-row';
+    goalRow.setAttribute('role', 'group');
+    goalRow.setAttribute('aria-label', 'Mục tiêu tối ưu');
     for (const g of MAIN_GOALS) {
       const isOn = cfg.goal === g.value;
       const b = document.createElement('button');
@@ -528,6 +532,7 @@ function mountUi(el, tt, opts = {}) {
       b.dataset.goal = g.value;
       b.textContent = g.label;
       b.title = g.hint;
+      b.setAttribute('aria-pressed', String(isOn));
       b.onclick = () => {
         if (activeSearch) stopRunningSearch();
         savedPrefs.goal = g.value;
@@ -551,6 +556,8 @@ function mountUi(el, tt, opts = {}) {
 
     const pathBox = document.createElement('div');
     pathBox.className = 'kmsl-inline-group';
+    pathBox.setAttribute('role', 'group');
+    pathBox.setAttribute('aria-label', 'Lọc đường tu');
     const pathLbl = document.createElement('span');
     pathLbl.className = 'kmsl-group-lbl';
     pathLbl.textContent = 'Đường tu:';
@@ -563,6 +570,7 @@ function mountUi(el, tt, opts = {}) {
       b.dataset.path = po.value;
       b.textContent = po.label;
       b.title = po.hint;
+      b.setAttribute('aria-pressed', String(isOn));
       b.onclick = () => {
         if (activeSearch) stopRunningSearch();
         if (po.value === 'chinh') savedPrefs.allowChinh = !savedPrefs.allowChinh;
@@ -587,6 +595,8 @@ function mountUi(el, tt, opts = {}) {
 
     const realmBox = document.createElement('div');
     realmBox.className = 'kmsl-inline-group';
+    realmBox.setAttribute('role', 'group');
+    realmBox.setAttribute('aria-label', 'Ngưỡng cảnh giới vật phẩm');
     const realmLbl = document.createElement('span');
     realmLbl.className = 'kmsl-group-lbl';
     realmLbl.textContent = 'Cảnh giới đồ:';
@@ -601,6 +611,7 @@ function mountUi(el, tt, opts = {}) {
       b.title = ro.value < 0
         ? 'Cho phép chắp vá mọi bậc đồ miễn tổng điểm cao nhất'
         : `Ưu tiên đồ từ ${ro.label}, chỉ chắp đồ thấp hơn khi thiếu mảnh nối mạch`;
+      b.setAttribute('aria-pressed', String(isOn));
       b.onclick = () => {
         if (activeSearch) stopRunningSearch();
         savedPrefs.minRealm = ro.value;
@@ -617,6 +628,7 @@ function mountUi(el, tt, opts = {}) {
     strictRealmBtn.title = cfg.realmPolicy === 'strict'
       ? 'Loại hẳn đồ dưới ngưỡng cảnh giới; có thể bỏ qua pháp khí nghịch thiên phẩm thấp.'
       : 'Chỉ giảm nhẹ điểm đồ dưới ngưỡng. Mặc định này vẫn cho pháp khí nghịch thiên hoặc món có chỉ số tốt cạnh tranh.';
+    strictRealmBtn.setAttribute('aria-pressed', String(cfg.realmPolicy === 'strict'));
     strictRealmBtn.onclick = () => {
       if (activeSearch) stopRunningSearch();
       savedPrefs.realmPolicy = cfg.realmPolicy === 'strict' ? 'prefer' : 'strict';
@@ -637,6 +649,8 @@ function mountUi(el, tt, opts = {}) {
     const splashSet = new Set(cfg.splashSlots);
     const splashBox = document.createElement('div');
     splashBox.className = 'kmsl-inline-group';
+    splashBox.setAttribute('role', 'group');
+    splashBox.setAttribute('aria-label', 'Mở thêm ô Ngự linh');
     const splashLbl = document.createElement('span');
     splashLbl.className = 'kmsl-group-lbl';
     splashLbl.textContent = 'Mở kèm 1 ô Ngự linh:';
@@ -650,6 +664,7 @@ function mountUi(el, tt, opts = {}) {
       b.dataset.splashKind = sp.kind;
       b.textContent = `${sp.label} (${cnt})`;
       b.title = sp.hint;
+      b.setAttribute('aria-pressed', String(isOn));
       b.onclick = () => {
         if (activeSearch) stopRunningSearch();
         if (isOn) savedPrefs.splashSlots = (savedPrefs.splashSlots || []).filter((k) => k !== sp.kind);
@@ -744,6 +759,7 @@ function mountUi(el, tt, opts = {}) {
           leftB.className = 'kmsl-pri-act';
           leftB.textContent = '◀';
           leftB.title = 'Tăng mức ưu tiên';
+          leftB.setAttribute('aria-label', `Tăng mức ưu tiên cho ${getChipLabel(tagId)}`);
           leftB.disabled = idx === 0;
           leftB.onclick = (e) => { e.stopPropagation(); moveTag(-1); };
 
@@ -752,6 +768,7 @@ function mountUi(el, tt, opts = {}) {
           rightB.className = 'kmsl-pri-act';
           rightB.textContent = '▶';
           rightB.title = 'Giảm mức ưu tiên';
+          rightB.setAttribute('aria-label', `Giảm mức ưu tiên cho ${getChipLabel(tagId)}`);
           rightB.disabled = idx === cfg.tags.length - 1;
           rightB.onclick = (e) => { e.stopPropagation(); moveTag(1); };
           pill.append(leftB, rightB);
@@ -762,6 +779,7 @@ function mountUi(el, tt, opts = {}) {
         rmB.className = 'kmsl-pri-act';
         rmB.textContent = '×';
         rmB.title = 'Bỏ tiêu chí này';
+        rmB.setAttribute('aria-label', `Bỏ tiêu chí ${getChipLabel(tagId)}`);
         rmB.onclick = (e) => {
           e.stopPropagation();
           savedPrefs.tagsByGoal[cfg.goal] = cfg.tags.filter((x) => x !== tagId);
@@ -783,6 +801,8 @@ function mountUi(el, tt, opts = {}) {
       gLbl.textContent = grp.title;
       const gRow = document.createElement('div');
       gRow.className = 'kmsl-tag-row';
+      gRow.setAttribute('role', 'group');
+      gRow.setAttribute('aria-label', grp.title);
 
       for (const ch of grp.chips) {
         const rankNum = tagRankMap.get(ch.id) || 0;
@@ -792,6 +812,7 @@ function mountUi(el, tt, opts = {}) {
         b.type = 'button';
         b.className = `kmsl-tag-btn${isOn ? ' is-on' : ''}${cnt === 0 && !isOn ? ' is-empty' : ''}`;
         b.dataset.tagId = ch.id;
+        b.setAttribute('aria-pressed', String(isOn));
         b.title = cnt > 0
           ? `${ch.label}: đang có ${cnt} món phù hợp${isOn ? ` (đang ở ưu tiên #${rankNum})` : ''}`
           : `${ch.label}: hiện chưa có món khớp trong ngưỡng lọc (nếu vẫn chọn sẽ ưu tiên nếu có, còn lại tự chắp món mạnh nhất)`;
@@ -835,6 +856,11 @@ function mountUi(el, tt, opts = {}) {
     }
     ctrlCard.append(tagSection);
 
+    const scoreNote = document.createElement('div');
+    scoreNote.className = 'kmsl-sub kmsl-score-note';
+    scoreNote.textContent = 'Điểm dùng để xếp hạng build; engine game tính chỉ số, nhưng mod không mô phỏng kẻ địch cụ thể hay bảo đảm thắng.';
+    ctrlCard.append(scoreNote);
+
     // Hàng 4: Cụm nút cố định bề rộng Cân đối LL / Dồn full công + Độ sâu + Nút chạy tối ưu (0px nhảy dòng khi bấm!)
     const runBar = document.createElement('div');
     runBar.className = 'kmsl-run-bar';
@@ -844,6 +870,8 @@ function mountUi(el, tt, opts = {}) {
 
     const spGroup = document.createElement('div');
     spGroup.className = 'kmsl-inline-group';
+    spGroup.setAttribute('role', 'group');
+    spGroup.setAttribute('aria-label', 'Ưu tiên cân bằng linh lực');
     const spLbl = document.createElement('span');
     spLbl.className = 'kmsl-group-lbl';
     spLbl.textContent = 'Linh lực:';
@@ -861,6 +889,7 @@ function mountUi(el, tt, opts = {}) {
       b.dataset.balanceSpirit = opt.val ? '1' : '0';
       b.textContent = opt.text;
       b.title = isCultOnly ? 'Chỉ áp dụng cho Giao chiến, Phòng thủ và Cân bằng' : opt.tip;
+      b.setAttribute('aria-pressed', String(isOn));
       b.disabled = Boolean(activeSearch) || isCultOnly;
       b.onclick = () => {
         if (savedPrefs.balanceSpirit === opt.val) return;
@@ -875,6 +904,8 @@ function mountUi(el, tt, opts = {}) {
 
     const depthGroup = document.createElement('div');
     depthGroup.className = 'kmsl-inline-group';
+    depthGroup.setAttribute('role', 'group');
+    depthGroup.setAttribute('aria-label', 'Độ sâu tìm kiếm');
     const dLbl = document.createElement('span');
     dLbl.className = 'kmsl-group-lbl';
     dLbl.textContent = 'Độ sâu:';
@@ -887,6 +918,7 @@ function mountUi(el, tt, opts = {}) {
       b.dataset.depth = dp.value;
       b.textContent = dp.label;
       b.title = dp.hint;
+      b.setAttribute('aria-pressed', String(isOn));
       b.disabled = Boolean(activeSearch);
       b.onclick = () => {
         savedPrefs.depth = dp.value;

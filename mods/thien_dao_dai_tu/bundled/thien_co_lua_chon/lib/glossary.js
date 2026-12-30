@@ -323,12 +323,14 @@ function ensureItemCaches(content) {
 function getGradeLabel(tt, item) {
   if (!item?.pham_cap) return '';
   try {
-    const pham = tt?.core?.['character/pham'];
+    const pham = tt?.core?.['character/grades'] || tt?.core?.['character/pham'];
     if (pham?.tenPham) return pham.tenPham(item.pham_cap);
     if (pham?.pham) {
       const d = pham.pham(item.pham_cap);
       if (d?.ten) return d.ten;
     }
+    const grade = pham?.gradeAt?.(Number(item.pham_cap));
+    if (grade?.ten) return grade.ten;
   } catch {}
   const fallback = {
     1: 'Phàm phẩm',

@@ -31,17 +31,20 @@ function getRealmNames(tt) {
   return BASE_CANH_GIOI;
 }
 function getGradeOptions(tt, allItems) {
-  const phamMod = tt?.core?.['character/pham'];
+  const gradeOrder = tt?.core?.['character/gradeOrder'];
+  const gradeMod = tt?.core?.['character/grades'];
+  const phamMod = gradeOrder || gradeMod || tt?.core?.['character/pham'];
   const nums = [...new Set(allItems.map((x) => Number(x.pham_cap)).filter((n) => Number.isFinite(n) && n > 0))];
   nums.sort((a, b) => {
-    const ra = phamMod?.gradeRank ? phamMod.gradeRank(a) : (a === 8 ? 100 : a);
-    const rb = phamMod?.gradeRank ? phamMod.gradeRank(b) : (b === 8 ? 100 : b);
+    const rank = (n) => phamMod?.gradeRank ? phamMod.gradeRank(n) : phamMod?.gradeRankOf ? phamMod.gradeRankOf({ pham_cap: n }) : (n === 8 ? 100 : n);
+    const ra = rank(a);
+    const rb = rank(b);
     return ra - rb;
   });
   return nums.map((n) => {
     let ten = `Phẩm ${n}`;
     try {
-      const def = phamMod?.pham?.(n);
+      const def = phamMod?.pham?.(n) || gradeMod?.gradeAt?.(n) || phamMod?.gradeAt?.(n);
       if (def?.ten) ten = `${def.ten} (${n})`;
     } catch {}
     return { value: String(n), label: ten };
@@ -1032,7 +1035,7 @@ function renderTabNhanVat(box, tt) {
         size: 'xs',
         onClick: () => {
           const all5 = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
-          const kmCore = tt.core?.['character/kinh_mach'];
+          const kmCore = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
           let he = [pickLcHe];
           if (pickLcPham === 'vo' || pickLcPham === 'phe') he = [];
           else if (pickLcPham === 'ngu_hanh') he = all5;

@@ -8,19 +8,24 @@
   line-height: 1.45;
 }
 
-/* Compact controls: fit more build choices in the same viewport without shrinking hit targets excessively. */
+/* Compact desktop controls: about 70% of the earlier button height. Mobile overrides restore touch targets. */
 .kmsl-root .kmsl-opt-btn,
 .kmsl-root .kmsl-goal-btn,
 .kmsl-root .kmsl-tag-btn,
-.kmsl-root .kmsl-clear-tags-btn {
-  padding: 2px 6px;
-  font-size: calc(10.5px * var(--co-chu, 1));
+.kmsl-root .kmsl-clear-tags-btn,
+.kmsl-root .kmsl-chip,
+.kmsl-root .kmsl-pri-act,
+.kmsl-root .kmsl-ord-btn {
+  padding: 2px 5px;
+  font-size: calc(10px * var(--co-chu, 1));
   line-height: 1.2;
 }
-.kmsl-root .kmsl-goal-btn { padding: 4px 7px; }
 .kmsl-root .kmsl-opt-btn,
 .kmsl-root .kmsl-goal-btn,
-.kmsl-root .kmsl-tag-btn { min-height: 26px; }
+.kmsl-root .kmsl-tag-btn,
+.kmsl-root .kmsl-chip,
+.kmsl-root .kmsl-pri-act,
+.kmsl-root .kmsl-ord-btn { min-height: 20px; }
 .kmsl-root .kmsl-row,
 .kmsl-root .kmsl-inline-group,
 .kmsl-root .kmsl-tag-row {
@@ -29,6 +34,7 @@
 .kmsl-root .kmsl-tag-section { gap: 5px; }
 .kmsl-root .kmsl-tag-group { gap: 3px; }
 .kmsl-root .kmsl-card { gap: 6px; padding: 8px 9px; }
+.kmsl-root .kmsl-score-note { margin: 0; font-size: calc(10px * var(--co-chu, 1)); }
 
 .kmsl-card {
   display: flex;
@@ -774,8 +780,36 @@ html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::after {
   justify-content: center;
 }
 
+.kmsl-root :is(button, select):focus-visible {
+  outline: 2px solid #9b3c27;
+  outline-offset: 2px;
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kmsl-root *,
+  .kmsl-root *::before,
+  .kmsl-root *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 @media (max-width: 560px) {
   .kmsl-tag-section { max-height: 38vh; }
+  .kmsl-root .kmsl-opt-btn,
+  .kmsl-root .kmsl-goal-btn,
+  .kmsl-root .kmsl-tag-btn,
+  .kmsl-root .kmsl-chip,
+  .kmsl-root .kmsl-pri-act,
+  .kmsl-root .kmsl-ord-btn {
+    min-height: 40px;
+    padding: 5px 7px;
+    font-size: calc(11px * var(--co-chu, 1));
+  }
   .kmsl-seg-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

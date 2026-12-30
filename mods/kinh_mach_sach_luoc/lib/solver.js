@@ -1,4 +1,4 @@
-// Lõi tính điểm & tối ưu tổ hợp Kinh Mạch v2.0 (dùng CHÍNH engine tinhKinhMach + taoBenTa + itemSet + combo)
+// Lõi tính điểm & tối ưu tổ hợp Kinh Mạch (dùng engine computeMeridianEffects + taoBenTa + itemSet + combo)
 // 100% chỉ đọc trong lúc tính toán, áp dụng qua lệnh chuẩn goHetManh/datManh -> không khóa Tỉ thí
 
 import {
@@ -10,6 +10,12 @@ import {
   isFamiliarSlotUnlocker,
   computeItemPriorityScore,
   classifyHttPiece,
+  getMeridiansApi,
+  evaluateMeridians,
+  isMeridianPiece,
+  pieceRealmOf,
+  itemRealmForOptimizer,
+  gradeRankForOptimizer,
 } from './build_catalog.js';
 
 export const MOD_ID = 'kinh_mach_sach_luoc';
@@ -207,19 +213,20 @@ function analyzeSets(tt, thongManh) {
 }
 
 /**
- * Đánh giá chính xác 1 cấu hình lưới bằng chính hàm engine thật (tinhKinhMach + taoBenTa + itemSet + combo),
+ * Đánh giá cấu hình bằng chính hàm engine thật (computeMeridianEffects + taoBenTa + itemSet + combo),
  * tính đầy đủ cân đối Linh lực xoay chiêu, 5 dòng Ngự linh, bộ đồ, combo và độ khớp tiêu chí.
  */
 export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = false } = {}) {
   const content = tt.content;
-  const kmMod = tt.core?.['character/kinh_mach'];
+  const kmMod = getMeridiansApi(tt);
   const combatMod = tt.core?.['combat/setup'];
   const statsMod = tt.core?.['character/stats'];
-  if (!kmMod?.tinhKinhMach) return null;
+  if (!kmMod || !(kmMod.computeMeridianEffects || kmMod.tinhKinhMach)) return null;
 
   const cfg = goalOrConfig ? normalizeOptimizerConfig(goalOrConfig) : null;
   const simNv = cloneNvWithManh(nv, manh);
-  const kq = kmMod.tinhKinhMach(simNv, content, 'player');
+  const kq = evaluateMeridians(tt, simNv, content, 'player');
+  if (!kq) return null;
   let benTa = null;
   if (!fastMode) {
     try {
@@ -354,7 +361,7 @@ export function evaluateLayout(tt, nv, manh, goalOrConfig = null, { fastMode = f
         if (evil && !cfg.allowTa) wrongPathCount += 1;
         if (!evil && !cfg.allowChinh) wrongPathCount += 1;
       }
-      if (cfg.minRealm >= 0 && (Number(it.canh_gioi) || 0) < cfg.minRealm) {
+      if (cfg.minRealm >= 0 && itemRealmForOptimizer(tt, it) < cfg.minRealm) {
         belowMinRealmCount += 1;
       }
       if (cfg.tags.length) {
@@ -635,8 +642,7 @@ export function scoreLayout(m, goalOrConfig) {
 
 function buildCandidatePool(tt, nv, cfg, lockedIndices) {
   const content = tt.content;
-  const kmMod = tt.core?.['character/kinh_mach'];
-  const phamMod = tt.core?.['character/pham'];
+  const kmMod = getMeridiansApi(tt);
   const setMod = tt.core?.['character/itemSet'];
   const curManh = nv.kinhMach?.manh || [];
 
@@ -661,11 +667,9 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
     const free = (Number(qty) || 0) - (placedCounts.get(id) || 0);
     if (free <= 0) continue;
     const it = content.items?.get?.(id);
-    if (!it || (kmMod?.laManh ? !kmMod.laManh(it) : !it.hinh)) continue;
+    if (!it || !isMeridianPiece(tt, it)) continue;
     // Tôn trọng đúng cổng cảnh giới của Hồng Trần Tiên (`canhGioiDungManh` / `itemPlaceError`)
-    const reqRealm = typeof kmMod?.canhGioiDungManh === 'function'
-      ? Number(kmMod.canhGioiDungManh(it))
-      : Number(it.canh_gioi);
+    const reqRealm = pieceRealmOf(tt, it);
     if (Number.isFinite(reqRealm) && reqRealm > (Number(nv.canhGioi) || 0)) continue;
     if (typeof kmMod?.itemPlaceError === 'function') {
       try {
@@ -676,11 +680,7 @@ function buildCandidatePool(tt, nv, cfg, lockedIndices) {
   }
 
   const rankOfGrade = (g) => {
-    const num = Number(g) || 1;
-    if (phamMod?.gradeRank) {
-      try { return Number(phamMod.gradeRank(num)) || num; } catch {}
-    }
-    return num === 8 ? 100 : num;
+    return gradeRankForOptimizer(tt, g);
   };
 
   // Đếm bộ đồ sở hữu để ưu tiên ghép đủ bộ khi chạy chiến lược kích bộ
@@ -802,7 +802,7 @@ function buildDiff(curManh, bestManh) {
 /**
  * Bộ chỉ mục hình học siêu tốc bằng BigInt bitmask:
  * - Gọi `kmMod.validPlacements(emptyNv, ...)` ĐÚNG 1 LẦN duy nhất cho mỗi mảnh (thay vì 500–3.000 lần qua Proxy của Hồng Trần Tiên!).
- * - Mọi kiểm tra chồng lấn & kề cạnh trong suốt quá trình tối ưu chỉ tốn phép toán bit O(1) (~0.002ms)!
+ * - Kiểm tra chồng lấn và kề cạnh dùng bitmask thay vì dựng lại bảng cho từng vị trí.
  * - Tự xếp hạng sẵn vị trí theo Huyệt vị + Kề mảnh đã đặt + Khớp hệ, chỉ đánh giá top K vị trí sáng giá nhất!
  */
 function createFastPlacementIndex(nv, content, kmMod) {
@@ -1020,11 +1020,11 @@ function createFastPlacementIndex(nv, content, kmMod) {
 export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = new Set(), callbacks = {}) {
   const { onProgress, onDone } = callbacks;
   const content = tt.content;
-  const kmMod = tt.core?.['character/kinh_mach'];
+  const kmMod = getMeridiansApi(tt);
   const cfg = normalizeOptimizerConfig(goalOrConfig);
   const depthDef = SEARCH_DEPTHS.find((d) => d.value === cfg.depth) || SEARCH_DEPTHS[1];
 
-  if (!kmMod?.validPlacements || !kmMod?.tinhKinhMach) {
+  if (!kmMod?.validPlacements || !(kmMod.computeMeridianEffects || kmMod.tinhKinhMach)) {
     onDone?.(null);
     return { cancel() {}, stopAndFinish() {} };
   }
@@ -1046,7 +1046,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   let rafId = null;
 
   const scheduleNext = (fn) => {
-    // Dùng setTimeout(0) thay vì rAF để không bị bó 1 phép tính/khung hình khi máy đang mở nhiều mod (rAF 20 FPS -> 185s)!
+    // Dùng setTimeout(0) để nhường luồng giữa các lát tìm kiếm khi nhiều mod cùng chạy.
     timerId = setTimeout(fn, 0);
   };
   const clearScheduled = () => {
@@ -1090,7 +1090,7 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
   const fastGrid = createFastPlacementIndex(nv, content, kmMod);
   const getValidSpots = (placed, itemId, maxSpots = 14) => fastGrid.getValidSpotsFast(placed, itemId, maxSpots);
 
-  // Trạng thái máy hữu hạn từng bước mịn (mọi pha đều kiểm ngân sách 8ms sau TỪNG phép tính -> tuyệt đối 60 FPS)
+  // Mỗi pha đều kiểm ngân sách sau từng phép tính; một lần đánh giá đơn lẻ vẫn có thể vượt ngân sách lát cắt.
   let phase = 'multi_start'; // 'multi_start' | 'local_relocate' | 'local_swap' | 'local_ruin' | 'done'
   let phaseLabel = 'Khởi tạo nhiều hướng xếp';
   let stratIdx = 0;
@@ -1275,8 +1275,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
       return;
     }
 
-    // Ngân sách 18ms mỗi lát cắt với setTimeout(0): siêu nhanh (xong trong 1–3 giây) mà vẫn nhả luồng mượt cho nút Dừng!
-    const sliceDeadline = nowMs() + 18;
+    // Giới hạn ngân sách làm việc mỗi lát khoảng 7 ms để nhường luồng thường xuyên hơn.
+    const sliceDeadline = nowMs() + 7;
 
     while (nowMs() < sliceDeadline && evalCount < maxEvals && !forceFinish && phase !== 'done') {
       if (phase === 'multi_start') {
@@ -1538,8 +1538,8 @@ export function startOptimizationSearch(tt, nv, goalOrConfig, lockedIndices = ne
  */
 export function computeSuggestion(tt, nv, goalOrConfig, lockedIndices = new Set()) {
   const content = tt.content;
-  const kmMod = tt.core?.['character/kinh_mach'];
-  if (!kmMod?.validPlacements || !kmMod?.tinhKinhMach) return null;
+  const kmMod = getMeridiansApi(tt);
+  if (!kmMod?.validPlacements || !(kmMod.computeMeridianEffects || kmMod.tinhKinhMach)) return null;
 
   const cfg = normalizeOptimizerConfig(goalOrConfig);
   const depthDef = SEARCH_DEPTHS.find((d) => d.value === cfg.depth) || SEARCH_DEPTHS[0];

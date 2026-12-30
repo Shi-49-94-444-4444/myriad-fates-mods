@@ -59,7 +59,9 @@ export function installBoot(tt, mod) {
   // 2. PATCH NHẸ CHO SỨC CHỨA TÚI 3 NGUỒN (TÚI GỐC · NHẪN TRỮ VẬT · PHƯƠNG TIỆN) & KHÔNG KHÁNG DƯỢC
   // =========================================================================
   try {
-    mod.patch('core/character/tui_do', 'sucChua', (goc) => (nv, content) => {
+    const bagApi = tt.core?.['character/bag'];
+    const bagPath = bagApi ? 'core/character/bag' : 'core/character/tui_do';
+    mod.patch(bagPath, bagApi ? 'bagCapacity' : 'sucChua', (goc) => (nv, content) => {
       const cfg = runtime.cfg;
       if ((cfg.bagBaseMult || 1) === 1 && (cfg.bagRingMult || 1) === 1 && (cfg.bagVehicleMult || 1) === 1) {
         return goc(nv, content);
@@ -67,7 +69,7 @@ export function installBoot(tt, mod) {
       return computeBagParts(nv, content, cfg).total;
     });
 
-    mod.patch('core/character/tui_do', 'vungTui', (goc) => (nv, content) => {
+    mod.patch(bagPath, bagApi ? 'bagZones' : 'vungTui', (goc) => (nv, content) => {
       const cfg = runtime.cfg;
       if ((cfg.bagBaseMult || 1) === 1 && (cfg.bagRingMult || 1) === 1 && (cfg.bagVehicleMult || 1) === 1) {
         return goc(nv, content);
@@ -283,8 +285,9 @@ export function installBoot(tt, mod) {
   mod.addAction('nv_tu_vi', (ctx, args) => {
     const nv = ctx.run.nhanVat;
     const realmsMod = tt.core?.['kernel/realms'];
-    const kmMod = tt.core?.['character/kinh_mach'];
-    const dpMod = tt.core?.['progress/dot_pha'];
+    const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
+    const dpMod = tt.core?.['progress/breakthrough'] || tt.core?.['progress/dot_pha'];
+    const getTemplate = kmMod?.templateOf || kmMod?.khuonCua;
 
     const tuViCan = (cg, tcg) => {
       try {
@@ -317,8 +320,8 @@ export function installBoot(tt, mod) {
       if (cg >= 2) nv.peakCleared = true;
       delete nv.obstacle;
       // Mở các vùng kinh mạch tương ứng
-      if (kmMod?.khuonCua && nv.kinhMach?.trangThai) {
-        const kh = kmMod.khuonCua(ctx.content, nv);
+      if (getTemplate && nv.kinhMach?.trangThai) {
+        const kh = getTemplate.call(kmMod, ctx.content, nv);
         for (let i = 0; i < kh.vung.length; i++) {
           if (kh.vung[i] <= cg && nv.kinhMach.trangThai[i] === 'an') {
             nv.kinhMach.trangThai[i] = 'thong';
@@ -402,7 +405,10 @@ export function installBoot(tt, mod) {
   // Tab 2: Đổi Linh căn / Thể chất / Chỉnh Kinh mạch
   mod.addAction('nv_root_body', (ctx, args) => {
     const nv = ctx.run.nhanVat;
-    const kmMod = tt.core?.['character/kinh_mach'];
+    const kmMod = tt.core?.['character/meridians'] || tt.core?.['character/kinh_mach'];
+    const getTemplate = kmMod?.templateOf || kmMod?.khuonCua;
+    const getConstitution = kmMod?.constitutionOf || kmMod?.theChatCua;
+    const createMeridians = kmMod?.createMeridians || kmMod?.taoKinhMach;
     const op = args?.op;
 
     if (op === 'set_linh_can' && args.pham) {
@@ -417,17 +423,17 @@ export function installBoot(tt, mod) {
     } else if (op === 'set_the_chat' && args.id && ctx.content.theChat?.has?.(args.id)) {
       const oldKm = nv.kinhMach;
       nv.theChat = args.id;
-      if (args.rebuild && kmMod?.taoKinhMach) {
+      if (args.rebuild && createMeridians && getTemplate) {
         const lcDef = ctx.content.linhCan?.get?.(`linh_can.${nv.linhCan.pham}`);
-        const tcDef = kmMod.theChatCua ? kmMod.theChatCua(ctx.content, nv) : ctx.content.theChat.get(args.id);
+        const tcDef = getConstitution ? getConstitution.call(kmMod, ctx.content, nv) : ctx.content.theChat.get(args.id);
         if (lcDef && tcDef) {
           // Mảnh trên lưới vẫn nằm sẵn trong nv.tuiDo (soTrongTui = tuiDo - soTrenLuoi), nên bỏ lưới cũ không cần cộng lại vào tuiDo
           const rng = { int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)), next: () => Math.random(), chance: (p) => Math.random() < p, pick: (arr) => arr[Math.floor(Math.random() * arr.length)] };
-          const fresh = kmMod.taoKinhMach(tcDef, nv.linhCan, rng, lcDef);
+          const fresh = createMeridians.call(kmMod, tcDef, nv.linhCan, rng, lcDef);
           // Giữ lại danh sách công pháp đã lĩnh ngộ
           fresh.daLinhNgo = [...(oldKm?.daLinhNgo || [])];
           // Mở vùng đến cảnh giới hiện tại
-          const kh = kmMod.khuonCua(ctx.content, nv);
+          const kh = getTemplate.call(kmMod, ctx.content, nv);
           for (let i = 0; i < kh.vung.length; i++) {
             if (kh.vung[i] <= nv.canhGioi && fresh.trangThai[i] === 'an') fresh.trangThai[i] = 'thong';
           }
@@ -449,8 +455,8 @@ export function installBoot(tt, mod) {
           nv.kinhMach.trangThai[i] = 'thong';
         }
       }
-    } else if (op === 'km_add_acupoint' && nv.kinhMach && kmMod?.khuonCua) {
-      const kh = kmMod.khuonCua(ctx.content, nv);
+    } else if (op === 'km_add_acupoint' && nv.kinhMach && getTemplate) {
+      const kh = getTemplate.call(kmMod, ctx.content, nv);
       const used = new Set([...(nv.kinhMach.huyetGoc || kh.huyet || []), ...(nv.kinhMach.huyetThem || [])]);
       nv.kinhMach.huyetThem = [...(nv.kinhMach.huyetThem || [])];
       const count = Math.max(1, Math.min(10, Number(args.count) || 1));
