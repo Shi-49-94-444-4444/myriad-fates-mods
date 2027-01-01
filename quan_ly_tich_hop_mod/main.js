@@ -1,0 +1,1131 @@
+// Quản Lý & Tích Hợp Mod (author: Shi, 100% chỉ đọc, đặt DƯỚI CÙNG danh sách mod!)
+// - Cập nhật hàng loạt 3 tầng cho mọi mod cài từ link (nội bộ lẫn mod ngoài) + Gán link
+// - Dark Mode thông minh bảo vệ bản đồ Sơn Hà Đồ khỏi bộ lọc phá màu của Đồng Tu
+// - Vá xung đột QCBH (giữ nền UI/UX đẹp + sửa khung avatar nhân vật + bỏ blur nặng), Đồng Tu (chặn đổi bản đồ VN + gom trợ lý), Độc Hành (ổn định lớp phủ, giữ Sáng Tạo Công Pháp)
+// - Huy hiệu cảnh giới & danh hiệu lưu quang toàn diện cho CẢ Nhân vật chính (Main) lẫn NPC
+// - Kiểm lỗi mod trực tiếp, Kiểm tra thứ tự nạp mod, Backup & Khôi phục Save, Đồng bộ Save
+
+import {
+  readAllStoredMods,
+  readUrlInstalledMods,
+  checkUrlModsForUpdates,
+  installUpdatedModRecord,
+  attachUrlToInstalledMod,
+  isAutoUpdateEnabled,
+  setAutoUpdateEnabled,
+  getSessionAutoKey,
+} from './lib/updater_core.js';
+import {
+  loadQlthPrefs,
+  saveQlthPrefs,
+  syncQlthPrefsFromModOptions,
+  buildRealOrderedModList,
+  autoSortInstalledMods,
+  auditModLoadOrder,
+  buildSmartDarkCss,
+  buildCompatCss,
+} from './lib/compat_resolver.js';
+import {
+  buildPrestigeBadges,
+  computePlayerPrestige,
+  renderBadgeNode,
+} from './lib/prestige_badges.js';
+import {
+  capturedErrors,
+  installErrorCapture,
+  listLocalBackups,
+  createLocalSaveBackup,
+  restoreLocalSaveBackup,
+  downloadBackupFile,
+  downloadSessionLog,
+  repairCurrentSaveForUpdates,
+  isAutoVktEnabled,
+  setAutoVktEnabled,
+  getLinkedSavesDirHandle,
+  pickAutoSaveDirectory,
+  flushPendingVktToLinkedDir,
+  exportNativeVktToLinkedDir,
+} from './lib/save_shield.js';
+
+const MOD_ID = 'quan_ly_tich_hop_mod';
+installErrorCapture();
+
+const ICON_REFRESH =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>' +
+  '<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
+
+const ICON_DOWNLOAD =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+
+const ICON_SHIELD =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+
+const ICON_SORT =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>';
+
+function formatBytes(n) {
+  const v = Number(n) || 0;
+  if (v <= 0) return '';
+  if (v < 1024) return `${v} B`;
+  if (v < 1024 * 1024) return `${Math.round(v / 1024)} KB`;
+  return `${(v / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+let _pinningStyles = false;
+let _lastPinAt = 0;
+
+function isOurStyleNode(nd) {
+  if (!nd || nd.nodeName !== 'STYLE') return false;
+  if (nd.id === 'qlth-dark-style' || nd.id === 'qlth-compat-style') return true;
+  const dm = nd.getAttribute?.('data-mod');
+  return dm === 'thien_dao_dai_tu' || dm === 'quan_ly_tich_hop_mod';
+}
+
+function pinOurStylesLast(force = false) {
+  if (_pinningStyles || typeof document === 'undefined' || !document.body) return false;
+  const now = Date.now();
+  if (!force && now - _lastPinAt < 500) return false;
+
+  const body = document.body;
+  // Game 0.3.6a chèn toàn bộ <style data-mod="..."> vào cuối document.body.
+  // Đặt style của bộ mod mình (thien_dao_dai_tu -> quan_ly_tich_hop_mod -> #qlth-compat-style -> #qlth-dark-style)
+  // nằm SAU mọi <style> của mod khác để màu sắc của mod mình luôn ưu tiên cao nhất.
+  const ordered = [
+    ...document.querySelectorAll('style[data-mod="thien_dao_dai_tu"]'),
+    ...document.querySelectorAll('style[data-mod="quan_ly_tich_hop_mod"]'),
+    document.getElementById('qlth-compat-style'),
+    document.getElementById('qlth-dark-style'),
+  ].filter(Boolean);
+  if (!ordered.length) return false;
+
+  // Chỉ di chuyển DOM khi THỰC SỰ sai thứ tự hoặc có <style> của mod KHÁC nằm sau style của mình!
+  // Tránh tuyệt đối appendChild thừa gây vòng lặp MutationObserver / treo màn vẽ bản đồ.
+  let needMove = false;
+  for (let i = 0; i < ordered.length; i++) {
+    if (ordered[i].parentNode !== body) {
+      needMove = true;
+      break;
+    }
+    if (i > 0 && !(ordered[i - 1].compareDocumentPosition(ordered[i]) & 4 /* DOCUMENT_POSITION_FOLLOWING */)) {
+      needMove = true;
+      break;
+    }
+  }
+  if (!needMove) {
+    let sib = ordered[0].nextElementSibling;
+    while (sib) {
+      if (sib.nodeName === 'STYLE' && !isOurStyleNode(sib)) {
+        needMove = true;
+        break;
+      }
+      sib = sib.nextElementSibling;
+    }
+  }
+  if (!needMove) return false;
+
+  _pinningStyles = true;
+  _lastPinAt = now;
+  try {
+    for (const el of ordered) {
+      try { body.appendChild(el); } catch {}
+    }
+  } finally {
+    // Giữ cờ qua hết microtask của MutationObserver để không bao giờ tự kích hoạt lại chính mình
+    Promise.resolve().then(() => { _pinningStyles = false; });
+  }
+  return true;
+}
+
+function applyDynamicStyleTag(id, cssText) {
+  if (typeof document === 'undefined') return;
+  const host = document.body || document.head;
+  if (!host) return;
+  let tag = document.getElementById(id);
+  if (!cssText) {
+    tag?.remove();
+    return;
+  }
+  if (!tag) {
+    tag = document.createElement('style');
+    tag.id = id;
+    host.append(tag);
+  }
+  if (tag.textContent !== cssText) tag.textContent = cssText;
+  pinOurStylesLast(true);
+}
+
+function stripDongTuMapColorFilters(tt) {
+  try {
+    const map = tt?.map;
+    const Cmf = tt?.pixi?.ColorMatrixFilter;
+    if (!map) return;
+    const layers = [
+      map.worldLayer,
+      map.screenLayer,
+      map.fog?.root,
+      map.nodes?.texts,
+      map.nodes?.topNames,
+      map.nodes?.pin?.name,
+    ];
+    let stripped = false;
+    for (const layer of layers) {
+      if (!layer || !Array.isArray(layer.filters) || !layer.filters.length) continue;
+      const kept = layer.filters.filter((f) => {
+        if (!f) return false;
+        if (Cmf && f instanceof Cmf) return false;
+        if (f.constructor?.name === 'ColorMatrixFilter') return false;
+        return true;
+      });
+      if (kept.length !== layer.filters.length) {
+        layer.filters = kept.length ? kept : null;
+        stripped = true;
+      }
+    }
+    if (stripped) map.requestRender?.();
+  } catch {}
+}
+
+function applyAllThemeAndCompat(prefs, tt) {
+  const darkCss = buildSmartDarkCss({ theme: prefs.darkTheme, mapMode: prefs.mapMode });
+  const compatCss = buildCompatCss(prefs);
+  applyDynamicStyleTag('qlth-dark-style', darkCss);
+  applyDynamicStyleTag('qlth-compat-style', compatCss);
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.qlthTheme = prefs.darkTheme || 'off';
+    if (prefs.darkTheme && prefs.darkTheme !== 'off' && prefs.darkTheme !== 'keep_external') {
+      document.documentElement.dataset.modPalette = 'qlth';
+    } else if (document.documentElement.dataset.modPalette === 'qlth') {
+      delete document.documentElement.dataset.modPalette;
+    }
+  }
+
+  // Khi người chơi chọn "Sáng gốc", gỡ sạch biến inline da-sac của Đồng Tu trên :root (kể cả các biến *-rgb)
+  if (prefs.darkTheme === 'off' && typeof document !== 'undefined') {
+    const rs = document.documentElement.style;
+    for (const k of [
+      '--giay', '--ui-paper', '--ui-paper-rgb', '--ui-surface', '--ui-surface-rgb',
+      '--nen-hud', '--ui-panel', '--muc', '--ui-ink', '--ui-ink-rgb',
+      '--muc-nhat', '--ui-ink-soft', '--ui-ink-soft-rgb', '--ui-muted', '--ui-muted-rgb',
+      '--vien-muc', '--ui-line', '--ui-line-inner', '--ui-line-strong',
+      '--chu-do', '--ui-accent', '--ui-accent-rgb',
+      '--ui-gold', '--ui-gold-rgb', '--ui-jade', '--ui-jade-rgb',
+      '--ui-orange', '--ui-orange-rgb', '--ui-rose', '--ui-rose-rgb',
+    ]) {
+      try { rs.removeProperty(k); } catch {}
+    }
+  }
+
+  // Bảo vệ bản đồ Sơn Hà Đồ khỏi cả SVG `#da-sac-map` lẫn PIXI `ColorMatrixFilter` mà Đồng Tu gắn khi dùng chung Chân Dung
+  if ((prefs.mapMode === 'son_ha_original' || prefs.darkTheme === 'off') && typeof document !== 'undefined') {
+    document.querySelectorAll('filter#da-sac-map').forEach((f) => f.closest('svg')?.remove());
+    document.querySelectorAll('style').forEach((st) => {
+      if (st.id !== 'qlth-dark-style' && st.textContent && st.textContent.includes('#da-sac-map')) {
+        st.remove();
+      }
+    });
+    stripDongTuMapColorFilters(tt);
+  }
+  // Vô hiệu cờ bản đồ Nam Việt của Đồng Tu nếu được bật
+  if (prefs.blockDongTuVnMap && typeof localStorage !== 'undefined') {
+    try {
+      if (localStorage.getItem('mod:dong_tu:vn_map') !== '0') {
+        localStorage.setItem('mod:dong_tu:vn_map', '0');
+      }
+    } catch {}
+  }
+}
+
+function makeNativeBtn(text, onClick, { kind = 'flat', disabled = false, title = '', extra = '' } = {}) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  const kCls = kind === 'primary' ? 'btn-primary nut-chinh' : kind === 'danger' ? 'btn-danger' : 'btn-flat';
+  b.className = `btn-act ${kCls} btn-xs${extra ? ` ${extra}` : ''}`;
+  b.textContent = text;
+  b.disabled = !!disabled;
+  if (title) b.title = title;
+  b.onclick = (e) => { e.stopPropagation(); if (!b.disabled) onClick?.(e); };
+  return b;
+}
+
+function makeToggleRow(label, desc, checked, onChange) {
+  const row = document.createElement('label');
+  row.className = 'qlth-toggle-row';
+  const info = document.createElement('div');
+  info.className = 'qlth-toggle-info';
+  const t = document.createElement('div');
+  t.className = 'qlth-toggle-title';
+  t.textContent = label;
+  const d = document.createElement('div');
+  d.className = 'qlth-sub';
+  d.textContent = desc;
+  info.append(t, d);
+
+  const inp = document.createElement('input');
+  inp.type = 'checkbox';
+  inp.className = 'qlth-chk';
+  inp.checked = Boolean(checked);
+  inp.onchange = () => onChange(inp.checked);
+
+  row.append(info, inp);
+  return row;
+}
+
+(window.tuTienMods ??= []).push({
+  id: MOD_ID,
+  ready(tt, mod) {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.__qlthLoadedV1) return;
+    window.__qlthLoadedV1 = true;
+
+    let prefs = syncQlthPrefsFromModOptions(mod?.options);
+    applyAllThemeAndCompat(prefs, tt);
+    // Quét lại 1 nhịp sau khi các mod khác (Đồng Tu da-sac) khởi tạo xong PIXI ColorMatrixFilter
+    setTimeout(() => applyAllThemeAndCompat(prefs, tt), 600);
+
+    // Tự động đẩy bản .vkt lưu đệm từ phiên thoát trước vào thư mục <gốc game>/saves (nếu đã liên kết)
+    void flushPendingVktToLinkedDir();
+    let lastAutoVktAt = 0;
+    const triggerAutoVktBackup = (force = false, opts = {}) => {
+      if (!isAutoVktEnabled()) return;
+      const now = Date.now();
+      if (!force && now - lastAutoVktAt < 4000) return;
+      lastAutoVktAt = now;
+      void exportNativeVktToLinkedDir(tt, { tag: 'auto', ...opts });
+    };
+    window.addEventListener('beforeunload', () => triggerAutoVktBackup(true));
+    window.addEventListener('pagehide', () => triggerAutoVktBackup(true));
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('button');
+      if (!btn) return;
+      const txt = (btn.textContent || '').trim().toLowerCase();
+      if (txt.includes('tải lại') || txt.includes('cập nhật') || txt.includes('khởi động lại')) {
+        triggerAutoVktBackup(false, { requestPerm: true, fallbackDownload: true });
+      }
+    }, true);
+
+    const setPref = (patch) => {
+      prefs = saveQlthPrefs(patch);
+      applyAllThemeAndCompat(prefs, tt);
+      syncMainBadgesAndDom();
+    };
+
+    // 1. Đẩy mọi bảng / thanh thông báo nổi của mod ngoài (Trợ Lý Mèo `.htt-win`, `.htt-phieu-chet`, `.htt-giat`...) xuống dưới hàng 5 nút mod mà KHÔNG gây forced reflow khi không có hộp nổi!
+    const watchedTopWidgets = new WeakSet();
+    let adjustingTopWidgets = false;
+    let lastBodyChildCount = -1;
+    const adjustOverlappingTopWidgets = (forceScan = false) => {
+      if (adjustingTopWidgets) return;
+      const navGroup = document.querySelector('#hud .hud-phai > .hud-mod-nav-group');
+      if (!navGroup || navGroup.classList.contains('is-inline')) return;
+
+      const known = document.querySelectorAll('.htt-win, .htt-phieu-chet, .htt-giat, .hud-error-toast, #hud > .hud-anchor.at-top');
+      const bodyLen = document.body.children.length;
+      if (!forceScan && !known.length && bodyLen === lastBodyChildCount) return;
+      lastBodyChildCount = bodyLen;
+
+      const candidates = new Set([...known]);
+      if (forceScan || bodyLen !== lastBodyChildCount || !known.length) {
+        for (const child of document.body.children) {
+          if (!child || child.id === 'hud' || child.id === 'root' || child.id === 'app') continue;
+          const cl = child.classList;
+          if (cl?.contains('hud-man') || cl?.contains('ui-modal-backdrop') || cl?.contains('mo-dau-goc-man') || cl?.contains('ui-hover-tip') || cl?.contains('tclc-tip') || cl?.contains('htt-tip') || cl?.contains('htt-fab') || cl?.contains('htt-tsn')) continue;
+          if (child.style?.position === 'fixed') candidates.add(child);
+        }
+      }
+      if (!candidates.size) return;
+
+      const nr = navGroup.getBoundingClientRect();
+      if (nr.height < 8 || nr.width < 20) return;
+      const safeTop = Math.ceil(nr.bottom) + 8;
+
+      adjustingTopWidgets = true;
+      try {
+        for (const el of candidates) {
+          if (!el || !el.isConnected) continue;
+          if (el.dataset?.qlthUserDragged === '1') continue;
+          const r = el.getBoundingClientRect();
+          if (r.height < 12 || r.width < 40 || r.height > window.innerHeight * 0.92) continue;
+          const horizOverlap = r.right > nr.left - 8 && r.left < nr.right + 8;
+          if (horizOverlap && r.top >= 0 && r.top < safeTop) {
+            el.style.top = `${safeTop}px`;
+            if (el.classList?.contains('htt-win')) {
+              const maxH = Math.max(280, window.innerHeight - safeTop - 16);
+              if (r.height > maxH) el.style.height = `${maxH}px`;
+            }
+            if (!watchedTopWidgets.has(el) && typeof MutationObserver === 'function') {
+              watchedTopWidgets.add(el);
+              const wmo = new MutationObserver(() => {
+                if (!el.isConnected) { wmo.disconnect(); return; }
+                adjustOverlappingTopWidgets(true);
+              });
+              wmo.observe(el, { attributes: true, attributeFilter: ['style'] });
+            }
+          }
+        }
+      } finally {
+        adjustingTopWidgets = false;
+      }
+    };
+
+    // Gắn huy hiệu lưu quang cho CẢ Main Character (đầu màn Nhân vật + HUD) lẫn NPC (thẻ NPC)!
+    const syncMainBadgesAndDom = () => {
+      // Không quét reflow widget đầu trang khi đang mở Nhân vật / hộp thoại -> bỏ hoàn toàn giật khi cuộn & bấm trong Nhân vật!
+      if (!document.querySelector('.bnv, .ui-modal')) {
+        adjustOverlappingTopWidgets();
+      }
+      // Sửa khung avatar QCBH bị thiếu hoặc lỗi trên màn Nhân vật (chỉ chạy khi thực sự bật QCBH)
+      if (prefs.fixQcbhAvatar) {
+        const cdm = document.querySelector('.cdm-moi');
+        if (cdm) {
+          const leftHead = cdm.querySelector('.bnv-trai-dau, .bnv-trai > div:first-child');
+          if (leftHead) {
+            const imgs = [...leftHead.querySelectorAll('img')];
+            const hasVisibleImg = imgs.some((im) => im.complete && im.naturalWidth > 0 && getComputedStyle(im).display !== 'none');
+            leftHead.classList.toggle('qlth-qcbh-center', !hasVisibleImg);
+          }
+        }
+      }
+
+      // Gắn huy hiệu Main bên trong vùng cuộn `.bnv-trai-cuon` (để cuộn tự nhiên theo nội dung, không bị đứng ghim trên đầu!)
+      const bnvLeft = document.querySelector('.bnv-trai');
+      if (bnvLeft) {
+        const bnvScroll = bnvLeft.querySelector('.bnv-trai-cuon') || bnvLeft;
+        // Dọn bản cũ nếu trước đó gắn nhầm ra ngoài `.bnv-trai-cuon`
+        for (const stale of bnvLeft.querySelectorAll(':scope > .qlth-main-badge-host')) {
+          if (bnvScroll !== bnvLeft) stale.remove();
+        }
+        let slot = bnvScroll.querySelector('.qlth-main-badge-host');
+        if (!prefs.enablePrestigeBadges) {
+          slot?.remove();
+        } else {
+          const data = computePlayerPrestige(tt);
+          if (data) {
+            const sig = `${data.realmPill.text}|${data.titlePills.map((p) => p.text).join(',')}|${prefs.animatePrestigeBadges ? 1 : 0}`;
+            if (slot && slot.dataset.sig === sig) return;
+            if (!slot) {
+              slot = document.createElement('div');
+              slot.className = 'qlth-main-badge-host';
+              const anchor = bnvScroll.querySelector('.bnv-ten, .bnv-trai-dau, .bnv-dau');
+              if (anchor) anchor.insertAdjacentElement('afterend', slot);
+              else bnvScroll.prepend(slot);
+            }
+            slot.dataset.sig = sig;
+            slot.replaceChildren(renderBadgeNode(data, { animated: prefs.animatePrestigeBadges }));
+          }
+        }
+      }
+    };
+
+    // Slot huy hiệu trên thẻ NPC (`npcCard`)
+    try {
+      mod.ui.addSlot('npcCard', {
+        id: 'qlth_npc_prestige',
+        title: 'Danh hiệu & Cảnh giới',
+        mount(el, ttApi, npcId) {
+          if (!prefs.enablePrestigeBadges) {
+            if (el.parentElement) el.parentElement.hidden = true;
+            return;
+          }
+          const run = ttApi.state?.()?.run;
+          const npc = run?.npc?.[npcId];
+          if (!npc) {
+            if (el.parentElement) el.parentElement.hidden = true;
+            return;
+          }
+          if (el.parentElement) el.parentElement.hidden = false;
+
+          const rMod = ttApi.core?.['kernel/realms'] || ttApi.core?.['core/kernel/realms'];
+          const realms = Array.isArray(rMod?.CANH_GIOI) ? rMod.CANH_GIOI : [];
+          const cg = Math.max(0, Number(npc.canhGioi) || 0);
+          const tcg = Math.max(0, Math.min(3, Number(npc.tieuCanhGioi) || 0));
+          const minors = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Đại Viên Mãn'];
+          const living = Object.values(run.npc || {}).filter((n) => n && !n.chet);
+          const score = cg * 10 + tcg;
+          const higher = living.filter((n) => (Number(n.canhGioi) || 0) * 10 + (Number(n.tieuCanhGioi) || 0) > score).length;
+          const isDemon = String(npc.duongTu || npc.phe || '').includes('ta') || String(npc.duongTu || '').includes('ma');
+
+          const badgeData = buildPrestigeBadges({
+            isMain: false,
+            realmIndex: cg,
+            realmName: realms[cg]?.ten || `Cảnh giới ${cg}`,
+            minorName: cg > 0 ? minors[tcg] : '',
+            isDemon,
+            isRighteous: !isDemon,
+            rankPos: higher + 1,
+            rankTotal: living.length + 1,
+            isSectLeader: npc.chuc === 'leader' || npc.chucVu === 'leader',
+            isClanLeader: npc.chuc === 'gia_chu',
+          });
+          el.replaceChildren(renderBadgeNode(badgeData, { animated: prefs.animatePrestigeBadges }));
+        },
+      });
+    } catch {}
+
+    // 2. Bảng chính Quản Lý & Tích Hợp Mod (4 thẻ: Dark Mode · Xung Đột · Huy Hiệu · Lỗi & Backup)
+    let activeModal = null;
+    const openIntegratorModal = (defaultTab = 'dark') => {
+      try { activeModal?.close?.(); } catch {}
+      const h = mod.ui.kit.modal({
+        title: 'Quản Lý & Tích Hợp Mod',
+        size: 'lg',
+        closeOnBackdrop: true,
+        mount(el) {
+          return mountIntegratorUi(el, tt, defaultTab);
+        },
+      });
+      activeModal = h;
+      h?.closed?.then?.(() => { if (activeModal === h) activeModal = null; });
+    };
+
+    mod.ui.addPanel({
+      id: 'qlth_panel',
+      title: 'Tích hợp, Dark Mode & Backup',
+      mount(el) {
+        return mountIntegratorUi(el, tt, 'dark');
+      },
+    });
+
+    function mountIntegratorUi(el, ttApi, defaultTab) {
+      const kit = ttApi.ui.kit;
+      const root = document.createElement('div');
+      root.className = 'qlth-root';
+      el.append(root);
+      let activeTab = defaultTab || 'dark';
+
+      const render = () => {
+        root.replaceChildren();
+        root.append(
+          kit.tabs({
+            value: activeTab,
+            variant: 'underline',
+            onChange: (id) => { activeTab = id; },
+            tabs: [
+              { id: 'dark', title: 'Giao diện & Sơn Hà Đồ', mount: (b) => renderDarkTab(b) },
+              { id: 'badges', title: 'Huy Hiệu Lưu Quang', mount: (b) => renderBadgesTab(b) },
+              { id: 'shield', title: 'Lỗi & Backup', mount: (b) => renderShieldTab(b) },
+            ],
+          }),
+        );
+      };
+
+      const renderDarkTab = (box) => {
+        const card = document.createElement('div');
+        card.className = 'qlth-card';
+        const h1 = document.createElement('div');
+        h1.className = 'qlth-section-h';
+        h1.textContent = 'Giao diện nền tối (phủ đồng bộ game gốc + Thiên Đạo Đại Tu + mod ngoài)';
+        card.append(h1);
+
+        const themeRow = document.createElement('div');
+        themeRow.className = 'qlth-row';
+        for (const opt of [
+          { id: 'off', lbl: 'Sáng gốc (Mặc định game)' },
+          { id: 'da_sac_muc', lbl: 'Dạ Sắc Mực Đêm' },
+          { id: 'huyen_ngoc', lbl: 'Huyền Ngọc Tối' },
+          { id: 'dracula', lbl: 'Dracula' },
+          { id: 'keep_external', lbl: 'Theo mod ngoài' },
+        ]) {
+          themeRow.append(makeNativeBtn(opt.lbl, () => { setPref({ darkTheme: opt.id }); render(); }, {
+            kind: prefs.darkTheme === opt.id ? 'primary' : 'flat',
+            extra: prefs.darkTheme === opt.id ? 'is-on' : '',
+          }));
+        }
+        card.append(themeRow);
+
+        const h2 = document.createElement('div');
+        h2.className = 'qlth-section-h';
+        h2.textContent = 'Bảo vệ màu bản đồ Sơn Hà Đồ (gỡ bộ lọc phá màu của Đồng Tu)';
+        card.append(h2);
+
+        const mapRow = document.createElement('div');
+        mapRow.className = 'qlth-row';
+        for (const opt of [
+          { id: 'son_ha_original', lbl: 'Giữ màu Sơn Hà Đồ 100%' },
+          { id: 'soft_dim', lbl: 'Dịu mắt 88%' },
+          { id: 'night_tint', lbl: 'Đêm dịu 76%' },
+        ]) {
+          mapRow.append(makeNativeBtn(opt.lbl, () => { setPref({ mapMode: opt.id }); render(); }, {
+            kind: prefs.mapMode === opt.id ? 'primary' : 'flat',
+            extra: prefs.mapMode === opt.id ? 'is-on' : '',
+          }));
+        }
+        card.append(mapRow);
+
+        const note = document.createElement('div');
+        note.className = 'qlth-sub';
+        note.textContent = 'Mọi bảng màu tối (Dạ Sắc Mực Đêm, Huyền Ngọc Tối, Dracula) đều tự nâng độ tương phản cho màu phẩm chất đồ quý (Hoàng -> Thần -> Nghịch Thiên -> Thánh/Chí/Đạo Bảo) và giữ màu bản đồ Sơn Hà Đồ.';
+        card.append(note);
+        box.append(card);
+      };
+
+      const renderCompatTab = (box) => {
+        const ordCard = document.createElement('div');
+        ordCard.className = 'qlth-card';
+        const ohRow = document.createElement('div');
+        ohRow.className = 'qlth-row-between';
+        const oh = document.createElement('div');
+        oh.className = 'qlth-section-h';
+        oh.textContent = 'Kiểm tra & Tự sắp xếp thứ tự nạp mod (0.3.5n: nằm DƯỚI nạp sau nên thắng)';
+        const ordBtns = document.createElement('div');
+        ordBtns.className = 'qlth-row';
+
+        const listBox = document.createElement('div');
+        listBox.className = 'qlth-sub';
+        listBox.textContent = 'Đang đọc thứ tự nạp thực tế từ game...';
+
+        const refreshAuditBox = async () => {
+          try {
+            const stored = await readAllStoredMods();
+            if (!listBox.isConnected) return;
+            const realList = buildRealOrderedModList(ttApi, stored);
+            const audit = auditModLoadOrder(realList);
+            listBox.replaceChildren();
+            if (audit.issues.length) {
+              for (const iss of audit.issues) {
+                const p = document.createElement('div');
+                p.className = 'qlth-warn-line';
+                p.textContent = `! ${iss}`;
+                listBox.append(p);
+              }
+            } else {
+              const ok = document.createElement('div');
+              ok.className = 'qlth-ok-line';
+              ok.textContent = `Đã kiểm tra ${realList.length} mod đang cài: thứ tự nạp thực tế đúng chuẩn (Chân Dung NPC > Họa Đồ Giám > QCBH, Sơn Hà Đồ > Đồng Tu, Quản Lý & Tích Hợp ở dưới cùng).`;
+              listBox.append(ok);
+            }
+
+            if (audit.currentOrder.length) {
+              const curHead = document.createElement('div');
+              curHead.style.marginTop = '8px';
+              curHead.style.fontWeight = '700';
+              curHead.textContent = `Thứ tự thực tế đang lưu trong game (${audit.currentOrder.length} mod, từ trên xuống dưới):`;
+              listBox.append(curHead);
+              for (const item of audit.currentOrder) {
+                const d = document.createElement('div');
+                d.textContent = `${item.pos}. ${item.name}${item.enabled ? '' : ' (đang tắt)'}`;
+                if (!item.enabled) d.style.opacity = '0.6';
+                listBox.append(d);
+              }
+            }
+
+            const recHead = document.createElement('div');
+            recHead.style.marginTop = '8px';
+            recHead.style.fontWeight = '700';
+            recHead.textContent = 'Quy tắc chuẩn khi tự sắp xếp:';
+            listBox.append(recHead);
+            for (const line of audit.recommendedOrder) {
+              const d = document.createElement('div');
+              d.textContent = line;
+              listBox.append(d);
+            }
+          } catch {}
+        };
+
+        let reloadBtn = null;
+        ordBtns.append(
+          makeNativeBtn('Tự sắp xếp mod chuẩn (1-Click)', async () => {
+            try {
+              const stored = await readAllStoredMods();
+              const res = autoSortInstalledMods(ttApi, stored);
+              ttApi.ui?.toast?.(res.msg);
+              if (res.changed) {
+                upState.needsReload = true;
+                upState.statusText = res.msg;
+                renderBar();
+                if (reloadBtn) reloadBtn.hidden = false;
+              }
+              await refreshAuditBox();
+            } catch (e) {
+              ttApi.ui?.toast?.(`Lỗi sắp xếp: ${e?.message || e}`);
+            }
+          }, { kind: 'primary' }),
+        );
+        reloadBtn = makeNativeBtn('Tải lại game', async () => {
+          if (isAutoVktEnabled()) {
+            try { await exportNativeVktToLinkedDir(ttApi, { tag: 'auto' }); } catch {}
+          }
+          location.reload();
+        }, { kind: 'primary' });
+        reloadBtn.hidden = !upState.needsReload;
+        ordBtns.append(reloadBtn);
+
+        ohRow.append(oh, ordBtns);
+        ordCard.append(ohRow, listBox);
+        refreshAuditBox();
+
+        box.append(ordCard);
+      };
+
+      const renderBadgesTab = (box) => {
+        const card = document.createElement('div');
+        card.className = 'qlth-card';
+        const h1 = document.createElement('div');
+        h1.className = 'qlth-section-h';
+        h1.textContent = 'Huy hiệu Cảnh giới & Danh hiệu Lưu quang (cho cả Main & NPC)';
+        card.append(
+          h1,
+          makeToggleRow('Hiển thị huy hiệu lưu quang trên Nhân vật chính & thẻ NPC', 'Tự động nhận diện mọi cảnh giới (gồm cả Hồng Trần Tiên và Thái Hư) cùng thứ hạng thiên hạ, Đệ Nhất Ma Tu, Nhân Gian Chí Tôn, Tông Chủ, Dị Hỏa...', prefs.enablePrestigeBadges, (on) => { setPref({ enablePrestigeBadges: on }); render(); }),
+          makeToggleRow('Hiệu ứng ánh sáng chuyển động nhẹ', 'Tắt nếu muốn giữ khung tĩnh tối giản hoặc tiết kiệm tối đa GPU.', prefs.animatePrestigeBadges, (on) => { setPref({ animatePrestigeBadges: on }); render(); }),
+        );
+
+        const prevWrap = document.createElement('div');
+        prevWrap.className = 'qlth-preview-box';
+        const pl = document.createElement('div');
+        pl.className = 'qlth-sub';
+        pl.textContent = 'Xem trước huy hiệu nhân vật của bạn lúc này:';
+        prevWrap.append(pl);
+        const cur = computePlayerPrestige(ttApi) || buildPrestigeBadges({
+          isMain: true, realmIndex: 5, realmName: 'Hóa Thần', minorName: 'Đại Viên Mãn', isDemon: true, rankPos: 1, rankTotal: 239, isSectLeader: true,
+        });
+        prevWrap.append(renderBadgeNode(cur, { animated: prefs.animatePrestigeBadges }));
+        card.append(prevWrap);
+        box.append(card);
+      };
+
+      const renderShieldTab = (box) => {
+        const vktCard = document.createElement('div');
+        vktCard.className = 'qlth-card';
+        const vh = document.createElement('div');
+        vh.className = 'qlth-section-h';
+        vh.textContent = 'Tự động xuất tệp lưu chuẩn game (.vkt) vào thư mục /saves';
+        vktCard.append(vh);
+
+        const vktStatus = document.createElement('div');
+        vktStatus.className = 'qlth-sub';
+        vktStatus.textContent = 'Đang kiểm tra thư mục saves đã liên kết...';
+        const refreshDirStatus = async () => {
+          const h = await getLinkedSavesDirHandle();
+          if (!vktStatus.isConnected) return;
+          if (!h) {
+            vktStatus.textContent = 'Chưa liên kết thư mục gốc game. Bấm nút bên dưới chọn thư mục gốc game 1 lần — mod sẽ tự tạo thư mục con /saves và tự xuất .vkt mỗi khi tải lại, đổi mod, cập nhật hoặc thoát game.';
+            return;
+          }
+          let perm = 'prompt';
+          try { perm = await h.queryPermission?.({ mode: 'readwrite' }); } catch {}
+          vktStatus.textContent = perm === 'granted'
+            ? `Đang tự xuất .vkt vào thư mục: .../${h.name} (giữ tối đa 15 bản gần nhất).`
+            : `Đã nhớ thư mục .../${h.name} (cần cấp lại quyền ghi khi bấm Xuất .vkt hoặc Chọn lại thư mục).`;
+        };
+        void refreshDirStatus();
+
+        vktCard.append(
+          makeToggleRow(
+            'Tự xuất .vkt khi tải lại / đổi mod / cập nhật / thoát game',
+            'Dùng đúng định dạng .vkt gốc của game để nhập lại ngay nếu cập nhật game/mod có sự cố.',
+            isAutoVktEnabled(),
+            (on) => { setAutoVktEnabled(on); render(); },
+          ),
+          vktStatus,
+        );
+
+        const vktBtns = document.createElement('div');
+        vktBtns.className = 'qlth-row';
+        vktBtns.append(
+          makeNativeBtn('Chọn thư mục gốc game (tự tạo /saves)', async () => {
+            const r = await pickAutoSaveDirectory();
+            ttApi.ui?.toast?.(r.msg);
+            if (r.ok) {
+              await flushPendingVktToLinkedDir();
+              const exp = await exportNativeVktToLinkedDir(ttApi, { tag: 'auto', requestPerm: true });
+              if (exp.ok) ttApi.ui?.toast?.(exp.msg);
+            }
+            await refreshDirStatus();
+          }, { kind: 'primary' }),
+          makeNativeBtn('Xuất .vkt ngay', async () => {
+            const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: true, fallbackDownload: true });
+            ttApi.ui?.toast?.(r.msg);
+            await refreshDirStatus();
+          }),
+        );
+        vktCard.append(vktBtns);
+        box.append(vktCard);
+
+        const bkCard = document.createElement('div');
+        bkCard.className = 'qlth-card';
+        const bh = document.createElement('div');
+        bh.className = 'qlth-section-h';
+        bh.textContent = 'Sao lưu nhanh trong trình duyệt & Đồng bộ Save';
+        bkCard.append(bh);
+
+        const btnRow = document.createElement('div');
+        btnRow.className = 'qlth-row';
+        btnRow.append(
+          makeNativeBtn('Sao lưu nhanh vào máy', () => {
+            const r = createLocalSaveBackup('Thủ công');
+            ttApi.ui?.toast?.(r.msg);
+            render();
+          }, { kind: 'primary' }),
+          makeNativeBtn('Tải tệp Backup (.json)', () => {
+            const r = downloadBackupFile();
+            ttApi.ui?.toast?.(r.msg);
+          }),
+          makeNativeBtn('Đồng bộ Save với bản mod mới', () => {
+            const r = repairCurrentSaveForUpdates(ttApi);
+            ttApi.ui?.toast?.(r.msg);
+          }),
+        );
+        bkCard.append(btnRow);
+
+        const backups = listLocalBackups();
+        if (backups.length) {
+          for (let i = 0; i < backups.length; i++) {
+            const b = backups[i];
+            const row = document.createElement('div');
+            row.className = 'qlth-backup-row';
+            const lbl = document.createElement('span');
+            lbl.textContent = `${b.label} (${b.keyCount} khóa)`;
+            row.append(
+              lbl,
+              makeNativeBtn('Khôi phục', () => {
+                const r = restoreLocalSaveBackup(i);
+                ttApi.ui?.toast?.(r.msg);
+              }),
+            );
+            bkCard.append(row);
+          }
+        } else {
+          const empty = document.createElement('div');
+          empty.className = 'qlth-sub';
+          empty.textContent = 'Chưa có mốc sao lưu nhanh nào. Nên bấm Sao lưu trước khi cập nhật mod lớn.';
+          bkCard.append(empty);
+        }
+        box.append(bkCard);
+
+        const errCard = document.createElement('div');
+        errCard.className = 'qlth-card';
+        const eh = document.createElement('div');
+        eh.className = 'qlth-section-h';
+        eh.textContent = `Nhật ký bắt lỗi trực tiếp (${capturedErrors.length})`;
+        errCard.append(eh);
+        errCard.append(makeNativeBtn('Tải log phiên (.json)', () => {
+          void downloadSessionLog().then((r) => ttApi.ui?.toast?.(r.msg));
+        }, { kind: 'primary' }));
+        if (!capturedErrors.length) {
+          const ok = document.createElement('div');
+          ok.className = 'qlth-ok-line';
+          ok.textContent = 'Chưa ghi nhận lỗi runtime nào trong phiên chơi này.';
+          errCard.append(ok);
+        } else {
+          for (const er of capturedErrors.slice(0, 12)) {
+            const item = document.createElement('div');
+            item.className = 'qlth-err-item';
+            item.textContent = `[${er.at}] ${er.mod} (${er.kind}): ${er.message}`;
+            errCard.append(item);
+          }
+        }
+        box.append(errCard);
+      };
+
+      render();
+    }
+
+    // 3. Thanh Cập nhật hàng loạt + Tự sắp xếp mod + Cài đặt & Backup ngay trong màn Cấu hình -> Mods!
+    const upState = { busy: false, trackedCount: null, fileModCount: 0, lastCheck: null, updatedCount: 0, needsReload: false, showLinkPanel: false, statusText: '' };
+    let barEl = null;
+
+    const refreshCounts = async () => {
+      try {
+        const all = await readAllStoredMods();
+        upState.trackedCount = all.filter((m) => m && m.source === 'url' && m.url).length;
+        upState.fileModCount = all.filter((m) => m && m.source !== 'url').length;
+        renderBar();
+      } catch {}
+    };
+
+    const renderBar = () => {
+      if (!barEl || !barEl.isConnected) return;
+      const btnCheck = barEl.querySelector('.qlth-upd-check');
+      const btnApply = barEl.querySelector('.qlth-upd-apply');
+      const btnReload = barEl.querySelector('.qlth-upd-reload');
+      const btnLink = barEl.querySelector('.qlth-upd-link');
+      const sw = barEl.querySelector('.qlth-upd-sw');
+      const st = barEl.querySelector('.qlth-upd-status');
+      const detailBox = barEl.querySelector('.qlth-upd-details');
+      const linkBox = barEl.querySelector('.qlth-upd-link-panel');
+      const autoOn = isAutoUpdateEnabled();
+
+      if (btnCheck) btnCheck.disabled = upState.busy;
+      if (btnApply) {
+        const n = upState.lastCheck?.outdated?.length || 0;
+        btnApply.disabled = upState.busy || (upState.lastCheck !== null && n === 0);
+        btnApply.className = `qlth-upd-btn qlth-upd-apply${n > 0 ? ' is-primary' : ''}`;
+        btnApply.innerHTML = `${ICON_DOWNLOAD} <span>${n > 0 ? `Cập nhật tất cả (${n})` : 'Cập nhật tất cả'}</span>`;
+      }
+      if (btnReload) btnReload.hidden = !(upState.updatedCount > 0 || upState.needsReload);
+      if (btnLink) {
+        btnLink.hidden = upState.fileModCount <= 0;
+        btnLink.textContent = upState.showLinkPanel ? 'Ẩn gán link' : `Gán link (${upState.fileModCount})`;
+      }
+      if (sw) sw.classList.toggle('on', autoOn);
+      if (st) {
+        st.textContent = upState.statusText || (upState.trackedCount !== null
+          ? `Đang theo dõi ${upState.trackedCount} mod cài từ link${autoOn ? ' · Tự cập nhật bật' : ''}`
+          : 'Quản lý cập nhật, Dark Mode, xung đột và backup save');
+      }
+      if (detailBox) {
+        detailBox.replaceChildren();
+        const chk = upState.lastCheck;
+        const has = chk && (chk.outdated.length || chk.errors.length);
+        detailBox.hidden = !has;
+        if (has) {
+          for (const it of chk.outdated) {
+            const d = document.createElement('div');
+            d.className = 'qlth-ok-line';
+            d.textContent = `${it.record.name}: ${it.record.version || '?'} -> ${it.remoteVersion} ${formatBytes(it.downloadSize)}`;
+            detailBox.append(d);
+          }
+          for (const er of chk.errors) {
+            const d = document.createElement('div');
+            d.className = 'qlth-warn-line';
+            d.textContent = `${er.record.name}: ${er.message}`;
+            detailBox.append(d);
+          }
+        }
+      }
+      if (linkBox) linkBox.hidden = !upState.showLinkPanel;
+    };
+
+    const runCheckAll = async () => {
+      if (upState.busy) return;
+      upState.busy = true;
+      upState.statusText = 'Đang đọc danh sách mod cài từ link...';
+      renderBar();
+      try {
+        const urlMods = await readUrlInstalledMods();
+        upState.trackedCount = urlMods.length;
+        upState.statusText = urlMods.length ? `Đang kiểm ${urlMods.length} mod cài từ link...` : 'Không có mod nào cài từ link.';
+        renderBar();
+        const res = await checkUrlModsForUpdates(urlMods);
+        upState.lastCheck = res;
+        upState.trackedCount = res.total;
+        upState.statusText = res.outdated.length
+          ? `Có ${res.outdated.length}/${res.total} mod có bản mới.`
+          : res.errors.length
+            ? `Đã kiểm ${res.total} mod (${res.errors.length} lỗi kết nối, xem chi tiết bên dưới).`
+            : `Tất cả ${res.total} mod cài từ link đều đã mới nhất.`;
+      } catch (e) {
+        upState.statusText = `Lỗi kiểm tra: ${e?.message || e}`;
+      } finally {
+        upState.busy = false;
+        renderBar();
+      }
+    };
+
+    const runUpdateAll = async () => {
+      if (upState.busy) return;
+      createLocalSaveBackup('Trước khi cập nhật mod');
+      upState.busy = true;
+      upState.statusText = 'Đang kiểm và sao lưu save...';
+      renderBar();
+      try {
+        const urlMods = await readUrlInstalledMods();
+        const chk = upState.lastCheck?.outdated?.length ? upState.lastCheck : await checkUrlModsForUpdates(urlMods);
+        upState.lastCheck = chk;
+        upState.trackedCount = chk.total;
+        let ok = 0;
+        for (const item of chk.outdated || []) {
+          upState.statusText = `Đang tải ${item.record.name} ${item.remoteVersion}...`;
+          renderBar();
+          await installUpdatedModRecord(item);
+          ok += 1;
+        }
+        upState.updatedCount += ok;
+        upState.lastCheck = { ...chk, outdated: [] };
+        upState.statusText = ok > 0 ? `Đã cập nhật ${ok} mod (đã sao lưu save). Bấm Tải lại.` : `Tất cả ${chk.total} mod cài từ link đều đã mới nhất.`;
+      } catch (e) {
+        upState.statusText = `Lỗi cập nhật: ${e?.message || e}`;
+      } finally {
+        upState.busy = false;
+        renderBar();
+      }
+    };
+
+    const populateLinkPanel = async (panel) => {
+      panel.replaceChildren();
+      const all = await readAllStoredMods();
+      const files = all.filter((m) => m && m.source !== 'url');
+      for (const m of files) {
+        const row = document.createElement('div');
+        row.className = 'qlth-row';
+        const nm = document.createElement('span');
+        nm.style.minWidth = '150px';
+        nm.textContent = `${m.name} (${m.version || '?'})`;
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = 'Dán link .zip hoặc .js...';
+        inp.style.flex = '1';
+        row.append(
+          nm,
+          inp,
+          makeNativeBtn('Lưu link', async () => {
+            try {
+              await attachUrlToInstalledMod(m.id, inp.value.trim());
+              tt.ui?.toast?.(`Đã gán link cập nhật cho ${m.name}.`);
+              await refreshCounts();
+              await populateLinkPanel(panel);
+            } catch (e) {
+              tt.ui?.toast?.(`Lỗi: ${e?.message || e}`);
+            }
+          }),
+        );
+        panel.append(row);
+      }
+    };
+
+    const runAutoSort = async () => {
+      if (upState.busy) return;
+      try {
+        const stored = await readAllStoredMods();
+        const res = autoSortInstalledMods(tt, stored);
+        upState.statusText = res.msg;
+        if (res.changed) upState.needsReload = true;
+        renderBar();
+        tt.ui?.toast?.(res.msg);
+      } catch (e) {
+        upState.statusText = `Lỗi tự sắp xếp: ${e?.message || e}`;
+        renderBar();
+      }
+    };
+
+    const injectModsBar = () => {
+      const modMan = document.querySelector('.mod-man');
+      if (!modMan || modMan.querySelector('.qlth-mods-bar')) return;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'qlth-mods-bar';
+
+      const row = document.createElement('div');
+      row.className = 'qlth-mods-actions';
+
+      const bCheck = document.createElement('button');
+      bCheck.type = 'button';
+      bCheck.className = 'qlth-upd-btn qlth-upd-check';
+      bCheck.innerHTML = `${ICON_REFRESH} <span>Kiểm tất cả</span>`;
+      bCheck.onclick = runCheckAll;
+
+      const bApply = document.createElement('button');
+      bApply.type = 'button';
+      bApply.className = 'qlth-upd-btn qlth-upd-apply';
+      bApply.innerHTML = `${ICON_DOWNLOAD} <span>Cập nhật tất cả</span>`;
+      bApply.onclick = runUpdateAll;
+
+      const bSort = document.createElement('button');
+      bSort.type = 'button';
+      bSort.className = 'qlth-upd-btn qlth-upd-sort';
+      bSort.title = 'Tự động xếp đúng thứ tự nạp mod (QCBH -> Họa Đồ Giám -> Chân Dung NPC -> Đồng Tu -> Sơn Hà Đồ -> Đại Tu -> Quản Lý ở cuối)';
+      bSort.innerHTML = `${ICON_SORT} <span>Tự sắp xếp</span>`;
+      bSort.onclick = runAutoSort;
+
+      const bLink = document.createElement('button');
+      bLink.type = 'button';
+      bLink.className = 'qlth-upd-btn qlth-upd-link';
+      bLink.hidden = true;
+      bLink.onclick = () => {
+        upState.showLinkPanel = !upState.showLinkPanel;
+        renderBar();
+        if (upState.showLinkPanel) populateLinkPanel(linkPanel);
+      };
+
+      const bIntegr = document.createElement('button');
+      bIntegr.type = 'button';
+      bIntegr.className = 'qlth-upd-btn is-primary';
+      bIntegr.innerHTML = `${ICON_SHIELD} <span>Cài đặt & Backup</span>`;
+      bIntegr.onclick = () => openIntegratorModal('dark');
+
+      const bReload = document.createElement('button');
+      bReload.type = 'button';
+      bReload.className = 'qlth-upd-btn is-primary qlth-upd-reload';
+      bReload.textContent = 'Tải lại';
+      bReload.hidden = true;
+      bReload.onclick = () => location.reload();
+
+      row.append(bCheck, bApply, bSort, bLink, bIntegr, bReload);
+
+      const foot = document.createElement('div');
+      foot.className = 'qlth-mods-foot';
+      const statusEl = document.createElement('div');
+      statusEl.className = 'qlth-sub qlth-upd-status';
+
+      const swWrap = document.createElement('button');
+      swWrap.type = 'button';
+      swWrap.className = 'qlth-upd-sw-wrap';
+      swWrap.innerHTML = '<span class="qlth-upd-sw"></span><span>Tự cập nhật</span>';
+      swWrap.onclick = () => { setAutoUpdateEnabled(!isAutoUpdateEnabled()); renderBar(); };
+
+      foot.append(statusEl, swWrap);
+
+      const detailEl = document.createElement('div');
+      detailEl.className = 'qlth-upd-details';
+      detailEl.hidden = true;
+      const linkPanel = document.createElement('div');
+      linkPanel.className = 'qlth-upd-link-panel';
+      linkPanel.hidden = true;
+
+      wrap.append(row, foot, detailEl, linkPanel);
+      const anchor = modMan.querySelector('.mod-hang-cu') || modMan.querySelector('.mod-man-dau') || modMan.firstElementChild;
+      if (anchor) anchor.insertAdjacentElement('afterend', wrap);
+      else modMan.prepend(wrap);
+      barEl = wrap;
+      refreshCounts();
+    };
+
+    // 1 MutationObserver duy nhất nhẹ gọn cho Quản Lý & Tích Hợp Mod — bỏ qua hoàn toàn thay đổi tooltip/style của chính mình & gom nhịp 200ms
+    const isIgnoredMut = (muts) => {
+      if (_pinningStyles) return true;
+      if (!Array.isArray(muts) || !muts.length) return true;
+      for (const m of muts) {
+        if (m.type !== 'childList') return false;
+        const nodes = [...m.addedNodes, ...m.removedNodes];
+        for (const nd of nodes) {
+          if (nd.nodeType === 3) continue;
+          if (isOurStyleNode(nd)) continue;
+          const cl = nd.classList;
+          if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip'))) return false;
+        }
+      }
+      return true;
+    };
+    let tickTimer = null;
+    const onTick = (forceScan = false) => {
+      if (tickTimer !== null) return;
+      tickTimer = setTimeout(() => {
+        tickTimer = null;
+        pinOurStylesLast(false);
+        if (document.querySelector('.mod-man')) injectModsBar();
+        if (document.querySelector('.bnv, .ppl-card-pop, .rel-detail-npc')) syncMainBadgesAndDom();
+        if (forceScan) adjustOverlappingTopWidgets(true);
+      }, 200);
+    };
+    const obs = new MutationObserver((muts) => {
+      if (isIgnoredMut(muts)) return;
+      onTick(false);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', () => onTick(true));
+    tt.subscribe?.(() => onTick(false));
+    onTick(true);
+
+    // Tự động cập nhật chạy ngầm 1 lần mỗi phiên nếu đang bật
+    if (isAutoUpdateEnabled() && typeof sessionStorage !== 'undefined') {
+      const sk = getSessionAutoKey();
+      if (!sessionStorage.getItem(sk)) {
+        sessionStorage.setItem(sk, '1');
+        setTimeout(async () => {
+          try {
+            const urlMods = await readUrlInstalledMods();
+            const chk = await checkUrlModsForUpdates(urlMods);
+            if (!chk.outdated.length) return;
+            createLocalSaveBackup('Tự động trước khi cập nhật');
+            let cnt = 0;
+            for (const it of chk.outdated) { await installUpdatedModRecord(it); cnt += 1; }
+            if (cnt > 0) tt.ui?.toast?.(`Đã tự cập nhật ${cnt} mod — tải lại game để áp dụng.`);
+          } catch {}
+        }, 3500);
+      }
+    }
+  },
+});

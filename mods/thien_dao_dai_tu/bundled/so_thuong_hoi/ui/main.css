@@ -189,11 +189,11 @@
 }
 
 /* Bảng màu độ tương phản cao trên nền giấy sáng (mặc định game 0.3.6a cả .ui-hover-tip lẫn .ui-the-vat, placeInfo, Tuyến buôn, Túi đồ) */
-.sth-tip-row.is-up { color: #14532d; }
-.sth-tip-row.is-open { color: #0f5f5c; }
+.sth-tip-row.is-up { color: #50fa7b; }
+.sth-tip-row.is-open { color: #8be9fd; }
 .sth-tip-row.is-tribe { color: #6b21a8; }
-.sth-tip-row.is-down { color: #9f1239; }
-.sth-tip-row.is-gold { color: #78350f; }
+.sth-tip-row.is-down { color: #ff6b6b; }
+.sth-tip-row.is-gold { color: #f1fa8c; }
 .sth-tip-row.is-blue { color: #075985; }
 .sth-tip-row.is-muted { color: #4a4235; }
 

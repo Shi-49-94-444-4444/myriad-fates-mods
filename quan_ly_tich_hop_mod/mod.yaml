@@ -1,0 +1,43 @@
+id: quan_ly_tich_hop_mod
+name: Quản Lý & Tích Hợp Mod
+version: 1.0.16
+api_version: 1
+game_version: "0.3.7d"
+author: Shi
+devices: [desktop, mobile]
+description: |
+  Luôn đặt DƯỚI CÙNG danh sách mod (100% chỉ đọc). Vá xung đột QCBH (ẩn art QCBH & xóa cột trống 40% bên trái), ẩn thanh nổi Đồng Tu, chọn giao diện Sáng gốc / Dạ Sắc / Huyền Ngọc / Dracula nâng tương phản đồ quý và bảo vệ Sơn Hà Đồ, ưu tiên Chân Dung NPC > Họa Đồ Giám > QCBH, huy hiệu lưu quang Main & NPC, cập nhật hàng loạt, bắt lỗi mod và backup save.
+options:
+  - key: dark_theme
+    label: Giao diện màu (Sáng / Tối)
+    hint: Chọn Sáng gốc hoặc Dạ Sắc Mực Đêm / Huyền Ngọc Tối / Dracula.
+    type: choice
+    default: "off"
+    choices:
+      - { value: "off", label: "Sáng gốc (Mặc định game)" }
+      - { value: "da_sac_muc", label: "Dạ Sắc Mực Đêm" }
+      - { value: "huyen_ngoc", label: "Huyền Ngọc Tối" }
+      - { value: "dracula", label: "Dracula" }
+      - { value: "keep_external", label: "Theo mod ngoài" }
+  - key: map_mode
+    label: Bảo vệ màu bản đồ Sơn Hà Đồ
+    hint: Giữ màu Sơn Hà Đồ 100% hoặc làm dịu mắt nhẹ.
+    type: choice
+    default: "son_ha_original"
+    choices:
+      - { value: "son_ha_original", label: "Giữ màu Sơn Hà Đồ 100%" }
+      - { value: "soft_dim", label: "Dịu mắt 88%" }
+      - { value: "night_tint", label: "Đêm dịu 76%" }
+  - key: enable_prestige_badges
+    label: Huy hiệu lưu quang Main & NPC
+    hint: Hiển thị huy hiệu cảnh giới và danh hiệu lưu quang.
+    type: bool
+    default: true
+  - key: animate_prestige_badges
+    label: Hiệu ứng ánh sáng huy hiệu
+    hint: Bật/tắt hiệu ứng ánh sáng chuyển động trên huy hiệu.
+    type: bool
+    default: true
+script: main.js
+styles:
+  - ui/main.css

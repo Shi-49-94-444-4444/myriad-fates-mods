@@ -1,0 +1,479 @@
+/* Quản Lý & Tích Hợp Mod — Dark Mode thông minh, Huy Hiệu Lưu Quang Main+NPC & Bảng Chẩn Đoán */
+.qlth-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ui-ink, #2b2b2b);
+  font-size: calc(13px * var(--co-chu, 1));
+  line-height: 1.48;
+}
+
+/* Dark themes: native tooltip stays dark, text stays readable; no global tooltip override. */
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) {
+  color: #f8f8f2 !important;
+  background: #282a36 !important;
+  border-color: #bd93f9 !important;
+  border-left-color: #bd93f9 !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.72) !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #282a36 !important; }
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #121c1d !important; }
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #16181f !important; }
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu) {
+  color: #f8f8f2 !important;
+  font-weight: 700 !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
+  color: #ff79c6 !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b) {
+  color: #50fa7b !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) .so-ll,
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) .so-ll,
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) .so-ll {
+  color: #8be9fd !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt) {
+  color: #f1fa8c !important;
+}
+
+/* Clicked item detail: keep native flex layout intact; only allow long text to wrap cleanly. */
+:root:root .ui-the-vat .bnv-tt-bang > div {
+  gap: 8px !important;
+}
+:root:root .ui-the-vat .bnv-tt-bang dt {
+  flex: 0 0 auto !important;
+  max-width: 45% !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+}
+:root:root .ui-the-vat .bnv-tt-bang dd {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: right !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+}
+:root:root .ui-the-vat .ui-mo-ta-hq {
+  overflow-wrap: anywhere !important;
+}
+:root:root .ui-the-vat .ui-mo-ta-hq-dau {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  gap: 4px 8px !important;
+}
+:root:root .ui-the-vat .ui-mo-ta-hq li {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+/* Native teleport popup: keep label/value columns from clipping or overlapping. */
+:root:root .teleport-map-card dl {
+  display: grid !important;
+  grid-template-columns: minmax(7em, 0.45fr) minmax(0, 1.55fr) !important;
+  align-items: start !important;
+  gap: 5px 8px !important;
+}
+:root:root .teleport-map-card dt,
+:root:root .teleport-map-card dd {
+  min-width: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+:root:root .teleport-map-card dd {
+  text-align: right !important;
+}
+
+/* Native character panel: never force <dl> containing <div> rows (.bnv-tt-bang) into a 2-col grid! */
+:root:root .hud-khung:has(.hud-node) dl:not(.bnv-tt-bang):not(:has(> div)) {
+  display: grid !important;
+  grid-template-columns: minmax(6.5em, 0.45fr) minmax(0, 1.55fr) !important;
+  align-items: start !important;
+  gap: 4px 8px !important;
+}
+:root:root .hud-khung:has(.hud-node) dl:not(.bnv-tt-bang):not(:has(> div)) dt,
+:root:root .hud-khung:has(.hud-node) dl:not(.bnv-tt-bang):not(:has(> div)) dd {
+  min-width: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+.qlth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
+  border-radius: 3px;
+  background: var(--ui-surface, rgba(255, 252, 244, 0.74));
+}
+
+.qlth-section-h {
+  font-size: calc(14px * var(--co-chu, 1));
+  font-weight: 700;
+  color: var(--ui-ink, #2b2b2b);
+}
+
+.qlth-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.qlth-row-between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qlth-sub {
+  font-size: calc(12px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #5f584c);
+}
+
+.qlth-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.14));
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.qlth-toggle-info {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.qlth-toggle-title {
+  font-weight: 600;
+}
+
+.qlth-chk {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ui-accent, #7a1f1a);
+  flex: none;
+}
+
+.qlth-warn-line {
+  color: #b91c1c;
+  font-weight: 600;
+  padding: 2px 0;
+}
+
+.qlth-ok-line {
+  color: #166534;
+  font-weight: 600;
+  padding: 2px 0;
+}
+
+.qlth-err-item,
+.qlth-backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.16));
+  font-size: calc(12px * var(--co-chu, 1));
+}
+
+/* Thanh cập nhật, tự sắp xếp & quản lý trong màn Cấu hình -> Mods (đều chiều cao 30px, thẳng 2 hàng sạch gọn) */
+.qlth-mods-bar [hidden] {
+  display: none !important;
+}
+
+.qlth-mods-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  margin: 6px 0 8px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.28));
+  border-radius: 3px;
+  background: var(--ui-surface, rgba(255, 252, 244, 0.72));
+}
+
+.qlth-mods-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.qlth-mods-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.15));
+}
+
+.qlth-upd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.34));
+  border-radius: 3px;
+  background: var(--ui-paper, #f7f1e1);
+  color: var(--ui-ink, #2b2b2b);
+  font: inherit;
+  font-size: calc(12.5px * var(--co-chu, 1));
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.qlth-upd-btn.is-primary {
+  background: var(--ui-accent, #7a1f1a);
+  border-color: var(--ui-accent, #7a1f1a);
+  color: #fffdf5;
+}
+
+.qlth-upd-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.qlth-upd-sw-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 2px 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit;
+  font: inherit;
+  font-size: calc(12.5px * var(--co-chu, 1));
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.qlth-upd-sw {
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.42));
+  background: rgba(var(--ui-ink-rgb, 43, 43, 43), 0.14);
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.qlth-upd-sw::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ui-ink-soft, #6b6558);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.qlth-upd-sw.on {
+  border-color: var(--ui-accent, #7a1f1a);
+  background: var(--ui-accent, #7a1f1a);
+}
+
+.qlth-upd-sw.on::after {
+  background: #ffffff;
+  transform: translateX(14px);
+}
+
+/* =========================================================================
+   HUY HIỆU CẢNH GIỚI & DANH HIỆU LƯU QUANG (MAIN + NPC, MỌI CẢNH GIỚI)
+   ========================================================================= */
+@keyframes qlth-pill-shine {
+  0% { transform: translateX(-140%) skewX(-14deg); opacity: 0; }
+  10% { opacity: 0.18; }
+  42% { transform: translateX(330%) skewX(-14deg); opacity: 0; }
+  100% { transform: translateX(330%) skewX(-14deg); opacity: 0; }
+}
+
+.qlth-main-badge-host {
+  margin: 4px 0 6px;
+}
+
+.qlth-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  border: 1px dashed var(--ui-line, rgba(43, 43, 43, 0.26));
+}
+
+.qlth-badge-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.qlth-realm-pill,
+.qlth-title-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #fbbf24;
+  font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 8px var(--qlth-glow, rgba(185, 28, 28, 0.35));
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.qlth-pill-label {
+  position: relative;
+  z-index: 1;
+}
+
+.qlth-pill-shine {
+  position: absolute;
+  z-index: 0;
+  top: -55%;
+  bottom: -55%;
+  left: 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  opacity: 0;
+}
+
+.qlth-badge-stack.is-anim .qlth-pill-shine {
+  animation: qlth-pill-shine 6.4s linear infinite;
+  will-change: transform;
+}
+
+/* Tạm dừng hiệu ứng lấp lánh khi hộp thoại lớn hoặc màn Nhân vật đang mở. */
+html.kmsl-modal-open .qlth-badge-stack.is-anim .qlth-pill-shine {
+  animation-play-state: paused !important;
+}
+
+html:has(.bnv) .qlth-badge-stack.is-anim .qlth-pill-shine {
+  animation-play-state: paused !important;
+}
+
+.qlth-title-pill.is-demon_supreme {
+  background: linear-gradient(110deg, #450a1f 0%, #881337 45%, #581c87 100%);
+  border-color: #fb7185;
+  color: #fff1f2;
+  --qlth-glow: rgba(244, 63, 94, 0.55);
+}
+
+.qlth-title-pill.is-righteous_supreme {
+  background: linear-gradient(110deg, #0c4a6e 0%, #075985 48%, #164e63 100%);
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+  --qlth-glow: rgba(56, 189, 248, 0.5);
+}
+
+.qlth-title-pill.is-imperial_gold {
+  background: linear-gradient(110deg, #fef3c7 0%, #fde68a 48%, #fbbf24 100%);
+  border-color: #92400e;
+  color: #422006;
+  text-shadow: none;
+  --qlth-glow: rgba(245, 158, 11, 0.55);
+}
+
+.qlth-title-pill.is-celestial_gold {
+  background: linear-gradient(110deg, #3b0764 0%, #713f12 48%, #854d0e 100%);
+  border-color: #fcd34d;
+  color: #fffbeb;
+  --qlth-glow: rgba(250, 204, 21, 0.65);
+}
+
+.qlth-title-pill.is-crimson_rank {
+  background: linear-gradient(110deg, #500724 0%, #9d174d 55%, #be185d 100%);
+  border-color: #f472b6;
+  color: #fdf2f8;
+  --qlth-glow: rgba(219, 39, 119, 0.48);
+}
+
+.qlth-title-pill.is-jade_rank {
+  background: linear-gradient(110deg, #064e3b 0%, #0f766e 55%, #115e59 100%);
+  border-color: #5eead4;
+  color: #f0fdfa;
+  --qlth-glow: rgba(20, 184, 166, 0.42);
+}
+
+.qlth-title-pill.is-sect_gold {
+  background: linear-gradient(110deg, #fef3c7 0%, #fcd34d 52%, #fbbf24 100%);
+  border-color: #92400e;
+  color: #422006;
+  text-shadow: none;
+}
+
+.qlth-title-pill.is-craft_teal {
+  background: linear-gradient(110deg, #134e4a 0%, #0f766e 55%, #115e59 100%);
+  border-color: #99f6e4;
+  color: #f0fdfa;
+}
+
+.qlth-title-pill.is-flame_ruby {
+  background: linear-gradient(110deg, #7c2d12 0%, #9a3412 52%, #b91c1c 100%);
+  border-color: #fdba74;
+  color: #fff7ed;
+}
+
+.qlth-qcbh-center {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qlth-badge-stack.is-anim .qlth-pill-shine {
+    animation: none;
+  }
+}
+
+.hud-man.ui-modal-backdrop:has(.mod-kit-modal) {
+  z-index: 95 !important;
+}
+
+.ui-modal.mod-kit-modal:has(.qlth-root) {
+  width: min(820px, 95vw);
+  background: var(--giay, #f7f1e1) !important;
+  box-sizing: border-box;
+}

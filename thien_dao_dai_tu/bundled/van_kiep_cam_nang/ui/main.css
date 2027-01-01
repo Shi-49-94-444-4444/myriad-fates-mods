@@ -1,0 +1,318 @@
+/* Vạn Kiếp Cẩm Nang — Giấy ngà, mực nâu, dấu son đồng bộ HUD gốc */
+.vkcn-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: calc(13px * var(--co-chu, 1));
+  color: var(--ui-ink, #2b2b2b);
+  line-height: 1.5;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.vkcn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
+  background: var(--ui-surface, rgba(255, 252, 244, 0.7));
+  border-radius: 3px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.vkcn-alert {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid rgba(122, 31, 26, 0.32);
+  border-left: 3px solid var(--ui-accent, #7a1f1a);
+  background: rgba(122, 31, 26, 0.05);
+  border-radius: 3px;
+  font-size: calc(12.5px * var(--co-chu, 1));
+}
+
+.vkcn-alert.is-gold {
+  border-color: rgba(154, 107, 32, 0.35);
+  border-left-color: var(--ui-gold, #9a6b20);
+  background: rgba(154, 107, 32, 0.06);
+}
+
+.vkcn-alert.is-good {
+  border-color: rgba(47, 107, 58, 0.35);
+  border-left-color: var(--ui-jade, #2f6b3a);
+  background: rgba(47, 107, 58, 0.05);
+}
+
+.vkcn-alert-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.vkcn-inline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(122, 31, 26, 0.34);
+  border-left: 3.5px solid #7a1f1a;
+  background: var(--ui-surface, #f7f1e1);
+  border-radius: 3px;
+  font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 500;
+  color: var(--ui-ink, #2b2b2b);
+}
+
+/* Màn cuộn giấy QCBH: dùng biến màu động của giao diện sáng/tối để luôn rõ nét ở cả Sáng gốc lẫn Dark Mode */
+.cdm .vkcn-inline-banner,
+.cdm .bnv-trai .vkcn-alert {
+  background: var(--ui-surface, rgba(247, 241, 225, 0.94));
+  border-color: var(--ui-line, rgba(122, 31, 26, 0.42));
+  border-left: 3.5px solid var(--ui-accent, #7a1f1a);
+  color: var(--ui-ink, #2b231c);
+}
+
+.cdm .vkcn-inline-banner span {
+  color: var(--ui-ink, #2b231c);
+}
+
+.cdm .vkcn-inline-banner button {
+  background: var(--ui-accent, #7a1f1a);
+  border-color: var(--ui-accent, #7a1f1a);
+  color: #fffdf5;
+  font-weight: 600;
+}
+
+.vkcn-inline-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.vkcn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vkcn-cat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.vkcn-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.25));
+  border-radius: 3px;
+  background: var(--ui-paper, #f7f1e1);
+  color: var(--ui-ink, #2b2b2b);
+  font-family: inherit;
+  font-size: calc(12px * var(--co-chu, 1));
+  cursor: pointer;
+}
+
+.vkcn-chip.is-on {
+  border-color: var(--ui-accent, #7a1f1a);
+  background: rgba(122, 31, 26, 0.14);
+  color: #7a1814;
+  font-weight: 600;
+}
+
+.vkcn-article-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.vkcn-p {
+  margin: 2px 0;
+  font-size: calc(12.5px * var(--co-chu, 1));
+}
+
+.vkcn-sub-h {
+  font-weight: 700;
+  color: var(--ui-accent, #7a1f1a);
+  margin: 7px 0 3px;
+  font-size: calc(13px * var(--co-chu, 1));
+}
+
+.vkcn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(12px * var(--co-chu, 1));
+}
+
+.vkcn-table th,
+.vkcn-table td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ui-line-inner, rgba(43, 43, 43, 0.15));
+  vertical-align: top;
+}
+
+.vkcn-table th {
+  color: var(--ui-ink-soft, #6b6558);
+  font-weight: 600;
+}
+
+.vkcn-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.vkcn-kpi {
+  padding: 7px 9px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
+  border-radius: 3px;
+  background: var(--giay, #f7f1e1);
+}
+
+.vkcn-kpi.is-elite {
+  border-color: #c88a04;
+  background: linear-gradient(125deg, rgba(224, 163, 25, 0.14) 0%, var(--giay, #f7f1e1) 55%, rgba(25, 94, 54, 0.08) 100%);
+  box-shadow: 0 0 6px rgba(200, 138, 4, 0.18);
+}
+
+.vkcn-kpi-lbl {
+  font-size: calc(12px * var(--co-chu, 1));
+  color: #575044;
+}
+
+.vkcn-kpi-val {
+  font-size: calc(18px * var(--co-chu, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-accent, #7a1f1a);
+  line-height: 1.25;
+}
+
+.vkcn-kpi-val.is-high { color: #166534; }
+.vkcn-kpi-val.is-mid { color: #8a5204; }
+.vkcn-kpi-val.is-low { color: #8c1d18; }
+
+.vkcn-pct-hi { color: #166534; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vkcn-pct-mid { color: #8a5204; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vkcn-pct-lo { color: #8c1d18; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.vkcn-venue-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(43, 43, 43, 0.16);
+  background: rgba(247, 241, 225, 0.72);
+  font-size: calc(12px * var(--co-chu, 1));
+  color: #4f483d;
+}
+
+.vkcn-kpi-sub {
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: #575044;
+}
+
+.vkcn-sub-meta {
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: #575044;
+}
+
+.vkcn-root .ui-input-group {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.hud-man.ui-modal-backdrop:has(.mod-kit-modal) { z-index: 80 !important; }
+.hud-khung.mod-panel:has(.vkcn-root) {
+  width: min(460px, calc(100vw - 24px));
+  align-self: flex-end;
+  box-sizing: border-box;
+  background: var(--giay, #f7f1e1) !important;
+}
+.ui-modal.mod-kit-modal:has(.vkcn-root) {
+  width: min(760px, 94vw);
+  background: var(--giay, #f7f1e1) !important;
+  box-sizing: border-box;
+}
+.vkcn-root .ui-tabs {
+  flex-wrap: wrap !important;
+  overflow-x: clip !important;
+  max-width: 100%;
+  row-gap: 4px;
+}
+
+/* Nhóm nút mod trên thanh đầu .hud-phai */
+.hud-phai > .hud-mod-nav-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  align-self: flex-end;
+  width: max-content;
+  pointer-events: auto;
+}
+.hud-phai > .hud-mod-nav-group.is-inline {
+  position: absolute;
+  top: 0;
+  right: calc(var(--hud-native-w, 0px) + 8px);
+  padding-right: 8px;
+  border-right: 1px solid var(--vien-muc, rgba(43, 43, 43, 0.28));
+}
+.hud-phai > .hud-mod-nav-group.is-mobile-hidden { display: none; }
+.hud-phai > .hud-mod-nav-group.chi-an .hud-mod-nav-btn { gap: 0; padding: 5px; }
+.hud-phai > .hud-mod-nav-group.chi-an .hud-mod-nav-lbl { display: none; }
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  font-size: calc(14px * var(--co-chu, 1));
+  color: var(--muc, #2b2b2b);
+  background: var(--nen-hud, rgba(244, 236, 218, 0.94));
+  border: 1px solid var(--vien-muc, rgba(43, 43, 43, 0.35));
+  border-radius: 1px;
+  padding: 5px 12px 5px 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(var(--ui-ink-rgb, 43, 43, 43), 0.12);
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn .icon {
+  display: inline-grid;
+  place-items: center;
+  width: calc(24px * var(--co-icon, 1));
+  height: calc(24px * var(--co-icon, 1));
+  color: var(--chu-do, #7a1f1a);
+  border: 1px solid var(--chu-do, #7a1f1a);
+  flex: none;
+}
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn .icon svg { display: block; }
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn:hover { color: var(--chu-do, #7a1f1a); border-color: var(--chu-do, #7a1f1a); }
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn.dang-mo {
+  color: var(--giay, #f7f1e1);
+  background: var(--chu-do, #7a1f1a);
+  border-color: var(--chu-do, #7a1f1a);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(var(--ui-ink-rgb, 43, 43, 43), 0.12);
+}
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn.dang-mo .icon {
+  color: var(--chu-do, #7a1f1a);
+  background: var(--giay, #f7f1e1);
+  border-color: var(--giay, #f7f1e1);
+}
+.hud-phai > .hud-mod-nav-group .hud-mod-nav-btn:focus-visible { outline: 1px dashed var(--chu-do, #7a1f1a); outline-offset: 2px; }

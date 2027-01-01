@@ -90,9 +90,13 @@ export function installBoot(tt, mod) {
 
   // Không kháng dược & không bị giới hạn số đan/cảnh giới khi bật công tắc
   try {
-    mod.patch('core/character/character', 'heSoDuocKhang', (goc) => (...args) =>
+    mod.patch('core/character/character', 'pillResistanceFactor', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? 1 : goc(...args),
-    );
+    { expect: 'a5ee3c82' });
+  } catch (e) {
+    mod.log('Không patch được pillResistanceFactor:', e?.message);
+  }
+  try {
     mod.patch('core/character/character', 'drugCapped', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? false : goc(...args),
     { expect: '92380fe7' });
@@ -160,10 +164,10 @@ export function installBoot(tt, mod) {
           currentYear: ctx?.run?.nam ?? 1000,
           baseYear: getBaseYear(ctx?.run),
           totalBought,
-        }, { expect: 'a2d2c8a5' });
+        });
         return pool.effectiveBase;
       };
-    });
+    }, { expect: '5e649bff' });
 
     mod.patch('core/world/market_rules', 'boughtAt', (goc) => (ctx, slot, key, ton) => {
       if (!runtime.cfg.shopStockStack) return goc(ctx, slot, key, ton);
@@ -193,9 +197,9 @@ export function installBoot(tt, mod) {
         currentYear: ctx?.run?.nam ?? 1000,
         baseYear: getBaseYear(ctx?.run),
         totalBought,
-      }, { expect: 'cabbc1d1' });
+      });
       return pool.effectiveBought ?? 0;
-    });
+    }, { expect: '59b4b8ba' });
 
     mod.patch('core/encounter/shop/market', 'recordPurchase', (goc) => (ctx, slot, encId, itemId, qty, ton, period) => {
       const res = goc(ctx, slot, encId, itemId, qty, ton, period);
@@ -220,7 +224,7 @@ export function installBoot(tt, mod) {
     mod.patch('core/encounter/shop/funds', 'shopFundsBase', (goc) => (ctx, slot, enc) => {
       const orig = goc(ctx, slot, enc);
       return scaleShopFundsBase(orig, runtime.cfg.shopFundsMult || 1);
-    }, { expect: '3d1741ad' });
+    }, { expect: 'bcd40cd4' });
   } catch (e) {
     mod.log('Không patch được vốn tiệm:', e?.message);
   }

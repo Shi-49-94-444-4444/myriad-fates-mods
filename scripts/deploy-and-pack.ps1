@@ -78,8 +78,10 @@ foreach ($m in $mods) {
   $pubZip = Join-Path $latestDir $fixedZipName
 
   if ($m.Group -eq 'flagship') {
-    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-    Copy-Item -Recurse -Force $src $dst
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    & robocopy $src $dst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed for $dst (exit $LASTEXITCODE)" }
+    $global:LASTEXITCODE = 0
     Write-Host "Installed folder -> $dst"
   }
 
@@ -108,7 +110,7 @@ foreach ($m in $mods) {
 
 $manifest = [ordered]@{
   title = 'Bộ Mod Vạn Kiếp Tu Tiên'
-  gameVersion = '0.3.6a'
+  gameVersion = '0.3.7b'
   updatedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm')
   mods = $manifestItems
 }
