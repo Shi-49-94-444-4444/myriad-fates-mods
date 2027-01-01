@@ -70,7 +70,23 @@
     ul { margin: 8px 0 14px; padding-left: 18px; color: var(--muted); }
     li { margin: 5px 0; }
     li strong { color: var(--ink); }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .url-box {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .url-box input {
+      flex: 1 1 320px;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.84rem;
+    }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -81,7 +97,7 @@
       background: var(--surface);
       color: var(--ink);
       text-decoration: none;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -104,8 +120,6 @@
       color: var(--muted);
       font-size: 0.85rem;
     }
-    footer a { color: var(--accent); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -113,11 +127,11 @@
     <header>
       <div>
         <h1>Bộ Mod Vạn Kiếp Tu Tiên</h1>
-        <div class="sub">Tác giả: <strong>Shi</strong> · Chạy trực tiếp theo runtime game, tương thích Hồng Trần Tiên &amp; Trợ Lý Mèo</div>
+        <div class="sub">Tác giả: <strong>Shi</strong> · Link cố định hỗ trợ tự cập nhật trong game · Tương thích Hồng Trần Tiên &amp; Trợ Lý Mèo</div>
       </div>
-      <div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <span class="pill ok">Game 0.3.7d</span>
-        <a class="btn" href="https://github.com/Shi-49-94-444-4444/myriad-fates-mods" target="_blank" rel="noopener">Mã nguồn GitHub</a>
+        <button class="btn primary" type="button" onclick="copyBoth(this)">Chép link 2 mod</button>
       </div>
     </header>
 
@@ -125,7 +139,10 @@
       <section class="card">
         <div class="card-head">
           <h2>1. Thiên Đạo Đại Tu</h2>
-          <span class="pill">v1.0.33</span>
+          <div>
+            <span class="pill">v1.0.33</span>
+            <span class="pill">226 KB</span>
+          </div>
         </div>
         <ul>
           <li><strong>Động Phủ Tùy Thân</strong>: Dùng giao diện Động Phủ gốc đi theo nhân vật mọi nơi (không cắm điểm cố định trên bản đồ), giữ trọn kho đồ, sơn trang và Bản Mệnh Pháp Bảo qua các kiếp luân hồi.</li>
@@ -133,9 +150,10 @@
           <li><strong>Cẩm Nang &amp; Đồ Giám</strong>: Tính % đột phá, gợi ý theo cảnh giới hiện tại và tra nguồn vật phẩm (gồm cả đồ mod ngoài).</li>
           <li><strong>Thiên Cơ · Linh Vận · Chỉnh Sửa</strong>: Xem trước lựa chọn sự kiện, tỉ lệ rơi đồ quái, khắc ấn linh vận và chỉnh sửa cảnh giới động.</li>
         </ul>
-        <div class="actions">
-          <a class="btn primary" href="./thien_dao_dai_tu.zip" download>Tải thien_dao_dai_tu.zip</a>
-          <button class="btn" type="button" onclick="copyUrl('./thien_dao_dai_tu.zip', this)">Chép link cài trong game</button>
+        <div class="url-box">
+          <input id="url-tddt" type="text" readonly data-rel="./latest/thien-dao-dai-tu.zip" onclick="this.select()" />
+          <button class="btn primary" type="button" onclick="copyFromInput('url-tddt', this)">Chép link cài</button>
+          <a class="btn" href="./latest/thien-dao-dai-tu.zip" download="thien_dao_dai_tu.zip">Tải .zip</a>
         </div>
       </section>
 
@@ -144,43 +162,54 @@
           <h2>2. Quản Lý &amp; Tích Hợp Mod</h2>
           <div>
             <span class="pill">v1.0.16</span>
+            <span class="pill">48 KB</span>
             <span class="pill warn">Đặt dưới cùng</span>
           </div>
         </div>
         <ul>
           <li><strong>Cập nhật &amp; sắp xếp mod</strong>: Kiểm tra cập nhật hàng loạt cho các mod cài từ link và tự sắp xếp thứ tự nạp chuẩn.</li>
-          <li><strong>Dark Mode thông minh</strong>: Hỗ trợ Sáng gốc, Dạ Sắc Mực Đêm, Huyền Ngọc Tối và <strong>Dracula</strong> — tương thích nền tối mới của 0.3.7d, giữ nguyên màu bản đồ Sơn Hà Đồ.</li>
+          <li><strong>Dark Mode thông minh</strong>: Sáng gốc, Dạ Sắc Mực Đêm, Huyền Ngọc Tối và <strong>Dracula</strong> — tương thích nền tối mới của 0.3.7d, giữ nguyên màu bản đồ Sơn Hà Đồ.</li>
           <li><strong>Tự động sao lưu .vkt</strong>: Liên kết thư mục gốc game 1 lần, tự tạo <code>/saves</code> và tự xuất tệp lưu chuẩn <code>.vkt</code> khi tải lại, đổi mod, cập nhật hoặc thoát game.</li>
           <li><strong>Vá tương thích &amp; Huy hiệu</strong>: Chống đè giao diện QCBH / Đồng Tu / Độc Hành, huy hiệu cảnh giới Main &amp; NPC, nhật ký bắt lỗi.</li>
         </ul>
-        <div class="actions">
-          <a class="btn primary" href="./quan_ly_tich_hop_mod.zip" download>Tải quan_ly_tich_hop_mod.zip</a>
-          <button class="btn" type="button" onclick="copyUrl('./quan_ly_tich_hop_mod.zip', this)">Chép link cài trong game</button>
+        <div class="url-box">
+          <input id="url-qlth" type="text" readonly data-rel="./latest/quan-ly-tich-hop-mod.zip" onclick="this.select()" />
+          <button class="btn primary" type="button" onclick="copyFromInput('url-qlth', this)">Chép link cài</button>
+          <a class="btn" href="./latest/quan-ly-tich-hop-mod.zip" download="quan_ly_tich_hop_mod.zip">Tải .zip</a>
         </div>
       </section>
     </div>
 
     <div class="note">
-      <strong>Cách cài nhanh:</strong> Tải 2 file <code>.zip</code> (hoặc bấm <em>Chép link cài trong game</em> rồi dán vào mục Mod), kéo <strong>Quản Lý &amp; Tích Hợp Mod</strong> xuống dưới cùng danh sách rồi bấm <strong>Tải lại game</strong>.
+      <strong>Cách cài nhanh:</strong> Bấm <em>Chép link cài</em> rồi dán vào mục Mod trong game (hoặc tải file <code>.zip</code>), kéo <strong>Quản Lý &amp; Tích Hợp Mod</strong> xuống <strong>DƯỚI CÙNG</strong> danh sách rồi bấm <strong>Tải lại game</strong>. Link <code>/latest/...</code> giữ cố định để nút <em>Kiểm tất cả</em> / <em>Cập nhật tất cả</em> tự nhận bản mới.
     </div>
 
     <footer>
-      <a href="https://github.com/Shi-49-94-444-4444/myriad-fates-mods" target="_blank" rel="noopener">GitHub Repo</a>
-      ·
-      <a href="https://shi-49-94-444-4444.github.io/myriad-fates-mods/" target="_blank" rel="noopener">GitHub Pages</a>
+      Bộ Mod Vạn Kiếp Tu Tiên · Tác giả: Shi · Cập nhật cho bản 0.3.7d
     </footer>
   </div>
 
   <script>
-    function copyUrl(rel, btn) {
-      const full = new URL(rel, location.href).href;
-      navigator.clipboard?.writeText(full).then(() => {
+    document.querySelectorAll('input[data-rel]').forEach((el) => {
+      el.value = new URL(el.dataset.rel, location.href).href;
+    });
+    function copyText(text, btn) {
+      navigator.clipboard?.writeText(text).then(() => {
         const old = btn.textContent;
-        btn.textContent = 'Đã chép link!';
+        btn.textContent = 'Đã chép!';
         setTimeout(() => { btn.textContent = old; }, 1600);
-      }).catch(() => {
-        prompt('Sao chép đường dẫn:', full);
-      });
+      }).catch(() => prompt('Sao chép đường dẫn:', text));
+    }
+    function copyFromInput(id, btn) {
+      const el = document.getElementById(id);
+      if (el) copyText(el.value, btn);
+    }
+    function copyBoth(btn) {
+      const urls = [
+        document.getElementById('url-tddt')?.value,
+        document.getElementById('url-qlth')?.value
+      ].filter(Boolean).join('\n');
+      copyText(urls, btn);
     }
   </script>
 </body>
