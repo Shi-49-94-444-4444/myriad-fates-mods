@@ -109,7 +109,7 @@ function bindHelpButton(btn, helpText) {
   if (!btn || !helpText) return btn;
   btn.setAttribute('aria-label', 'Ghi chú & hướng dẫn');
   btn.setAttribute('aria-expanded', 'false');
-  btn.title = 'Xem ghi chú & cơ chế';
+  btn.title = 'Xem hướng dẫn';
   const show = (pin = false) => {
     closeHelpPopover();
     const pop = document.createElement('div');
@@ -169,10 +169,10 @@ function attachModalHelpButton(contentEl, helpText) {
   let installedBtn = null;
   const install = () => {
     const modal = contentEl.closest('.ui-modal, .hud-khung');
-    if (!modal) return;
+    if (!modal) return false;
     const closeBtn = modal.querySelector('.ui-modal-close, button[aria-label="Đóng"], .ui-modal-dau button:last-child, .ui-modal-head button:last-child');
-    if (!closeBtn || !closeBtn.parentElement) return;
-    if (closeBtn.parentElement.querySelector('.tddt-modal-help-btn')) return;
+    if (!closeBtn || !closeBtn.parentElement) return false;
+    if (closeBtn.parentElement.querySelector('.tddt-modal-help-btn')) return true;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'tddt-modal-help-btn';
@@ -180,8 +180,11 @@ function attachModalHelpButton(contentEl, helpText) {
     bindHelpButton(btn, helpText);
     closeBtn.parentElement.insertBefore(btn, closeBtn);
     installedBtn = btn;
+    return true;
   };
-  setTimeout(install, 0);
+  if (!install()) {
+    requestAnimationFrame(() => { if (!install()) setTimeout(install, 0); });
+  }
   return () => {
     closeHelpPopover();
     try { installedBtn?.remove?.(); } catch {}
@@ -355,90 +358,83 @@ function recordModuleError(entry, phase, error) {
       try { patchNativeCaveEncounter(tt?.content, tt, () => activePrefs.dong_phu_luan_hoi !== false); } catch {}
       if (migrated > 0) {
         delete caveBefore._lastMigratedCount;
-        tt.ui?.toast?.(`Đã tự động chuyển ${migrated} vật phẩm từ Kho cũ sang Động Phủ Tùy Thân.`);
+        tt.ui?.toast?.(`Đã tự động chuyển ${migrated} vật phẩm từ Kho cũ sang Động Phủ Luân Hồi.`);
       }
       try {
         if (!isPortableSessionActive(run) && run.oNoi) {
           try { tt.game?.leavePlace?.(); } catch {}
         }
-        activatePortableSession(run.viTri);
+        activatePortableSession(run.viTri, tt);
         tt.game?.reopenPlace?.();
-        setTimeout(() => {
-          try {
-            const liveRun = tt.state?.()?.run;
-            if (isPortableSessionActive(liveRun) && !liveRun?.active) {
-              tt.game?.chooseActivity?.('ev.dong_phu');
-              markPortableEncounterEntered();
-            }
-          } catch (actErr) {
-            console.warn('[Thiên Đạo Đại Tu] chooseActivity ev.dong_phu:', actErr);
+        // Gọi đồng bộ ngay trong cùng 1 tick với reopenPlace để React gộp 1 lần render, không bị nháy địa danh trước
+        const tryEnterCave = () => {
+          const liveRun = tt.state?.()?.run;
+          if (isPortableSessionActive(liveRun) && !liveRun?.active) {
+            tt.game?.chooseActivity?.('ev.dong_phu');
+            if (tt.state?.()?.run?.active) { markPortableEncounterEntered(); return true; }
           }
+          return Boolean(tt.state?.()?.run?.active);
+        };
+        let entered = false;
+        try { entered = tryEnterCave(); } catch (actErr) {
+          console.warn('[Thiên Đạo Đại Tu] chooseActivity ev.dong_phu:', actErr);
+        }
+        if (!entered) {
           setTimeout(() => {
+            try { if (tryEnterCave()) return; } catch {}
             const checkRun = tt.state?.()?.run;
             if (isPortableSessionActive(checkRun) && !checkRun?.active) {
-              deactivatePortableSession();
+              deactivatePortableSession(tt);
               try { tt.game?.leavePlace?.(); } catch {}
               setDongPhuNavActive(false);
-              tt.ui?.toast?.('Khu vực/cảnh giới hiện tại không hỗ trợ mở Động Phủ gốc — hãy thử ở ô bản đồ thường hoặc mở Kho Bản Mệnh trong Nhân vật -> Mod.');
+              tt.ui?.toast?.('Khu vực/cảnh giới hiện tại không hỗ trợ mở Động Phủ Luân Hồi — hãy thử ở ô bản đồ thường hoặc mở Kho Bản Mệnh trong Nhân vật -> Mod.');
             }
-          }, 180);
-        }, 30);
+          }, 150);
+        }
         setDongPhuNavActive(true);
       } catch (err) {
-        deactivatePortableSession();
+        deactivatePortableSession(tt);
         console.warn('[Thiên Đạo Đại Tu] openPortableCave:', err);
-        tt.ui?.toast?.('Không thể mở Động Phủ Tùy Thân tại vị trí này lúc này.');
+        tt.ui?.toast?.('Không thể mở Động Phủ Luân Hồi tại vị trí này lúc này.');
       }
     };
     const openFoundCaveConfirmModal = (meta, run) => {
       try { activeDongPhuModal?.close?.(); } catch {}
-      const existingCaves = listExistingMapCaves(run, tt);
-      const hasExisting = existingCaves.length > 0;
-      const caveSummary = existingCaves
-        .map((c) => `<strong>${c.name}</strong>${c.itemCount || c.bedCount ? ` (${c.itemCount} vật phẩm, ${c.bedCount} luống linh điền)` : ''}`)
-        .join(', ');
       const h = mod.ui.kit.modal({
-        title: hasExisting ? 'Chuyển thành Động Phủ Tùy Thân' : 'Khai mở Động Phủ Tùy Thân',
+        title: 'Khai mở Động Phủ Luân Hồi',
         size: 'sm',
         closeOnBackdrop: true,
         mount(el) {
           const cleanupHelp = attachModalHelpButton(
             el,
-            'Động Phủ Tùy Thân dùng trực tiếp giao diện Động Phủ gốc của game:\n' +
-              '• Đi theo nhân vật mọi nơi, không tạo điểm đánh dấu cố định trên bản đồ.\n' +
-              '• Bảo toàn toàn bộ kho đồ, linh điền, sơn trang, trận nhãn và Bản Mệnh Pháp Bảo qua mọi kiếp luân hồi.\n' +
+            'Động Phủ Luân Hồi tách riêng hoàn toàn với động phủ bản đồ & động phủ Tông chủ:\n' +
+              '• Đi theo nhân vật mọi nơi, không đụng vào động phủ cố định trên bản đồ.\n' +
+              '• Bảo toàn kho đồ, linh điền, sơn trang, trận nhãn và Bản Mệnh Pháp Bảo qua mọi kiếp luân hồi.\n' +
               '• Tích lũy kho mỗi kiếp: Trúc Cơ +10 · Kim Đan +20 (+1 ô Bản Mệnh) · Nguyên Anh +100 · Hóa Thần +200 · Cảnh giới cao hơn ×2 mỗi bậc.',
           );
           const wrap = document.createElement('div');
           wrap.className = 'tddt-root tddt-compact-modal';
           const msg = document.createElement('div');
           msg.className = 'tddt-confirm-body';
-          msg.innerHTML = hasExisting
-            ? `<p>Phát hiện động phủ cố định trên bản đồ: ${caveSummary}.</p>` +
-              '<p>Chuyển toàn bộ sang <strong>Động Phủ Tùy Thân</strong> (giữ nguyên kho đồ & sơn trang, đi theo nhân vật qua luân hồi)?</p>'
-            : '<p>Khai mở <strong>Động Phủ Tùy Thân</strong> (đi theo nhân vật mọi nơi và giữ trọn đồ qua luân hồi)?</p>';
+          msg.innerHTML = '<p>Khai mở <strong>Động Phủ Luân Hồi</strong>? Động phủ này đi theo nhân vật mọi nơi, giữ trọn đồ qua các kiếp và không ảnh hưởng tới động phủ trên bản đồ.</p>';
           const btns = document.createElement('div');
           btns.className = 'tddt-confirm-actions';
           btns.append(
             mkBtn('Để sau', () => { try { h?.close?.(); } catch {} }),
-            mkBtn(hasExisting ? 'Chuyển sang Động Phủ Tùy Thân' : 'Khai mở Động Phủ', () => {
+            mkBtn('Khai mở Động Phủ Luân Hồi', () => {
               try { h?.close?.(); } catch {}
               setTimeout(() => {
                 try {
                   const liveSt = tt.state?.();
                   const liveMeta = liveSt?.meta || meta;
                   const liveRun = liveSt?.run || run;
-                  const res = foundPortableCave(liveMeta, liveRun, tt);
+                  foundPortableCave(liveMeta, liveRun, tt);
                   commitStateSync(tt);
-                  if (res.mergedCaves > 0) {
-                    tt.ui?.toast?.(`Đã chuyển ${res.mergedCaves} động phủ cố định (+${res.mergedItems} vật phẩm) thành Động Phủ Tùy Thân.`);
-                  } else {
-                    tt.ui?.toast?.('Đã khai mở Động Phủ Tùy Thân thành công!');
-                  }
+                  tt.ui?.toast?.('Đã khai mở Động Phủ Luân Hồi thành công!');
                   enterNativePortableCave(liveMeta, liveRun);
                 } catch (e) {
                   console.warn('[Thiên Đạo Đại Tu] confirmFoundPortableCave:', e);
-                  tt.ui?.toast?.('Không thể chuyển Động Phủ lúc này, hãy thử lại sau khi rời sự kiện hiện tại.');
+                  tt.ui?.toast?.('Không thể khai mở Động Phủ Luân Hồi lúc này, hãy thử lại sau khi rời sự kiện hiện tại.');
                 }
               }, 30);
             }, { kind: 'primary' }),
@@ -458,11 +454,11 @@ function recordModuleError(entry, phase, error) {
       const run = st?.run;
       const meta = st?.meta;
       if (!run || !meta) {
-        tt.ui?.toast?.('Hãy vào một kiếp chơi để mở Động Phủ Tùy Thân.');
+        tt.ui?.toast?.('Hãy vào một kiếp chơi để mở Động Phủ Luân Hồi.');
         return;
       }
       if (run.tran || (run.active && !isPortableSessionActive(run))) {
-        tt.ui?.toast?.('Đang trong sự kiện/trận đấu — hoàn tất rồi bấm lại để vào Động Phủ Tùy Thân.');
+        tt.ui?.toast?.('Đang trong sự kiện/trận đấu — hoàn tất rồi bấm lại để vào Động Phủ Luân Hồi.');
         return;
       }
       const cave = getCaveState(meta);
@@ -471,11 +467,15 @@ function recordModuleError(entry, phase, error) {
         return;
       }
       if (isPortableSessionActive(run)) {
-        if (!run.active) {
-          try { tt.game?.leavePlace?.(); } catch {}
-          deactivatePortableSession();
-          setDongPhuNavActive(false);
-        }
+        deactivatePortableSession(tt);
+        try {
+          if (run.active) run.active = undefined;
+          run.oNoi = false;
+          if ('subPlace' in run) run.subPlace = undefined;
+          commitStateSync(tt);
+        } catch {}
+        try { tt.game?.leavePlace?.(); } catch {}
+        setDongPhuNavActive(false);
         return;
       }
       enterNativePortableCave(meta, run);
@@ -499,7 +499,7 @@ function recordModuleError(entry, phase, error) {
             ['Cẩm nang', 'Sổ tay & Đồ Giám', () => window.__tddtOpenCamNang?.('kiep_nay')],
             ['Tiện ích', 'Tiện ích & Mô-đun', () => window.__tddtOpenTienIch?.('tien_ich')],
             ['Thương hội', 'Tuyến buôn & Tiệm', () => window.__tddtOpenThuongHoi?.('routes')],
-            ['Động phủ', 'Động Phủ Tùy Thân & Bản Mệnh', () => window.__tddtOpenDongPhu?.()],
+            ['Động phủ', 'Động Phủ Luân Hồi & Bản Mệnh', () => window.__tddtOpenDongPhu?.()],
             ['Thiên Cơ', 'Tùy chỉnh gợi ý lựa chọn', () => window.__tddtOpenThienCo?.()],
           ];
           for (const [label, desc, run] of items) {
@@ -543,6 +543,29 @@ function recordModuleError(entry, phase, error) {
       }, { expect: 'fb97e645' });
     } catch {}
 
+    let cleanupKhoHelp = null;
+    let lastKhoHelpOpen = false;
+    const syncKhoHelpButton = (run, meta) => {
+      const inPortableKho = Boolean(isPortableSessionActive(run) && run?.active?.waiting?.kind === 'kho_do');
+      if (inPortableKho === lastKhoHelpOpen) return;
+      lastKhoHelpOpen = inPortableKho;
+      if (cleanupKhoHelp) { try { cleanupKhoHelp(); } catch {} cleanupKhoHelp = null; }
+      if (!inPortableKho || !meta) return;
+      const bonus = getReincarnationStorageBonus(getCaveState(meta));
+      const helpText =
+        `Kho Động Phủ Luân Hồi (đang cộng thêm +${bonus} ô luân hồi):\n` +
+        '• Tách riêng hoàn toàn với kho động phủ bản đồ & động phủ Tông chủ.\n' +
+        '• Vật phẩm trong kho này được bảo toàn nguyên vẹn qua mọi kiếp luân hồi.\n' +
+        '• Cộng dồn sức chứa mỗi kiếp hoàn thành: Trúc Cơ +10 · Kim Đan +20 · Nguyên Anh +100 · Hóa Thần +200 · Cảnh giới cao hơn ×2 mỗi bậc.';
+      requestAnimationFrame(() => {
+        const modals = document.querySelectorAll('.ui-modal');
+        const topModal = modals[modals.length - 1];
+        if (topModal && lastKhoHelpOpen) {
+          cleanupKhoHelp = attachModalHelpButton(topModal, helpText);
+        }
+      });
+    };
+
     const syncReincarnation = () => {
       if (!activePrefs.dong_phu_luan_hoi) return;
       syncPortableSessionState(tt);
@@ -550,11 +573,12 @@ function recordModuleError(entry, phase, error) {
       const run = st?.run;
       const meta = st?.meta;
       setDongPhuNavActive(isPortableSessionActive(run));
+      syncKhoHelpButton(run, meta);
       if (!run || !meta) return;
       const cave = getCaveState(meta);
       const prevLife = cave.lastActiveLife;
       if (prevLife?.seed && run.seed && prevLife.seed !== run.seed) {
-        deactivatePortableSession();
+        deactivatePortableSession(tt);
         onNewLifeReincarnation(meta, prevLife, run);
       }
       const curRealm = Number(run.nhanVat?.canhGioi) || 0;
@@ -606,7 +630,7 @@ function recordModuleError(entry, phase, error) {
       // Thông báo · Cẩm nang · Tiện ích · Động phủ · Thương hội
       group.querySelectorAll('button[data-nav-id="tddt_cave"], button[data-nav-id="tddt_codex"]').forEach((b) => b.remove());
 
-      const quickBtn = ensureNav('tddt_quick', 10, 'Nhanh', ICON_BOLT, 'Truy cập nhanh Cẩm nang, Tiện ích, Thương hội, Động phủ và Thiên Cơ', openQuickPanel);
+      const quickBtn = ensureNav('tddt_quick', 10, 'Nhanh', ICON_BOLT, 'Mở nhanh các bảng tiện ích', openQuickPanel);
       const errorCount = Array.isArray(window.__tddtModuleErrors) ? window.__tddtModuleErrors.length : 0;
       let quickDot = quickBtn.querySelector('.tddt-unread-dot');
       if (errorCount > 0) {
@@ -621,7 +645,7 @@ function recordModuleError(entry, phase, error) {
       }
 
       if (activePrefs.dong_phu_luan_hoi) {
-        ensureNav('tddt_dong_phu', 40, 'Động phủ', ICON_CAVE, 'Bước vào Động Phủ Tùy Thân tại chỗ (giữ trọn đồ & sơn trang qua luân hồi)', () => openPortableCaveNow());
+        ensureNav('tddt_dong_phu', 40, 'Động phủ', ICON_CAVE, 'Động Phủ Luân Hồi (bấm để mở / rời)', () => openPortableCaveNow());
       }
     };
 
@@ -663,7 +687,7 @@ function recordModuleError(entry, phase, error) {
         `Kho Bản Mệnh Pháp Bảo:\n` +
           `• Mặc định 1 ô, mỗi kiếp hoàn thành đạt Kim Đan trở lên mở thêm +1 ô (hiện +${kimDanLives} ô).\n` +
           `• Pháp bảo khắc lưu ở kiếp này sẽ triệu hồi được ở kiếp sau (chống nhân bản).\n\n` +
-          `Kho đồ Động Phủ Tùy Thân (hiện +${bonusSlots} ô luân hồi):\n` +
+          `Kho đồ Động Phủ Luân Hồi (hiện +${bonusSlots} ô luân hồi):\n` +
           `• Trúc Cơ +10 · Kim Đan +20 · Nguyên Anh +100 · Hóa Thần +200 · Cảnh giới cao hơn ×2 mỗi bậc.`,
       );
       const root = document.createElement('div');
@@ -672,7 +696,7 @@ function recordModuleError(entry, phase, error) {
       const render = () => {
         root.replaceChildren();
         if (!activePrefs.dong_phu_luan_hoi) {
-          root.append(kit.empty({ text: 'Chưa bật mô-đun Động Phủ Tùy Thân.' }));
+          root.append(kit.empty({ text: 'Chưa bật mô-đun Động Phủ Luân Hồi.' }));
           return;
         }
         renderBanMenhSection(root, ttApi, render, { compactHeader: true });
@@ -688,7 +712,7 @@ function recordModuleError(entry, phase, error) {
       const render = () => {
         root.replaceChildren();
         if (!activePrefs.dong_phu_luan_hoi) {
-          root.append(kit.empty({ text: 'Chưa bật mô-đun Động Phủ Tùy Thân.' }));
+          root.append(kit.empty({ text: 'Chưa bật mô-đun Động Phủ Luân Hồi.' }));
           return;
         }
         renderDongPhuTuiThanPanel(root, ttApi, render);
@@ -1025,7 +1049,7 @@ function recordModuleError(entry, phase, error) {
         const run = st?.run;
         const meta = st?.meta;
         if (!run || !meta) {
-          box.append(kit.empty({ text: 'Hãy vào một kiếp chơi để dùng Động Phủ Tùy Thân.' }));
+          box.append(kit.empty({ text: 'Hãy vào một kiếp chơi để dùng Động Phủ Luân Hồi.' }));
           return;
         }
         const dp = ensurePortableCave(meta, run, ttApi);
@@ -1039,7 +1063,7 @@ function recordModuleError(entry, phase, error) {
           : 12 + bonusSlots;
         const busy = Boolean(run.suKien || run.tran);
 
-        // 1. Khối vào Động Phủ gốc + tổng quan luân hồi
+        // 1. Khối vào Động Phủ Luân Hồi + tổng quan luân hồi
         const headCard = document.createElement('div');
         headCard.className = 'tddt-card';
         const headRow = document.createElement('div');
@@ -1054,7 +1078,7 @@ function recordModuleError(entry, phase, error) {
         const titleCol = document.createElement('div');
         const titleRow = document.createElement('div');
         titleRow.className = 'tddt-row';
-        titleRow.append(makeHeading('Động Phủ Tùy Thân'), makeInlineHelpBtn(caveRuleTip));
+        titleRow.append(makeHeading('Động Phủ Luân Hồi'), makeInlineHelpBtn(caveRuleTip));
         titleCol.append(titleRow);
         const statLine = document.createElement('div');
         statLine.className = 'tddt-sub';

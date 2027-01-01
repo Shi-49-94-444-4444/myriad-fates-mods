@@ -565,17 +565,22 @@
   transform: none !important;
 }
 
-/* Nút dấu hỏi (?) cạnh nút đóng (X) trên đầu modal & thẻ — gom ghi chú gọn gàng như màn Nhân vật gốc */
+/* Nút dấu hỏi (?) cạnh nút đóng (X) trên đầu modal & thẻ — khớp đúng hàng tiêu đề gốc */
+.ui-modal-header:has(.tddt-modal-help-btn) {
+  padding-right: 72px !important;
+}
 .tddt-modal-help-btn {
-  position: relative;
+  position: absolute;
+  top: 0;
+  right: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
   padding: 0;
-  margin-right: 4px;
+  margin: 0;
   border-radius: 3px;
   border: 1px solid var(--vien-hud, rgba(43, 43, 43, 0.34));
   background: var(--nen-hud, #f3ecda);
@@ -585,6 +590,7 @@
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
+  z-index: 2;
 }
 .tddt-modal-help-btn:hover,
 .tddt-modal-help-btn[aria-expanded="true"] {
@@ -592,6 +598,9 @@
   color: var(--chu-do, #7a1f1a);
 }
 .tddt-modal-help-btn.is-inline {
+  position: relative;
+  top: auto;
+  right: auto;
   width: 22px;
   height: 22px;
   min-width: 22px;

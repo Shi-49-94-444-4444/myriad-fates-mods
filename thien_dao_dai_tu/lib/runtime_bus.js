@@ -20,7 +20,7 @@ export const MODULE_CATALOG = Object.freeze([
   { id: 'thuong_hoi', name: 'Sổ Thương Hội & Tiệm', desc: 'Tra tuyến buôn, nút Thương hội ngay trong Tiệm, chuyển tiệm trong thành, nhãn tránh trùng 6 kho và viền đồ xịn.' },
   { id: 'gian_thuong', name: '4 Chế Độ Gian Thương & Dọn Kho', desc: 'Khóa giá, khóa lượng theo tiệm, trễ hạ giá, nút +10/+100 và bán nhanh từ xa 1 chạm.' },
   { id: 'cam_nang_do_giam', name: 'Vạn Kiếp Cẩm Nang & Đồ Giám', desc: 'Tính % 4 nghề + khảo hạch, Đồ Giám 34+ kỳ vật từ 2 Wiki và gợi ý theo đúng cảnh giới.' },
-  { id: 'dong_phu_luan_hoi', name: 'Động Phủ Tùy Thân', desc: 'Động Phủ gốc của game đi theo nhân vật & xuyên qua luân hồi; tích lũy mở rộng kho và ô Bản Mệnh Pháp Bảo qua các kiếp.' },
+  { id: 'dong_phu_luan_hoi', name: 'Động Phủ Luân Hồi', desc: 'Động Phủ Luân Hồi tách riêng khỏi động phủ bản đồ & Tông chủ, đi theo nhân vật & giữ trọn đồ/sơn trang qua luân hồi.' },
   { id: 'thien_co', name: 'Thiên Cơ Lựa Chọn', desc: 'Xem trước kết quả lựa chọn, chú giải khi rê chuột và bảng % rơi đồ kèm ảnh khi săn quái.' },
   { id: 'chinh_sua', name: 'Thiên Đạo Chỉnh Sửa', desc: 'Chỉnh cảnh giới động (hỗ trợ cả Hồng Trần Tiên), chỉ số, thêm vật phẩm, tiện ích vốn tiệm & hàng tiệm.' },
   { id: 'linh_van', name: 'Khắc Ấn Linh Vận', desc: '3 tầng Linh Ấn, Đạo Vận, Thái Cổ Ấn có thể cất vào Động Phủ Luân Hồi mang sang kiếp sau.' },

@@ -220,7 +220,7 @@ __subModQueue.push({
       id: 'van_kiep_cam_nang',
       order: 20,
       label: 'Cẩm nang',
-      tip: 'Vạn Kiếp Cẩm Nang & Đồ Giám: sổ tay, tra đồ theo cảnh giới, nhắc hớ và tính %',
+      tip: 'Cẩm nang, Đồ Giám và tính %',
       iconSvg: ICON_BOOK_SVG,
       onClick: () => openHandbookModal(null, null, true),
     });

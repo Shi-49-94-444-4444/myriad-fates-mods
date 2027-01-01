@@ -1,12 +1,12 @@
 id: thien_dao_dai_tu
 name: Thiên Đạo Đại Tu
-version: 1.0.33
+version: 1.0.38
 api_version: 1
 game_version: "0.3.7d"
 author: Shi
 devices: [desktop, mobile]
 description: |
-  Bộ mod hợp nhất (bật/tắt từng mô-đun): Sổ Thương Hội, Động Phủ Tùy Thân, Đồ Giám, Thiên Cơ, Khắc Ấn Linh Vận và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
+  Bộ mod hợp nhất (bật/tắt từng mô-đun): Sổ Thương Hội, Động Phủ Luân Hồi, Đồ Giám, Thiên Cơ, Khắc Ấn Linh Vận và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
 options:
   - key: thuong_hoi
     label: Sổ Thương Hội & Nâng cấp Tiệm
@@ -19,8 +19,8 @@ options:
     type: bool
     default: true
   - key: dong_phu_luan_hoi
-    label: Động Phủ Tùy Thân (gốc game + xuyên luân hồi)
-    hint: Dùng thẳng Động Phủ gốc của game đi theo nhân vật mọi nơi & giữ trọn đồ/sơn trang qua kiếp; tích lũy mở rộng kho và ô Bản Mệnh Pháp Bảo theo cảnh giới mỗi kiếp.
+    label: Động Phủ Luân Hồi (tách riêng động phủ gốc + xuyên luân hồi)
+    hint: Động Phủ Luân Hồi riêng biệt đi theo nhân vật mọi nơi & giữ trọn đồ/sơn trang qua kiếp (không đụng động phủ bản đồ & Tông chủ); tích lũy mở rộng kho và ô Bản Mệnh Pháp Bảo theo cảnh giới mỗi kiếp.
     type: bool
     default: true
   - key: cam_nang_do_giam

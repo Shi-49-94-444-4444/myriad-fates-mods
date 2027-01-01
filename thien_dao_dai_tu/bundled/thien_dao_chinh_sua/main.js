@@ -325,7 +325,7 @@ __subModQueue.push({
       id: 'thien_dao_tien_ich',
       order: 30,
       label: 'Tiện ích',
-      tip: 'Tiện ích & Mô-đun: tốc độ đi đường, sức chứa túi/kho, hàng tiệm, đồ rơi và bật/tắt mô-đun',
+      tip: 'Cài đặt tiện ích và bật/tắt mô-đun',
       iconSvg: ICON_SLIDERS_SVG,
       onClick: () => openTienIchModal('tien_ich', true),
     });

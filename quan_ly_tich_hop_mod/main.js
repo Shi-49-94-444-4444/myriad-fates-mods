@@ -1016,7 +1016,7 @@ function makeToggleRow(label, desc, checked, onChange) {
       const bSort = document.createElement('button');
       bSort.type = 'button';
       bSort.className = 'qlth-upd-btn qlth-upd-sort';
-      bSort.title = 'Tự động xếp đúng thứ tự nạp mod (QCBH -> Họa Đồ Giám -> Chân Dung NPC -> Đồng Tu -> Sơn Hà Đồ -> Đại Tu -> Quản Lý ở cuối)';
+      bSort.title = 'Tự động xếp thứ tự nạp mod chuẩn để tránh xung đột';
       bSort.innerHTML = `${ICON_SORT} <span>Tự sắp xếp</span>`;
       bSort.onclick = runAutoSort;
 

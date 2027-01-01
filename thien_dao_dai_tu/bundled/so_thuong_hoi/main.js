@@ -272,7 +272,7 @@ __subModQueue.push({
       id: 'so_thuong_hoi',
       order: 50,
       label: 'Thương hội',
-      tip: 'Sổ Thương Hội & Gian Thương: tuyến buôn, tra tiệm, giá bán túi đồ và 4 chế độ Gian Thương',
+      tip: 'Sổ Thương Hội, tuyến buôn và Gian Thương',
       iconSvg: ICON_SCALE_SVG,
       isPrimary: true,
       onClick: () => openMarketModal(null, true),

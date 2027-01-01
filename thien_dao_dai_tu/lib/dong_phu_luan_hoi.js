@@ -267,24 +267,22 @@ export function mergeExistingMapCavesIntoPortable(meta, run) {
   return { mergedCaves, mergedItems };
 }
 
-/** Khai mở Động Phủ Tùy Thân (gộp phủ cố định cũ nếu có, đánh dấu đã khai mở xuyên mọi kiếp). */
+/** Khai mở Động Phủ Luân Hồi (tách riêng hoàn toàn với động phủ bản đồ & động phủ Tông chủ). */
 export function foundPortableCave(meta, run, tt) {
   const cave = getCaveState(meta);
   cave.founded = true;
   if (run) {
     cave.portableCave.namLap = Math.round(Number(run.nam) || 1000);
   }
-  const merged = run ? mergeExistingMapCavesIntoPortable(meta, run) : { mergedCaves: 0, mergedItems: 0 };
   ensurePortableCave(meta, run, tt);
-  return { ok: true, mergedCaves: merged.mergedCaves, mergedItems: merged.mergedItems };
+  return { ok: true };
 }
 
-/** Chuẩn bị Động Phủ Tùy Thân trước khi mở: gộp phủ map (nếu có), cập nhật ô kho thưởng & tiến độ ao/chuồng. */
+/** Chuẩn bị Động Phủ Luân Hồi trước khi mở: cập nhật ô kho thưởng luân hồi & tiến độ ao/chuồng (không đụng động phủ bản đồ). */
 export function ensurePortableCave(meta, run, tt) {
   const cave = getCaveState(meta);
   const dp = cave.portableCave;
   if (run) {
-    if (cave.founded) mergeExistingMapCavesIntoPortable(meta, run);
     const now = Number(run.nam) || 1000;
     const est = tt?.core?.['progress/estate'];
     if (typeof est?.advancePen === 'function') {
@@ -313,32 +311,75 @@ const portableSession = {
   leaving: false,
 };
 
+let origCaveChoices = null;
+let cachedContentRef = null;
+
+function applyPortableChoicesMode(content, isPortable) {
+  const encMap = content?.encounters;
+  const ev = typeof encMap?.get === 'function' ? encMap.get('ev.dong_phu') : encMap?.['ev.dong_phu'];
+  if (!ev || !Array.isArray(ev.choices)) return;
+  if (!origCaveChoices) {
+    origCaveChoices = ev.choices.filter((ch) => !ch?.__tddtBanMenhChoice);
+  }
+  if (!isPortable) {
+    ev.choices = [...origCaveChoices];
+    return;
+  }
+  // Bản Động Phủ Luân Hồi: bỏ hẳn Khai sơn tại đây & Bỏ động phủ, thêm Kho Bản Mệnh Pháp Bảo
+  const filtered = origCaveChoices.filter((ch) => {
+    if (!ch) return false;
+    const effs = Array.isArray(ch.effects) ? ch.effects : [];
+    const isAbandon = effs.some((ef) => ef && typeof ef === 'object' && ('bo_dong_phu' in ef || 'bo_phu' in ef));
+    const isFoundSect = effs.some((ef) => ef && typeof ef === 'object' && ('lap_the_luc_ta' in ef || 'lap_the_luc' in ef)) || (ch.requires && typeof ch.requires === 'object' && 'lap_tong_duoc' in ch.requires);
+    return !isAbandon && !isFoundSect;
+  });
+  const exitIdx = filtered.findIndex((ch) => ch && Array.isArray(ch.effects) && ch.effects.length === 0);
+  if (exitIdx >= 0) {
+    // Đóng đồng bộ cả encounter lẫn màn nơi chốn trong cùng 1 tick -> hết nháy địa danh khi rời Động Phủ Luân Hồi
+    filtered[exitIdx] = { ...filtered[exitIdx], effects: [{ tddt_leave_portable_cave: true }] };
+  }
+  const banMenhChoice = {
+    __tddtBanMenhChoice: true,
+    text: 'Kho Bản Mệnh Pháp Bảo',
+    requires: { tddt_is_portable: true },
+    effects: [{ tddt_open_ban_menh: true }],
+  };
+  if (exitIdx >= 0) filtered.splice(exitIdx, 0, banMenhChoice);
+  else filtered.push(banMenhChoice);
+  ev.choices = filtered;
+}
+
 export function isPortableSessionActive(run) {
   if (!portableSession.active) return false;
   if (run && portableSession.slot && run.viTri !== portableSession.slot) {
     portableSession.active = false;
     portableSession.enteredEncounter = false;
+    if (cachedContentRef) applyPortableChoicesMode(cachedContentRef, false);
     return false;
   }
   return true;
 }
 
-export function activatePortableSession(slot) {
+export function activatePortableSession(slot, tt) {
   portableSession.active = true;
   portableSession.slot = slot || null;
   portableSession.enteredEncounter = false;
   portableSession.leaving = false;
+  if (tt?.content) cachedContentRef = tt.content;
+  if (cachedContentRef) applyPortableChoicesMode(cachedContentRef, true);
 }
 
 export function markPortableEncounterEntered() {
   if (portableSession.active) portableSession.enteredEncounter = true;
 }
 
-export function deactivatePortableSession() {
+export function deactivatePortableSession(tt) {
   portableSession.active = false;
   portableSession.slot = null;
   portableSession.enteredEncounter = false;
   portableSession.leaving = false;
+  if (tt?.content) cachedContentRef = tt.content;
+  if (cachedContentRef) applyPortableChoicesMode(cachedContentRef, false);
 }
 
 function safeGetState(tt) {
@@ -353,17 +394,17 @@ export function syncPortableSessionState(tt) {
   if (!portableSession.active || portableSession.leaving) return;
   const run = safeGetState(tt)?.run;
   if (!run || !run.oNoi || (portableSession.slot && run.viTri !== portableSession.slot)) {
-    deactivatePortableSession();
+    deactivatePortableSession(tt);
     return;
   }
   if (run.active) {
     portableSession.enteredEncounter = true;
     return;
   }
-  // Khi người chơi bấm Rời đi khỏi ev.dong_phu -> tự thoát hẳn màn nơi chốn về bản đồ (không cần patch leavePlace/viewPlace!)
+  // Khi người chơi bấm Rời đi khỏi Động Phủ Luân Hồi -> khôi phục ev.dong_phu gốc & thoát màn nơi chốn
   if (portableSession.enteredEncounter && !run.active) {
     portableSession.leaving = true;
-    deactivatePortableSession();
+    deactivatePortableSession(tt);
     try { tt?.game?.leavePlace?.(); } catch {}
   }
 }
@@ -386,12 +427,12 @@ export function ensureNativeCaveRegistrations(tt, getEnabled) {
       regCond(
         'tddt_is_portable',
         (v, ctx) => (isOn() && isPortableSessionActive(ctx?.run)) === (v !== false),
-        (v) => (v !== false ? 'chỉ dùng trong Động Phủ Tùy Thân' : 'không dùng trong Động Phủ Tùy Thân'),
+        (v) => (v !== false ? 'chỉ dùng trong Động Phủ Luân Hồi' : 'không dùng trong Động Phủ Luân Hồi'),
       );
       regCond(
         'tddt_not_portable',
         (v, ctx) => (!(isOn() && isPortableSessionActive(ctx?.run))) === (v !== false),
-        (v) => (v !== false ? 'Động Phủ Tùy Thân đi theo nhân vật, không thể bỏ' : 'chỉ dùng cho Động Phủ Tùy Thân'),
+        (v) => (v !== false ? 'không dùng trong Động Phủ Luân Hồi' : 'chỉ dùng cho Động Phủ Luân Hồi'),
       );
       okCond = true;
     }
@@ -418,6 +459,13 @@ export function ensureNativeCaveRegistrations(tt, getEnabled) {
           setTimeout(() => window.__tddtOpenBanMenh?.(), 0);
         }
       });
+      regEff('tddt_leave_portable_cave', (_arg, ctx) => {
+        deactivatePortableSession(tt);
+        if (ctx?.run) {
+          ctx.run.oNoi = false;
+          if ('subPlace' in ctx.run) ctx.run.subPlace = undefined;
+        }
+      });
       okEff = true;
     }
   } catch (e) {
@@ -433,29 +481,13 @@ export function patchNativeCaveEncounter(content, tt, getEnabled) {
   const encMap = content?.encounters;
   const ev = typeof encMap?.get === 'function' ? encMap.get('ev.dong_phu') : encMap?.['ev.dong_phu'];
   if (!ev || !Array.isArray(ev.choices)) return false;
-
-  // Chỉ chèn điều kiện/hiệu ứng tùy biến khi đã đăng ký thành công vào engine (tránh tuyệt đối lỗi "Điều kiện lạ / Hiệu ứng lạ")
   if (!registered) return false;
-
-  for (const ch of ev.choices) {
-    if (!ch || !Array.isArray(ch.effects)) continue;
-    const isAbandon = ch.effects.some((ef) => ef && typeof ef === 'object' && 'bo_dong_phu' in ef);
-    if (isAbandon) {
-      ch.requires = { ...(ch.requires || {}), tddt_not_portable: true };
-    }
+  cachedContentRef = content;
+  if (!origCaveChoices) {
+    origCaveChoices = ev.choices.filter((ch) => !ch?.__tddtBanMenhChoice);
   }
-
-  if (!ev.choices.some((ch) => ch && ch.__tddtBanMenhChoice)) {
-    const exitIdx = ev.choices.findIndex((ch) => ch && Array.isArray(ch.effects) && ch.effects.length === 0);
-    const banMenhChoice = {
-      __tddtBanMenhChoice: true,
-      text: 'Kho Bản Mệnh Pháp Bảo',
-      requires: { tddt_is_portable: true },
-      effects: [{ tddt_open_ban_menh: true }],
-    };
-    if (exitIdx >= 0) ev.choices.splice(exitIdx, 0, banMenhChoice);
-    else ev.choices.push(banMenhChoice);
-  }
+  // Giữ nguyên ev.dong_phu gốc khi không ở phiên Động Phủ Luân Hồi
+  applyPortableChoicesMode(content, isPortableSessionActive(safeGetState(tt)?.run));
   return true;
 }
 
@@ -527,6 +559,18 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
     }, { expect: 'aa50db2c' });
   } catch (e) {
     console.warn('[Thiên Đạo Đại Tu] patch isPlace:', e);
+  }
+
+  // 1b. Tên hiển thị khi mở Động Phủ Luân Hồi -> chỉ hiện "Động Phủ Luân Hồi" (không kèm tên địa danh bản đồ)
+  try {
+    mod.patch('core/world/place_name', 'placeKindName', (orig) => function patchedPlaceKindName(env, run, slotId) {
+      if (isOn() && isPortableSessionActive(run) && slotId && slotId === (run?.viTri || portableSession.slot)) {
+        return 'Động Phủ Luân Hồi';
+      }
+      return orig.call(this, env, run, slotId);
+    }, { expect: '09bc8136' });
+  } catch (e) {
+    console.warn('[Thiên Đạo Đại Tu] patch placeKindName:', e);
   }
 
   // 2. Điều kiện `co_dong_phu_tai_day` & `lap_tong_duoc` khi đang ở trong Động Phủ Tùy Thân
@@ -606,6 +650,19 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
     console.warn('[Thiên Đạo Đại Tu] patch caveDwellingAt:', e);
   }
 
+  // 3b. Trận Nhãn (`core/progress/formation.ownCave`) — cho phép đặt/gỡ trận bàn, truyền tống, nạp/rút quỹ & tụ linh trong Động Phủ Tùy Thân
+  try {
+    mod.patch('core/progress/formation', 'ownCave', (orig) => function patchedFormationOwnCave(ctx, slot) {
+      if (isOn() && isPortableSessionActive(ctx?.run) && slot && slot === ctx?.run?.viTri) {
+        const meta = ctx?.meta ?? safeGetState(tt)?.meta;
+        if (meta) return ensurePortableCave(meta, ctx.run, tt);
+      }
+      return orig.call(this, ctx, slot);
+    }, { expect: '1d9d7481' });
+  } catch (e) {
+    console.warn('[Thiên Đạo Đại Tu] patch formation.ownCave:', e);
+  }
+
   try {
     mod.patch('core/progress/cave_dwelling', 'storageCapacity', (orig) => function patchedStorageCapacity(dp) {
       const base = orig.call(this, dp);
@@ -617,52 +674,7 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
     console.warn('[Thiên Đạo Đại Tu] patch storageCapacity:', e);
   }
 
-  try {
-    mod.patch('core/progress/cave_dwelling', 'foundCaveBlock', (orig) => function patchedFoundCaveBlock(ctx, slot) {
-      const origReason = orig.call(this, ctx, slot);
-      if (origReason) return origReason;
-      if (!isOn()) return origReason;
-      const meta = ctx?.meta ?? safeGetState(tt)?.meta;
-      const cave = meta ? getCaveState(meta) : null;
-      if (cave?.founded) {
-        return 'Đã sở hữu Động Phủ Tùy Thân (mở từ thanh công cụ), không cần khai phủ mới trên bản đồ.';
-      }
-      return origReason;
-    }, { expect: '115b540e' });
-  } catch (e) {
-    console.warn('[Thiên Đạo Đại Tu] patch foundCaveBlock:', e);
-  }
-
-  // Khai phủ bình thường trên bản đồ cũng tự chuyển thành Động Phủ Tùy Thân (không tạo điểm cố định trên bản đồ)
-  try {
-    mod.patch('core/progress/cave_dwelling', 'foundCaveDwelling', (orig) => function patchedFoundCaveDwelling(ctx, slot, ten) {
-      if (!isOn()) return orig.call(this, ctx, slot, ten);
-      const meta = ctx?.meta ?? safeGetState(tt)?.meta;
-      const run = ctx?.run ?? safeGetState(tt)?.run;
-      if (!meta || !run) return orig.call(this, ctx, slot, ten);
-      const cave = getCaveState(meta);
-      if (cave.founded) {
-        return 'Đã sở hữu Động Phủ Tùy Thân (mở từ thanh công cụ), không cần khai phủ mới trên bản đồ.';
-      }
-      foundPortableCave(meta, run, tt);
-      try {
-        if (Array.isArray(run.nhatKy)) {
-          run.nhatKy.push({
-            nam: run.nam,
-            text: 'Ngươi khai mở Động Phủ Tùy Thân — ẩn giữa hư không, đi theo chân ngươi mọi nơi và xuyên qua luân hồi.',
-            kind: 'system',
-          });
-        }
-      } catch {}
-      try {
-        tt?.ui?.toast?.('Đã khai mở Động Phủ Tùy Thân! Bấm nút Động phủ trên thanh công cụ để vào tại chỗ.');
-      } catch {}
-      return undefined;
-    }, { expect: '68260020' });
-  } catch (e) {
-    console.warn('[Thiên Đạo Đại Tu] patch foundCaveDwelling:', e);
-  }
-
+  // Tách riêng hoàn toàn: KHÔNG chặn foundCaveBlock / foundCaveDwelling để động phủ gốc bản đồ & động phủ Tông chủ hoạt động 100% nguyên bản.
   try {
     mod.patch('core/progress/cave_dwelling', 'abandonCaveDwelling', (orig) => function patchedAbandonCave(ctx, slot) {
       if (isOn() && isPortableSessionActive(ctx?.run) && slot && slot === ctx?.run?.viTri) {
