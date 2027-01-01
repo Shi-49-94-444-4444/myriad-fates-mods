@@ -1,5 +1,16 @@
 # Danh sách mod ngoài tương thích (Vạn Kiếp Tu Tiên 0.3.5n)
 
+## Trạng thái current 2027-01-01
+
+- Current game: `0.3.7a`.
+- Current official Cẩm nang: `1.1.0`, live runtime search/data.
+- Current Cat Assistant source: `5.6.6` zip; current active latest update từ game/mod management.
+- Current Hồng Trần Tiên source: `6.11.13`.
+- Current QLTH: `1.0.13`, `game_version: 0.3.7a`.
+- Current Thiên Đạo Đại Tu: `1.0.18`, `game_version: 0.3.7a`.
+- Current exact browser IndexedDB mod database path chưa resolve.
+- Current exact desktop 0.3.7a app.asar path chưa resolve.
+
 Thư mục này tổng hợp nguồn gốc, link cài và thứ tự xếp của các mod ngoài để bạn bè kéo về cài trực tiếp từ tác giả gốc. Nhờ cách cài song song này, các mod ngoài vẫn tự nhận bản cập nhật mới từ tác giả gốc, còn mọi xung đột về màu bản đồ, khung nhân vật, chân dung, lớp phủ và hiệu ứng được `Quản Lý & Tích Hợp Mod` xử lý ở lớp dưới cùng.
 
 ## Thứ tự xếp chuẩn trong màn hình Mods (từ trên xuống dưới)

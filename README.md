@@ -1,5 +1,22 @@
 # Bộ Mod Vạn Kiếp Tu Tiên
 
+## Trạng thái current 2027-01-01
+
+- `Thiên Đạo Đại Tu` current source: `1.0.18`, `game_version: 0.3.7a`.
+- `Quản Lý & Tích Hợp Mod` current source: `1.0.13`, `game_version: 0.3.7a`.
+- Current test repo commit/push: `bd4197d`.
+- Current actual AppData folders đã deploy current source.
+- Kinh Mạch / custom auto combat / battle formation đã bỏ khỏi flagship.
+- Cẩm nang own static guide đã remove; official Cẩm nang 1.1.0 live runtime search được dùng làm guide.
+- Thiên Cơ native `previewChoice` + runtime registry; Cat 5.6.6 current source vẫn dùng hover/reveal behavior.
+- QLTH current options chỉ giữ dark/map/prestige.
+- QLTH tooltip current: Dracula palette + native tooltip scoped.
+- Item detail current: 2-column heading/value grid + wrap.
+- Log current: per-session JSON; desktop shell direct write `D:\myriad-fates-path-to-immortality-windows\log`; browser web fallback download.
+- Current exact desktop 0.3.7a app.asar path chưa resolve.
+- Current exact browser IndexedDB mod database path chưa resolve.
+- Current actual runtime source chưa xác nhận 100%.
+
 Bộ mod hợp nhất cho *Vạn Kiếp Tu Tiên* bản `0.3.5n` (tác giả: `Shi`).
 
 Trang lấy link cài trực tiếp trong game: https://shi-49-94-444-4444.github.io/myriad-fates-mods/
