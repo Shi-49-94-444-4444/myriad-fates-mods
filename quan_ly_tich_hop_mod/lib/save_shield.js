@@ -295,13 +295,34 @@ export async function getLinkedSavesDirHandle() {
   }
 }
 
+export function isElectronDesktop() {
+  return typeof window !== 'undefined' && (
+    Boolean(window.tuTienDesktop) ||
+    /Electron/i.test(String(window.navigator?.userAgent || ''))
+  );
+}
+
+let _dirPickerActive = false;
+
 /**
- * Cho người dùng chọn thư mục gốc của game 1 lần duy nhất; tự tạo thư mục con `saves` nếu chưa có và lưu quyền ghi bền vững.
+ * Cho người dùng chọn thư mục gốc của game 1 lần duy nhất (trên trình duyệt Chrome/Edge);
+ * trên App Desktop (Electron), showDirectoryPicker bị sandbox chặn nên báo rõ và chuyển sang sao lưu ngầm trong máy + tải .vkt thủ công.
  */
 export async function pickAutoSaveDirectory() {
-  if (typeof window === 'undefined' || typeof window.showDirectoryPicker !== 'function') {
-    return { ok: false, msg: 'Môi trường hiện tại không hỗ trợ chọn thư mục trực tiếp; bạn vẫn có thể dùng nút Xuất .vkt ngay.' };
+  if (isElectronDesktop()) {
+    return {
+      ok: false,
+      unsupported: true,
+      msg: 'App Desktop (Electron) khóa API ghi ngầm ra ổ đĩa ngoài (showDirectoryPicker). Hãy dùng sao lưu ngầm trong máy (khôi phục 1 chạm) và bấm "Tải tệp lưu .vkt" khi muốn lưu ra thư mục /saves.',
+    };
   }
+  if (typeof window === 'undefined' || typeof window.showDirectoryPicker !== 'function') {
+    return { ok: false, unsupported: true, msg: 'Trình duyệt hiện tại không hỗ trợ chọn thư mục trực tiếp; bạn vẫn có thể dùng nút Tải tệp lưu .vkt.' };
+  }
+  if (_dirPickerActive) {
+    return { ok: false, msg: 'Hộp thoại chọn thư mục đang mở — hãy hoàn tất hoặc đóng hộp thoại trước.' };
+  }
+  _dirPickerActive = true;
   try {
     const picked = await window.showDirectoryPicker({ id: 'qlth_game_saves', mode: 'readwrite' });
     const targetDir = String(picked.name || '').toLowerCase() === 'saves'
@@ -316,6 +337,8 @@ export async function pickAutoSaveDirectory() {
   } catch (e) {
     if (e?.name === 'AbortError') return { ok: false, msg: 'Đã hủy chọn thư mục.' };
     return { ok: false, msg: `Không chọn được thư mục: ${e?.message || e}` };
+  } finally {
+    _dirPickerActive = false;
   }
 }
 

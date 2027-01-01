@@ -227,6 +227,15 @@ function recordModuleError(entry, phase, error) {
     installGianThuongPatches(trackedMod, () => activePrefs.gian_thuong !== false);
     // 1b. Gắn Động Phủ Tùy Thân lên hệ thống Động Phủ gốc (core/progress/cave_dwelling)
     installPortableCavePatches(trackedMod, tt, () => activePrefs.dong_phu_luan_hoi !== false);
+    // 1c. Theo dõi chuyển kiếp (luân hồi) ngay tại pha boot() để mod.patch luôn hợp lệ trên 0.3.7d
+    try {
+      trackedMod.patch('core/kernel/run', 'endLife', (orig) => function patchedEndLife(metaArg, runArg, contentArg) {
+        try {
+          if (activePrefs.dong_phu_luan_hoi && metaArg && runArg) recordCompletedLife(metaArg, runArg);
+        } catch {}
+        return orig.call(this, metaArg, runArg, contentArg);
+      }, { expect: 'fb97e645' });
+    } catch {}
 
     // 2. Boot từng mô-đun nền tảng đang bật (cô lập lỗi từng mô-đun để 1 chỗ không làm sập toàn bộ Đại Tu)
     for (const entry of SUB_MODULES) {
@@ -564,15 +573,7 @@ function recordModuleError(entry, phase, error) {
 
     // Đồng bộ trạng thái nút Động phủ trên HUD theo phiên Động Phủ Tùy Thân
 
-    // Theo dõi chuyển kiếp (luân hồi) & đóng phiên Động Phủ Tùy Thân khi rời khỏi phủ (O(1), 0 lag)
-    try {
-      mod.patch('core/kernel/run', 'endLife', (orig) => function patchedEndLife(metaArg, runArg, contentArg) {
-        try {
-          if (activePrefs.dong_phu_luan_hoi && metaArg && runArg) recordCompletedLife(metaArg, runArg);
-        } catch {}
-        return orig.call(this, metaArg, runArg, contentArg);
-      }, { expect: 'fb97e645' });
-    } catch {}
+    // (Patch core/kernel/run.endLife đã được gắn trong boot() để đạt 100% tương thích pha boot của 0.3.7d)
 
     let cleanupKhoHelp = null;
     let lastKhoHelpOpen = false;

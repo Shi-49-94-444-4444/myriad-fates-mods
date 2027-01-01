@@ -778,17 +778,51 @@ html .ui-familiar {
   box-shadow: none !important;
   transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease, box-shadow 110ms ease, transform 70ms ease !important;
 }
-.hud-khung button:not(.btn-primary):not(.nut-chinh):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger),
-.ui-modal button:not(.btn-primary):not(.nut-chinh):not(.qlth-upd-sw-wrap):not(.ui-tab):not([role="tab"]):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.dang-chon):not(.btn-danger) {
-  background: ${surfaceBtn} !important;
-  background-image: none !important;
-  border-image: none !important;
-  color: ${ink} !important;
-  border-color: ${line} !important;
+/* Các nút gốc khác trong .hud-khung / .ui-modal (.noi-nhom-gap, Cảnh trí, Thành chủ, v.v.) tự ăn biến màu --giay/--vien-muc/--muc-nhat của 0.3.7d, không ép đóng khung toàn cục */
+
+/* Giữ nguyên công tắc bật/tắt Mod (.mod-sw), mũi tên xếp thứ tự (.mod-xep button) và checkbox rõ nét trong màn hình Mods */
+.ui-modal .mod-xep button,
+.ui-modal .mod-nut-icon {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: ${inkSoft} !important;
+  box-shadow: none !important;
+}
+.ui-modal .mod-xep button:hover:not(:disabled),
+.ui-modal .mod-nut-icon:hover:not(:disabled) {
+  background: ${accentSoft} !important;
+  border-color: ${accent} !important;
+  color: ${accent} !important;
+  box-shadow: none !important;
+}
+.ui-modal button.mod-sw {
+  background: rgba(${inkRgb}, 0.14) !important;
+  border: 1px solid ${lineStrong} !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+  padding: 0 !important;
+}
+.ui-modal button.mod-sw:after {
+  background: ${inkSoft} !important;
+}
+.ui-modal button.mod-sw.on {
+  background: ${primaryBg} !important;
+  border-color: ${accent} !important;
+  box-shadow: 0 0 0 1px rgba(${accentRgb}, 0.25) !important;
+}
+.ui-modal button.mod-sw.on:after {
+  background: ${onAccent} !important;
+}
+.ui-modal button.mod-sw:hover:not(:disabled) {
+  border-color: ${accent} !important;
+}
+.mod-kit input[type="checkbox"]:checked,
+:is(.ui-popup, .menu-dialog, .ui-modal) input[type="checkbox"]:checked {
+  border-color: ${accent} !important;
+  background-color: ${primaryBg} !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 .5 9.5 5 5 9.5.5 5z' fill='%23f4eefc'/%3E%3C/svg%3E") !important;
 }
 
 /* Trạng thái RÊ CHUỘT (Hover) & NHẤN XUỐNG (Active) cho nút chưa chọn — không đè lên nút đang bật (.btn-primary / .nut-chinh / .is-on / .btn-danger) */
-html button:not(:disabled):not([role="tab"]):not(.ui-tab):not(.km-o):not(.bnv-o):not([data-tui]):not(.qlth-upd-sw-wrap):not(.btn-primary):not(.nut-chinh):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.btn-danger):hover,
 .btn-act:not(.btn-primary):not(.nut-chinh):not(.is-on):not(.btn-danger):hover:not(:disabled),
 .qlth-upd-btn:not(.is-primary):hover:not(:disabled),
 .sth-qbtn:not(.is-on):hover:not(:disabled),
@@ -801,7 +835,6 @@ html button:not(:disabled):not([role="tab"]):not(.ui-tab):not(.km-o):not(.bnv-o)
   color: #ffffff !important;
   box-shadow: 0 0 0 1px ${accent} !important;
 }
-html button:not(:disabled):not([role="tab"]):not(.ui-tab):not(.km-o):not(.bnv-o):not([data-tui]):not(.btn-primary):not(.nut-chinh):not(.is-on):not(.is-primary):not([aria-pressed="true"]):not(.btn-danger):active,
 .btn-act:not(.btn-primary):not(.nut-chinh):not(.is-on):not(.btn-danger):active:not(:disabled) {
   background: ${surfacePress} !important;
   transform: translateY(1px) !important;

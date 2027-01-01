@@ -4,7 +4,7 @@ Bộ 2 mod nhỏ gọn do **Shi** viết cho **Vạn Kiếp Tu Tiên (`0.3.7d`)*
 
 Trang tải nhanh: https://shi-49-94-444-4444.github.io/myriad-fates-mods/
 
-## 1. Thiên Đạo Đại Tu (`thien_dao_dai_tu` · `v1.0.42`)
+## 1. Thiên Đạo Đại Tu (`thien_dao_dai_tu` · `v1.0.46`)
 
 Gom các tiện ích chơi game vào 1 gói duy nhất, có thể bật/tắt từng mô-đun trong phần cài đặt mod (kèm **Patch Health** tự kiểm tra tương thích bản game):
 
@@ -15,7 +15,7 @@ Gom các tiện ích chơi game vào 1 gói duy nhất, có thể bật/tắt t�
 - **Khắc Ấn Linh Vận**: Trang bị, công pháp mới có tỉ lệ mang thêm dòng thuộc tính đặc biệt.
 - **Thiên Đạo Chỉnh Sửa**: Tùy chỉnh nhanh tốc độ, túi/kho, tiệm, cảnh giới (tự nhận cảnh giới động từ mod ngoài), vật phẩm và NPC.
 
-## 2. Quản Lý & Tích Hợp Mod (`quan_ly_tich_hop_mod` · `v1.0.21`)
+## 2. Quản Lý & Tích Hợp Mod (`quan_ly_tich_hop_mod` · `v1.0.27`)
 
 > **Lưu ý**: Luôn đặt mod này ở **dưới cùng** danh sách mod.
 

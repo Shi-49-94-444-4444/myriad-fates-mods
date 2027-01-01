@@ -702,17 +702,23 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
       }
       return orig.call(this, ctx, slot);
     }, { expect: '596c6cbb' });
-  // 4. Khi đang mở Động Phủ Luân Hồi -> luôn cho phép hoạt động `ev.dong_phu` tại bất kỳ ô bản đồ nào
-  // (bỏ hoàn toàn ràng buộc linh áp / tử địa / biển / cổng tông môn của ô bản đồ bên dưới!)
-  try {
-    mod.patch('core/encounter/director', 'placeActivities', (orig) => function patchedPlaceActivities(ctx, slot) {
-      if (isOn() && isPortableSessionActive(ctx?.run) && slot && slot === ctx?.run?.viTri) {
-        return [{ id: 'ev.dong_phu', loai: 'tien_ich', group: 'dong_phu' }];
-      }
-      return orig.call(this, ctx, slot);
-    }, { expect: '41fcf226' });
   } catch (e) {
-    console.warn('[Thiên Đạo Đại Tu] patch placeActivities:', e);
+    console.warn('[Thiên Đạo Đại Tu] patch abandonCaveDwelling:', e);
+  }
+
+  // 4. Khi đang mở Động Phủ Luân Hồi -> dùng hook chính thức `mod.modify('placeActivities')` của 0.3.7d
+  // KHÔNG gọi `tt.state()` của pha boot (tránh lỗi "tuTien.state chỉ có từ pha ready"), kiểm trực tiếp `portableSession`!
+  try {
+    if (typeof mod.modify === 'function') {
+      mod.modify('placeActivities', ({ slot, value }) => {
+        if (isOn() && portableSession.active && slot && slot === portableSession.slot) {
+          return [{ id: 'ev.dong_phu', kind: 'tien_ich', group: 'dong_phu' }];
+        }
+        return value;
+      });
+    }
+  } catch (e) {
+    console.warn('[Thiên Đạo Đại Tu] modify placeActivities:', e);
   }
 
 }

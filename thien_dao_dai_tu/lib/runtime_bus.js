@@ -520,19 +520,19 @@ export function getPatchHealthSummary() {
 }
 
 /**
- * Bọc `mod` bằng Proxy nhẹ để mọi lời gọi `mod.patch(path, name, fn, opts)` tự ghi nhận tình trạng
- * vào `window.__tddtPatchHealth` mà không ảnh hưởng tốc độ hay chữ ký gốc.
+ * Bọc `mod` bằng Proxy trên target rỗng `{}` để tránh lỗi Proxy invariant khi engine `Object.freeze(mod)`,
+ * đồng thời ghi nhận tình trạng mọi lời gọi `mod.patch(path, name, fn, opts)` vào `window.__tddtPatchHealth`.
  */
 export function wrapModWithPatchHealth(mod) {
   if (!mod || typeof mod.patch !== 'function') return mod;
   if (mod.__tddtPatchWrapped) return mod;
-  return new Proxy(mod, {
-    get(target, prop) {
+  return new Proxy({}, {
+    get(_empty, prop) {
       if (prop === '__tddtPatchWrapped') return true;
       if (prop === 'patch') {
         return (path, name, make, opts) => {
           try {
-            const res = target.patch(path, name, make, opts);
+            const res = mod.patch(path, name, make, opts);
             recordPatchHealth(path, name, true, null);
             return res;
           } catch (e) {
@@ -541,8 +541,19 @@ export function wrapModWithPatchHealth(mod) {
           }
         };
       }
-      const val = Reflect.get(target, prop, target);
-      return typeof val === 'function' ? val.bind(target) : val;
+      const val = mod[prop];
+      return typeof val === 'function' ? val.bind(mod) : val;
+    },
+    has(_empty, prop) {
+      return prop === '__tddtPatchWrapped' || prop in mod;
+    },
+    ownKeys() {
+      return Reflect.ownKeys(mod);
+    },
+    getOwnPropertyDescriptor(_empty, prop) {
+      const desc = Reflect.getOwnPropertyDescriptor(mod, prop);
+      if (!desc) return undefined;
+      return { ...desc, configurable: true };
     },
   });
 }

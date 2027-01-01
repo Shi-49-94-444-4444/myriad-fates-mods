@@ -26,8 +26,12 @@ import {
   buildCompatCss,
 } from './lib/compat_resolver.js';
 import {
+  BADGE_CATALOG,
   buildPrestigeBadges,
   computePlayerPrestige,
+  computeNpcPrestige,
+  scanExternalBadges,
+  createTitlePillElement,
   renderBadgeNode,
 } from './lib/prestige_badges.js';
 import {
@@ -39,6 +43,7 @@ import {
   downloadBackupFile,
   downloadSessionLog,
   repairCurrentSaveForUpdates,
+  isElectronDesktop,
   isAutoVktEnabled,
   setAutoVktEnabled,
   getLinkedSavesDirHandle,
@@ -312,6 +317,10 @@ function makeToggleRow(label, desc, checked, onChange) {
       if (!force && sig === lastAutoSig) return;
       lastAutoVktAt = now;
       if (sig) lastAutoSig = sig;
+      if (isElectronDesktop()) {
+        try { createLocalSaveBackup('Tự sao lưu ngầm'); } catch {}
+        return;
+      }
       void exportNativeVktToLinkedDir(tt, { tag: 'auto', ...opts });
     };
     // Tự động xuất mỗi 5 phút khi có tiến triển mới (vì beforeunload không chờ ghi đĩa async trên Electron/Chromium)
@@ -342,8 +351,8 @@ function makeToggleRow(label, desc, checked, onChange) {
       const btn = ev.target?.closest?.('button');
       if (!btn) return;
       const txt = (btn.textContent || '').trim().toLowerCase();
-      if (txt.includes('tải lại') || txt.includes('cập nhật') || txt.includes('khởi động lại')) {
-        // Chỉ ghi ngầm vào thư mục /saves đã cấp quyền — tuyệt đối không bật hộp thoại Save As khi tự động sao lưu
+      // Chỉ ghi ngầm khi bấm đúng nút Tải lại / Khởi động lại (bỏ includes('cập nhật') để không bắt nhầm 'Nhật ký cập nhật')
+      if (txt === 'tải lại' || txt === 'tải lại game' || txt === 'khởi động lại') {
         triggerAutoVktBackup(true, { requestPerm: false, fallbackDownload: false });
       }
     }, true);
@@ -412,56 +421,77 @@ function makeToggleRow(label, desc, checked, onChange) {
       }
     };
 
-    // Gắn huy hiệu lưu quang cho CẢ Main Character (đầu màn Nhân vật + HUD) lẫn NPC (thẻ NPC)!
+    // Gắn huy hiệu lưu quang cho CẢ Main Character (đầu màn Nhân vật) lẫn NPC (thẻ NPC) — tối ưu 0 reflow!
+    const checkedQcbhHeads = new WeakSet();
     const syncMainBadgesAndDom = () => {
-      // Không quét reflow widget đầu trang khi đang mở Nhân vật / hộp thoại -> bỏ hoàn toàn giật khi cuộn & bấm trong Nhân vật!
-      if (!document.querySelector('.bnv, .ui-modal')) {
+      const bnvLeft = document.querySelector('.bnv-trai');
+      // Dùng class nhẹ thay cho html:has(.bnv) để loại bỏ lag toàn DOM khi mở màn Nhân vật
+      document.documentElement.classList.toggle('qlth-bnv-open', Boolean(bnvLeft));
+
+      if (!bnvLeft && !document.querySelector('.ui-modal')) {
         adjustOverlappingTopWidgets();
       }
-      // Sửa khung avatar QCBH bị thiếu hoặc lỗi trên màn Nhân vật (chỉ chạy khi thực sự bật QCBH)
+      if (!bnvLeft) return;
+
+      // Sửa khung avatar QCBH bị thiếu (chỉ kiểm 1 lần mỗi lần mở bảng Nhân vật, không gọi getComputedStyle gây reflow!)
       if (prefs.fixQcbhAvatar) {
-        const cdm = document.querySelector('.cdm-moi');
+        const cdm = bnvLeft.closest('.cdm-moi');
         if (cdm) {
           const leftHead = cdm.querySelector('.bnv-trai-dau, .bnv-trai > div:first-child');
-          if (leftHead) {
-            const imgs = [...leftHead.querySelectorAll('img')];
-            const hasVisibleImg = imgs.some((im) => im.complete && im.naturalWidth > 0 && getComputedStyle(im).display !== 'none');
+          if (leftHead && !checkedQcbhHeads.has(leftHead)) {
+            checkedQcbhHeads.add(leftHead);
+            const imgs = leftHead.querySelectorAll('img');
+            let hasVisibleImg = false;
+            for (const im of imgs) {
+              if (im.complete && im.naturalWidth > 0 && !im.hidden && im.style?.display !== 'none') {
+                hasVisibleImg = true;
+                break;
+              }
+            }
             leftHead.classList.toggle('qlth-qcbh-center', !hasVisibleImg);
           }
         }
       }
 
-      // Gắn huy hiệu Main bên trong vùng cuộn `.bnv-trai-cuon` (để cuộn tự nhiên theo nội dung, không bị đứng ghim trên đầu!)
-      const bnvLeft = document.querySelector('.bnv-trai');
-      if (bnvLeft) {
-        const bnvScroll = bnvLeft.querySelector('.bnv-trai-cuon') || bnvLeft;
-        // Dọn bản cũ nếu trước đó gắn nhầm ra ngoài `.bnv-trai-cuon`
-        for (const stale of bnvLeft.querySelectorAll(':scope > .qlth-main-badge-host')) {
-          if (bnvScroll !== bnvLeft) stale.remove();
-        }
-        let slot = bnvScroll.querySelector('.qlth-main-badge-host');
-        if (!prefs.enablePrestigeBadges) {
-          slot?.remove();
-        } else {
-          const data = computePlayerPrestige(tt);
-          if (data) {
-            const sig = `${data.realmPill.text}|${data.titlePills.map((p) => p.text).join(',')}|${prefs.animatePrestigeBadges ? 1 : 0}`;
-            if (slot && slot.dataset.sig === sig) return;
-            if (!slot) {
-              slot = document.createElement('div');
-              slot.className = 'qlth-main-badge-host';
-              const anchor = bnvScroll.querySelector('.bnv-ten, .bnv-trai-dau, .bnv-dau');
-              if (anchor) anchor.insertAdjacentElement('afterend', slot);
-              else bnvScroll.prepend(slot);
-            }
-            slot.dataset.sig = sig;
-            slot.replaceChildren(renderBadgeNode(data, { animated: prefs.animatePrestigeBadges }));
-          }
-        }
+      // Gắn huy hiệu Main bên trong vùng cuộn `.bnv-trai-cuon`
+      const bnvScroll = bnvLeft.querySelector('.bnv-trai-cuon') || bnvLeft;
+      if (bnvScroll !== bnvLeft) {
+        const stale = bnvLeft.querySelector(':scope > .qlth-main-badge-host');
+        if (stale) stale.remove();
       }
+      let slot = bnvScroll.querySelector('.qlth-main-badge-host');
+      if (!prefs.enablePrestigeBadges) {
+        slot?.remove();
+        return;
+      }
+      const data = computePlayerPrestige(tt);
+      if (!data) return;
+      // Quét huy hiệu từ mod ngoài (Hồng Trần Tiên / Thiên Đạo Hành / QCBH...) để chống trùng cảnh giới & danh hiệu
+      const extScan = scanExternalBadges(bnvLeft, data.realmPill?.text || '');
+      const extKey = `${extScan.hasExternalRealm ? 1 : 0}:${extScan.externalNormTexts.size}`;
+      const sig = `${data.realmPill.text}|${data.titlePills.map((p) => p.text).join(',')}|${prefs.animatePrestigeBadges ? 1 : 0}|${extKey}`;
+      if (slot && slot.dataset.sig === sig) return;
+      const rendered = renderBadgeNode(data, {
+        animated: prefs.animatePrestigeBadges,
+        skipRealmPill: extScan.hasExternalRealm,
+        externalNormTexts: extScan.externalNormTexts,
+      });
+      if (!rendered.childElementCount) {
+        slot?.remove();
+        return;
+      }
+      if (!slot) {
+        slot = document.createElement('div');
+        slot.className = 'qlth-main-badge-host';
+        const anchor = bnvScroll.querySelector('.bnv-ten, .bnv-trai-dau, .bnv-dau');
+        if (anchor) anchor.insertAdjacentElement('afterend', slot);
+        else bnvScroll.prepend(slot);
+      }
+      slot.dataset.sig = sig;
+      slot.replaceChildren(rendered);
     };
 
-    // Slot huy hiệu trên thẻ NPC (`npcCard`)
+    // Slot huy hiệu trên thẻ NPC (`npcCard`) — dùng cache O(1) toàn bản đồ + chống trùng huy hiệu mod ngoài!
     try {
       mod.ui.addSlot('npcCard', {
         id: 'qlth_npc_prestige',
@@ -471,37 +501,24 @@ function makeToggleRow(label, desc, checked, onChange) {
             if (el.parentElement) el.parentElement.hidden = true;
             return;
           }
-          const run = ttApi.state?.()?.run;
-          const npc = run?.npc?.[npcId];
-          if (!npc) {
+          const badgeData = computeNpcPrestige(ttApi, npcId);
+          if (!badgeData) {
+            if (el.parentElement) el.parentElement.hidden = true;
+            return;
+          }
+          const cardRoot = el.closest('.ui-modal, .npc-card, [class*="npc"]') || el.parentElement?.parentElement || null;
+          const extScan = scanExternalBadges(cardRoot, badgeData.realmPill?.text || '');
+          const rendered = renderBadgeNode(badgeData, {
+            animated: prefs.animatePrestigeBadges,
+            skipRealmPill: extScan.hasExternalRealm,
+            externalNormTexts: extScan.externalNormTexts,
+          });
+          if (!rendered.childElementCount) {
             if (el.parentElement) el.parentElement.hidden = true;
             return;
           }
           if (el.parentElement) el.parentElement.hidden = false;
-
-          const rMod = ttApi.core?.['kernel/realms'] || ttApi.core?.['core/kernel/realms'];
-          const realms = Array.isArray(rMod?.CANH_GIOI) ? rMod.CANH_GIOI : [];
-          const cg = Math.max(0, Number(npc.canhGioi) || 0);
-          const tcg = Math.max(0, Math.min(3, Number(npc.tieuCanhGioi) || 0));
-          const minors = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Đại Viên Mãn'];
-          const living = Object.values(run.npc || {}).filter((n) => n && !n.chet);
-          const score = cg * 10 + tcg;
-          const higher = living.filter((n) => (Number(n.canhGioi) || 0) * 10 + (Number(n.tieuCanhGioi) || 0) > score).length;
-          const isDemon = String(npc.duongTu || npc.phe || '').includes('ta') || String(npc.duongTu || '').includes('ma');
-
-          const badgeData = buildPrestigeBadges({
-            isMain: false,
-            realmIndex: cg,
-            realmName: realms[cg]?.ten || `Cảnh giới ${cg}`,
-            minorName: cg > 0 ? minors[tcg] : '',
-            isDemon,
-            isRighteous: !isDemon,
-            rankPos: higher + 1,
-            rankTotal: living.length + 1,
-            isSectLeader: npc.chuc === 'leader' || npc.chucVu === 'leader',
-            isClanLeader: npc.chuc === 'gia_chu',
-          });
-          el.replaceChildren(renderBadgeNode(badgeData, { animated: prefs.animatePrestigeBadges }));
+          el.replaceChildren(rendered);
         },
       });
     } catch {}
@@ -707,10 +724,10 @@ function makeToggleRow(label, desc, checked, onChange) {
         card.className = 'qlth-card';
         const h1 = document.createElement('div');
         h1.className = 'qlth-section-h';
-        h1.textContent = 'Huy hiệu Cảnh giới & Danh hiệu Lưu quang (cho cả Main & NPC)';
+        h1.textContent = `Hệ thống ${BADGE_CATALOG.length} Huy hiệu Lưu quang (hiển thị Top 2–3 cao nhất mỗi người)`;
         card.append(
           h1,
-          makeToggleRow('Hiển thị huy hiệu lưu quang trên Nhân vật chính & thẻ NPC', 'Tự động nhận diện mọi cảnh giới (gồm cả Hồng Trần Tiên và Thái Hư) cùng thứ hạng thiên hạ, Đệ Nhất Ma Tu, Nhân Gian Chí Tôn, Tông Chủ, Dị Hỏa...', prefs.enablePrestigeBadges, (on) => { setPref({ enablePrestigeBadges: on }); render(); }),
+          makeToggleRow('Hiển thị huy hiệu lưu quang trên Nhân vật chính & thẻ NPC', 'Tự động xét 100 điều kiện thật của game (Xếp hạng bản đồ, Đệ Nhất Ma Tu/Chính Đạo, Tông Chủ, Bách Nghệ, Linh Căn, Dị Hỏa, Chiến Tích, Luân Hồi...) và chỉ hiện Top 2–3 đỉnh nhất cho gọn đẹp.', prefs.enablePrestigeBadges, (on) => { setPref({ enablePrestigeBadges: on }); render(); }),
           makeToggleRow('Hiệu ứng ánh sáng chuyển động nhẹ', 'Tắt nếu muốn giữ khung tĩnh tối giản hoặc tiết kiệm tối đa GPU.', prefs.animatePrestigeBadges, (on) => { setPref({ animatePrestigeBadges: on }); render(); }),
         );
 
@@ -718,28 +735,47 @@ function makeToggleRow(label, desc, checked, onChange) {
         prevWrap.className = 'qlth-preview-box';
         const pl = document.createElement('div');
         pl.className = 'qlth-sub';
-        pl.textContent = 'Xem trước huy hiệu nhân vật của bạn lúc này:';
+        pl.textContent = 'Top huy hiệu đang hiển thị trên nhân vật của bạn (rê chuột lên từng huy hiệu để xem lý do đạt được):';
         prevWrap.append(pl);
         const cur = computePlayerPrestige(ttApi) || buildPrestigeBadges({
           isMain: true, realmIndex: 5, realmName: 'Hóa Thần', minorName: 'Đại Viên Mãn', isDemon: true, rankPos: 1, rankTotal: 239, isSectLeader: true,
         });
         prevWrap.append(renderBadgeNode(cur, { animated: prefs.animatePrestigeBadges }));
+
+        if (Array.isArray(cur?.allUnlocked) && cur.allUnlocked.length > 0) {
+          const allHead = document.createElement('div');
+          allHead.className = 'qlth-sub';
+          allHead.style.marginTop = '6px';
+          allHead.textContent = `Toàn bộ huy hiệu kiếp này đã đạt (${cur.allUnlocked.length}/${cur.totalCatalog || BADGE_CATALOG.length}):`;
+          const allGrid = document.createElement('div');
+          allGrid.className = `qlth-badge-stack${prefs.animatePrestigeBadges ? ' is-anim' : ''}`;
+          cur.allUnlocked.forEach((b, idx) => {
+            allGrid.append(createTitlePillElement(b, { index: idx }));
+          });
+          prevWrap.append(allHead, allGrid);
+        }
         card.append(prevWrap);
         box.append(card);
       };
 
       const renderShieldTab = (box) => {
+        const onElectron = isElectronDesktop();
         const vktCard = document.createElement('div');
         vktCard.className = 'qlth-card';
         const vh = document.createElement('div');
         vh.className = 'qlth-section-h';
-        vh.textContent = 'Tự động xuất tệp lưu chuẩn game (.vkt) vào thư mục /saves';
+        vh.textContent = onElectron
+          ? 'Tự sao lưu ngầm trong máy & Xuất tệp lưu chuẩn game (.vkt)'
+          : 'Tự động xuất tệp lưu chuẩn game (.vkt) vào thư mục /saves';
         vktCard.append(vh);
 
         const vktStatus = document.createElement('div');
         vktStatus.className = 'qlth-sub';
-        vktStatus.textContent = 'Đang kiểm tra thư mục saves đã liên kết...';
         const refreshDirStatus = async () => {
+          if (onElectron) {
+            vktStatus.textContent = 'App Desktop (Electron) khóa API ghi ngầm trực tiếp ra ổ đĩa ngoài (showDirectoryPicker), nên khi bật công tắc trên, mod sẽ tự sao lưu ngầm vào bộ nhớ trong máy (khôi phục 1 chạm ở mục dưới, không bao giờ bật popup Save As). Khi cần cất tệp .vkt ra thư mục /saves, bấm "Tải tệp lưu chuẩn game (.vkt)" bên dưới.';
+            return;
+          }
           const h = await getLinkedSavesDirHandle();
           if (!vktStatus.isConnected) return;
           if (!h) {
@@ -752,14 +788,19 @@ function makeToggleRow(label, desc, checked, onChange) {
           const lastTxt = last?.filename ? ` · Lần xuất gần nhất: ${last.filename} (${last.at})` : '';
           vktStatus.textContent = perm === 'granted'
             ? `Đang tự xuất ngầm .vkt vào .../${h.name} mỗi 5 phút & khi đột phá/sang kiếp (giữ 15 bản gần nhất)${lastTxt}`
-            : `App desktop vừa mở lại nên trình duyệt tạm khóa quyền ghi thư mục .../${h.name} — bấm "Chọn lại thư mục /saves" 1 lần trong phiên này để ghi ngầm (không bao giờ tự bật hộp thoại Save As)${lastTxt}`;
+            : `Trình duyệt vừa mở lại nên tạm khóa quyền ghi thư mục .../${h.name} — bấm "Chọn thư mục /saves (ghi ngầm)" 1 lần cho phiên này${lastTxt}`;
         };
+        vktStatus.textContent = onElectron ? '' : 'Đang kiểm tra thư mục saves đã liên kết...';
         void refreshDirStatus();
 
         vktCard.append(
           makeToggleRow(
-            'Tự xuất ngầm .vkt mỗi 5 phút, khi đột phá, sang kiếp hoặc tải lại/cập nhật',
-            'Ghi thẳng vào thư mục /saves đã cấp quyền (không bật hộp thoại chọn nơi lưu).',
+            onElectron
+              ? 'Tự sao lưu ngầm mỗi 5 phút, khi đột phá, sang kiếp hoặc tải lại game'
+              : 'Tự xuất ngầm .vkt mỗi 5 phút, khi đột phá, sang kiếp hoặc tải lại/cập nhật',
+            onElectron
+              ? 'Ghi ngầm vào kho sao lưu nhanh trong máy (khôi phục 1 chạm, tuyệt đối không bật hộp thoại Save As).'
+              : 'Ghi thẳng vào thư mục /saves đã cấp quyền (không bật hộp thoại chọn nơi lưu).',
             isAutoVktEnabled(),
             (on) => { setAutoVktEnabled(on); render(); },
           ),
@@ -768,30 +809,34 @@ function makeToggleRow(label, desc, checked, onChange) {
 
         const vktBtns = document.createElement('div');
         vktBtns.className = 'qlth-row';
-        vktBtns.append(
-          makeNativeBtn('Chọn thư mục /saves (ghi ngầm)', async () => {
-            const r = await pickAutoSaveDirectory();
-            ttApi.ui?.toast?.(r.msg);
-            if (r.ok) {
-              await flushPendingVktToLinkedDir();
-              const exp = await exportNativeVktToLinkedDir(ttApi, { tag: 'auto', requestPerm: true, fallbackDownload: false });
-              if (exp.ok) ttApi.ui?.toast?.(exp.msg);
-            }
-            await refreshDirStatus();
-          }, { kind: 'primary' }),
-          makeNativeBtn('Xuất .vkt vào /saves ngay', async () => {
-            const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: true, fallbackDownload: false });
-            if (!r.ok) {
-              ttApi.ui?.toast?.('Quyền ghi /saves đã hết sau khi tắt app — hãy bấm "Chọn thư mục /saves (ghi ngầm)" 1 lần cho phiên này.');
-            } else {
+        if (!onElectron) {
+          vktBtns.append(
+            makeNativeBtn('Chọn thư mục /saves (ghi ngầm)', async () => {
+              const r = await pickAutoSaveDirectory();
               ttApi.ui?.toast?.(r.msg);
-            }
-            await refreshDirStatus();
-          }),
-          makeNativeBtn('Tải .vkt thủ công', async () => {
+              if (r.ok) {
+                await flushPendingVktToLinkedDir();
+                const exp = await exportNativeVktToLinkedDir(ttApi, { tag: 'auto', requestPerm: true, fallbackDownload: false });
+                if (exp.ok) ttApi.ui?.toast?.(exp.msg);
+              }
+              await refreshDirStatus();
+            }, { kind: 'primary' }),
+            makeNativeBtn('Xuất .vkt vào /saves ngay', async () => {
+              const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: true, fallbackDownload: false });
+              if (!r.ok) {
+                ttApi.ui?.toast?.('Quyền ghi /saves đã hết — hãy bấm "Chọn thư mục /saves (ghi ngầm)" 1 lần cho phiên này.');
+              } else {
+                ttApi.ui?.toast?.(r.msg);
+              }
+              await refreshDirStatus();
+            }),
+          );
+        }
+        vktBtns.append(
+          makeNativeBtn('Tải tệp lưu chuẩn game (.vkt)', async () => {
             const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: false, fallbackDownload: true });
             ttApi.ui?.toast?.(r.msg);
-          }),
+          }, { kind: onElectron ? 'primary' : 'flat' }),
         );
         vktCard.append(vktBtns);
         box.append(vktCard);
@@ -1158,35 +1203,46 @@ function makeToggleRow(label, desc, checked, onChange) {
       refreshCounts();
     };
 
-    // 1 MutationObserver duy nhất nhẹ gọn cho Quản Lý & Tích Hợp Mod — bỏ qua hoàn toàn thay đổi tooltip/style của chính mình & gom nhịp 200ms
-    const isIgnoredMut = (muts) => {
-      if (_pinningStyles) return true;
-      if (!Array.isArray(muts) || !muts.length) return true;
+    // 1 MutationObserver siêu nhẹ: chỉ ghim lại CSS khi có <style>/<link> mới và bỏ qua toàn bộ thay đổi nhỏ trong Nhân vật
+    let pendingPinStyles = false;
+    const inspectMuts = (muts) => {
+      if (_pinningStyles) return false;
+      if (!Array.isArray(muts) || !muts.length) return false;
+      let relevant = false;
       for (const m of muts) {
-        if (m.type !== 'childList') return false;
-        const nodes = [...m.addedNodes, ...m.removedNodes];
-        for (const nd of nodes) {
-          if (nd.nodeType === 3) continue;
-          if (isOurStyleNode(nd)) continue;
+        if (m.type !== 'childList') continue;
+        for (const nd of m.addedNodes) {
+          if (nd.nodeType !== 1 || isOurStyleNode(nd)) continue;
+          const tag = nd.tagName;
+          if (tag === 'STYLE' || tag === 'LINK') { pendingPinStyles = true; relevant = true; continue; }
           const cl = nd.classList;
-          if (!cl || (!cl.contains('ui-hover-tip') && !cl.contains('tclc-tip') && !cl.contains('htt-tip'))) return false;
+          if (cl && (cl.contains('ui-hover-tip') || cl.contains('tclc-tip') || cl.contains('htt-tip'))) continue;
+          relevant = true;
+        }
+        for (const nd of m.removedNodes) {
+          if (nd.nodeType !== 1 || isOurStyleNode(nd)) continue;
+          const cl = nd.classList;
+          if (cl && (cl.contains('bnv') || cl.contains('hud-man'))) relevant = true;
         }
       }
-      return true;
+      return relevant;
     };
     let tickTimer = null;
     const onTick = (forceScan = false) => {
       if (tickTimer !== null) return;
       tickTimer = setTimeout(() => {
         tickTimer = null;
-        pinOurStylesLast(false);
+        if (pendingPinStyles || forceScan) {
+          pendingPinStyles = false;
+          pinOurStylesLast(false);
+        }
         if (document.querySelector('.mod-man')) injectModsBar();
-        if (document.querySelector('.bnv, .ppl-card-pop, .rel-detail-npc')) syncMainBadgesAndDom();
+        syncMainBadgesAndDom();
         if (forceScan) adjustOverlappingTopWidgets(true);
-      }, 200);
+      }, 160);
     };
     const obs = new MutationObserver((muts) => {
-      if (isIgnoredMut(muts)) return;
+      if (!inspectMuts(muts)) return;
       onTick(false);
     });
     obs.observe(document.body, { childList: true, subtree: true });
