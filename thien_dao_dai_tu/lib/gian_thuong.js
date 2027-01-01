@@ -24,6 +24,7 @@ export function loadGianThuongCfg() {
     dropThreshold: 20,
     stopDropPct: 25,
     remoteAutoSellBelowGap: 2,
+    protectBreakthrough: true,
   };
   try {
     if (typeof localStorage === 'undefined') return defaults;
@@ -36,12 +37,23 @@ export function loadGianThuongCfg() {
         dropThreshold: Math.max(1, Math.min(9999, Math.floor(Number(raw.dropThreshold) || 20))),
         stopDropPct: Math.max(5, Math.min(90, Math.floor(Number(raw.stopDropPct) || 25))),
         remoteAutoSellBelowGap: Math.max(1, Math.min(5, Math.floor(Number(raw.remoteAutoSellBelowGap) || 2))),
+        protectBreakthrough: raw.protectBreakthrough !== false,
       };
       return cachedGtCfg;
     }
   } catch {}
   cachedGtCfg = defaults;
   return cachedGtCfg;
+}
+
+export function isBreakthroughOrKeyItem(it) {
+  if (!it) return false;
+  if (it.dot_pha !== undefined) return true;
+  if (it.theo_kiep || Number(it.pham_cap) === 8) return true;
+  if (it.loai === 'di_hoa' || it.loai === 'ban_menh') return true;
+  const name = String(it.ten || '');
+  if (/đột phá|trúc cơ đan|kết đan|nguyên anh đan|hóa thần đan|hóa anh|ngưng anh|trúc đạo|kết kim đan/i.test(name)) return true;
+  return false;
 }
 
 export function saveGianThuongCfg(patch) {
@@ -517,18 +529,24 @@ export function previewBulkSellPeak(tt, priceResolver = null) {
   const nv = run?.nhanVat;
   const snap = lastBulkSellSnapshot;
   if (!nv || !snap || snap.seed !== run.seed || !Array.isArray(snap.lines)) {
-    return { lines: [], totalQty: 0, totalEarned: 0, localTotal: 0, extraGain: 0 };
+    return { lines: [], totalQty: 0, totalEarned: 0, localTotal: 0, extraGain: 0, protectedBreakthroughCount: 0 };
   }
+  const cfg = loadGianThuongCfg();
   const protMap = protectedCounts(tt, nv);
   const locked = new Set(Array.isArray(nv.khoaVat) ? nv.khoaVat : []);
   const lines = [];
   let totalQty = 0;
   let totalEarned = 0;
   let localTotal = 0;
+  let protectedBreakthroughCount = 0;
   for (const ln of snap.lines) {
     if (ln.qty <= 0 || locked.has(ln.itemId)) continue;
     const it = tt.content?.items?.get?.(ln.itemId);
     if (!it || (Number(it.gia) || 0) <= 0) continue;
+    if (cfg.protectBreakthrough && isBreakthroughOrKeyItem(it)) {
+      protectedBreakthroughCount += ln.qty;
+      continue;
+    }
     const { sellable } = getSafeSellableQty(tt, nv, ln.itemId, protMap);
     const take = Math.min(sellable, ln.qty);
     if (take <= 0) continue;
@@ -554,6 +572,7 @@ export function previewBulkSellPeak(tt, priceResolver = null) {
     totalEarned,
     localTotal,
     extraGain: Math.max(0, totalEarned - localTotal),
+    protectedBreakthroughCount,
   };
 }
 

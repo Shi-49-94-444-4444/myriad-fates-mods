@@ -43,6 +43,9 @@ import {
   setAutoVktEnabled,
   getLinkedSavesDirHandle,
   pickAutoSaveDirectory,
+  getLastAutoVktInfo,
+  exportModConfigBundle,
+  importModConfigBundle,
   flushPendingVktToLinkedDir,
   exportNativeVktToLinkedDir,
 } from './lib/save_shield.js';
@@ -196,15 +199,17 @@ function applyAllThemeAndCompat(prefs, tt) {
   applyDynamicStyleTag('qlth-compat-style', compatCss);
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.qlthTheme = prefs.darkTheme || 'off';
-    if (prefs.darkTheme && prefs.darkTheme !== 'off' && prefs.darkTheme !== 'keep_external') {
+    if (prefs.darkTheme && prefs.darkTheme !== 'off' && prefs.darkTheme !== 'game_native' && prefs.darkTheme !== 'keep_external') {
       document.documentElement.dataset.modPalette = 'qlth';
+    } else if (prefs.darkTheme === 'off' || prefs.darkTheme === 'game_native') {
+      delete document.documentElement.dataset.modPalette;
     } else if (document.documentElement.dataset.modPalette === 'qlth') {
       delete document.documentElement.dataset.modPalette;
     }
   }
 
-  // Khi người chơi chọn "Sáng gốc", gỡ sạch biến inline da-sac của Đồng Tu trên :root (kể cả các biến *-rgb)
-  if (prefs.darkTheme === 'off' && typeof document !== 'undefined') {
+  // Khi người chơi chọn "Theo màu nền game" hoặc "Ép giấy sáng gốc", gỡ sạch biến inline da-sac của Đồng Tu trên :root
+  if ((prefs.darkTheme === 'off' || prefs.darkTheme === 'game_native' || prefs.darkTheme === 'light_paper') && typeof document !== 'undefined') {
     const rs = document.documentElement.style;
     for (const k of [
       '--giay', '--ui-paper', '--ui-paper-rgb', '--ui-surface', '--ui-surface-rgb',
@@ -286,16 +291,51 @@ function makeToggleRow(label, desc, checked, onChange) {
     // Quét lại 1 nhịp sau khi các mod khác (Đồng Tu da-sac) khởi tạo xong PIXI ColorMatrixFilter
     setTimeout(() => applyAllThemeAndCompat(prefs, tt), 600);
 
-    // Tự động đẩy bản .vkt lưu đệm từ phiên thoát trước vào thư mục <gốc game>/saves (nếu đã liên kết)
+    // Tự động đẩy bản .vkt lưu đệm & tự xuất định kỳ 5 phút + khi đột phá / sang kiếp mới vào thư mục <gốc game>/saves
     void flushPendingVktToLinkedDir();
     let lastAutoVktAt = 0;
+    let lastAutoSig = '';
+    let lastKnownRealm = -1;
+    let lastKnownSeed = '';
+    const buildAutoSig = () => {
+      const st = tt?.state?.() || tt?.game?.store?.getState?.();
+      const r = st?.run;
+      if (!r) return '';
+      return `${r.seed || ''}|${st?.meta?.kiep || 0}|${Math.floor(Number(r.nam) || 0)}|${r.nhanVat?.canhGioi || 0}|${Math.floor(Number(r.nhanVat?.tuVi) || 0)}`;
+    };
     const triggerAutoVktBackup = (force = false, opts = {}) => {
       if (!isAutoVktEnabled()) return;
       const now = Date.now();
       if (!force && now - lastAutoVktAt < 4000) return;
+      const sig = buildAutoSig();
+      if (!force && !sig) return;
+      if (!force && sig === lastAutoSig) return;
       lastAutoVktAt = now;
+      if (sig) lastAutoSig = sig;
       void exportNativeVktToLinkedDir(tt, { tag: 'auto', ...opts });
     };
+    // Tự động xuất mỗi 5 phút khi có tiến triển mới (vì beforeunload không chờ ghi đĩa async trên Electron/Chromium)
+    setInterval(() => { triggerAutoVktBackup(false); }, 5 * 60 * 1000);
+    // Tự động xuất khi đột phá cảnh giới hoặc bắt đầu kiếp mới
+    if (typeof tt?.subscribe === 'function') {
+      tt.subscribe(() => {
+        const r = tt?.state?.()?.run;
+        if (!r) return;
+        const seed = String(r.seed || '');
+        const realm = Number(r.nhanVat?.canhGioi) || 0;
+        if (lastKnownSeed && seed && seed !== lastKnownSeed) {
+          lastKnownSeed = seed;
+          lastKnownRealm = realm;
+          triggerAutoVktBackup(true);
+        } else if (lastKnownRealm >= 0 && realm > lastKnownRealm) {
+          lastKnownRealm = realm;
+          triggerAutoVktBackup(true);
+        } else if (!lastKnownSeed) {
+          lastKnownSeed = seed;
+          lastKnownRealm = realm;
+        }
+      });
+    }
     window.addEventListener('beforeunload', () => triggerAutoVktBackup(true));
     window.addEventListener('pagehide', () => triggerAutoVktBackup(true));
     document.addEventListener('click', (ev) => {
@@ -303,7 +343,8 @@ function makeToggleRow(label, desc, checked, onChange) {
       if (!btn) return;
       const txt = (btn.textContent || '').trim().toLowerCase();
       if (txt.includes('tải lại') || txt.includes('cập nhật') || txt.includes('khởi động lại')) {
-        triggerAutoVktBackup(false, { requestPerm: true, fallbackDownload: true });
+        // Chỉ ghi ngầm vào thư mục /saves đã cấp quyền — tuyệt đối không bật hộp thoại Save As khi tự động sao lưu
+        triggerAutoVktBackup(true, { requestPerm: false, fallbackDownload: false });
       }
     }, true);
 
@@ -517,16 +558,17 @@ function makeToggleRow(label, desc, checked, onChange) {
         card.className = 'qlth-card';
         const h1 = document.createElement('div');
         h1.className = 'qlth-section-h';
-        h1.textContent = 'Giao diện nền tối (phủ đồng bộ game gốc + Thiên Đạo Đại Tu + mod ngoài)';
+        h1.textContent = 'Giao diện màu (tách riêng: dùng màu nền của game hoặc bảng màu riêng của mod)';
         card.append(h1);
 
         const themeRow = document.createElement('div');
         themeRow.className = 'qlth-row';
         for (const opt of [
-          { id: 'off', lbl: 'Sáng gốc (Mặc định game)' },
-          { id: 'da_sac_muc', lbl: 'Dạ Sắc Mực Đêm' },
-          { id: 'huyen_ngoc', lbl: 'Huyền Ngọc Tối' },
-          { id: 'dracula', lbl: 'Dracula' },
+          { id: 'off', lbl: 'Theo màu nền game (Giấy / Dịu mắt / Tối)' },
+          { id: 'da_sac_muc', lbl: 'Dạ Sắc Mực Đêm (Mod)' },
+          { id: 'huyen_ngoc', lbl: 'Huyền Ngọc Tối (Mod)' },
+          { id: 'dracula', lbl: 'Dracula (Mod)' },
+          { id: 'light_paper', lbl: 'Ép giấy sáng (đè mod ngoài)' },
           { id: 'keep_external', lbl: 'Theo mod ngoài' },
         ]) {
           themeRow.append(makeNativeBtn(opt.lbl, () => { setPref({ darkTheme: opt.id }); render(); }, {
@@ -706,16 +748,18 @@ function makeToggleRow(label, desc, checked, onChange) {
           }
           let perm = 'prompt';
           try { perm = await h.queryPermission?.({ mode: 'readwrite' }); } catch {}
+          const last = getLastAutoVktInfo();
+          const lastTxt = last?.filename ? ` · Lần xuất gần nhất: ${last.filename} (${last.at})` : '';
           vktStatus.textContent = perm === 'granted'
-            ? `Đang tự xuất .vkt vào thư mục: .../${h.name} (giữ tối đa 15 bản gần nhất).`
-            : `Đã nhớ thư mục .../${h.name} (cần cấp lại quyền ghi khi bấm Xuất .vkt hoặc Chọn lại thư mục).`;
+            ? `Đang tự xuất ngầm .vkt vào .../${h.name} mỗi 5 phút & khi đột phá/sang kiếp (giữ 15 bản gần nhất)${lastTxt}`
+            : `App desktop vừa mở lại nên trình duyệt tạm khóa quyền ghi thư mục .../${h.name} — bấm "Chọn lại thư mục /saves" 1 lần trong phiên này để ghi ngầm (không bao giờ tự bật hộp thoại Save As)${lastTxt}`;
         };
         void refreshDirStatus();
 
         vktCard.append(
           makeToggleRow(
-            'Tự xuất .vkt khi tải lại / đổi mod / cập nhật / thoát game',
-            'Dùng đúng định dạng .vkt gốc của game để nhập lại ngay nếu cập nhật game/mod có sự cố.',
+            'Tự xuất ngầm .vkt mỗi 5 phút, khi đột phá, sang kiếp hoặc tải lại/cập nhật',
+            'Ghi thẳng vào thư mục /saves đã cấp quyền (không bật hộp thoại chọn nơi lưu).',
             isAutoVktEnabled(),
             (on) => { setAutoVktEnabled(on); render(); },
           ),
@@ -725,20 +769,28 @@ function makeToggleRow(label, desc, checked, onChange) {
         const vktBtns = document.createElement('div');
         vktBtns.className = 'qlth-row';
         vktBtns.append(
-          makeNativeBtn('Chọn thư mục gốc game (tự tạo /saves)', async () => {
+          makeNativeBtn('Chọn thư mục /saves (ghi ngầm)', async () => {
             const r = await pickAutoSaveDirectory();
             ttApi.ui?.toast?.(r.msg);
             if (r.ok) {
               await flushPendingVktToLinkedDir();
-              const exp = await exportNativeVktToLinkedDir(ttApi, { tag: 'auto', requestPerm: true });
+              const exp = await exportNativeVktToLinkedDir(ttApi, { tag: 'auto', requestPerm: true, fallbackDownload: false });
               if (exp.ok) ttApi.ui?.toast?.(exp.msg);
             }
             await refreshDirStatus();
           }, { kind: 'primary' }),
-          makeNativeBtn('Xuất .vkt ngay', async () => {
-            const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: true, fallbackDownload: true });
-            ttApi.ui?.toast?.(r.msg);
+          makeNativeBtn('Xuất .vkt vào /saves ngay', async () => {
+            const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: true, fallbackDownload: false });
+            if (!r.ok) {
+              ttApi.ui?.toast?.('Quyền ghi /saves đã hết sau khi tắt app — hãy bấm "Chọn thư mục /saves (ghi ngầm)" 1 lần cho phiên này.');
+            } else {
+              ttApi.ui?.toast?.(r.msg);
+            }
             await refreshDirStatus();
+          }),
+          makeNativeBtn('Tải .vkt thủ công', async () => {
+            const r = await exportNativeVktToLinkedDir(ttApi, { tag: 'manual', requestPerm: false, fallbackDownload: true });
+            ttApi.ui?.toast?.(r.msg);
           }),
         );
         vktCard.append(vktBtns);
@@ -794,6 +846,39 @@ function makeToggleRow(label, desc, checked, onChange) {
           bkCard.append(empty);
         }
         box.append(bkCard);
+
+        const cfgCard = document.createElement('div');
+        cfgCard.className = 'qlth-card';
+        const ch = document.createElement('div');
+        ch.className = 'qlth-section-h';
+        ch.textContent = 'Xuất / Nhập toàn bộ cấu hình Mod (.json)';
+        const csub = document.createElement('div');
+        csub.className = 'qlth-sub';
+        csub.textContent = 'Gom giao diện nền tối, công tắc mô-đun, cài đặt Gian Thương, Thiên Cơ và link cập nhật thành 1 tệp nhẹ để mang sang máy khác.';
+        const cfgRow = document.createElement('div');
+        cfgRow.className = 'qlth-row';
+        cfgRow.append(
+          makeNativeBtn('Xuất cấu hình (.json)', () => {
+            const r = exportModConfigBundle();
+            ttApi.ui?.toast?.(r.msg);
+          }, { kind: 'primary' }),
+          makeNativeBtn('Nhập cấu hình (.json)', () => {
+            const inp = document.createElement('input');
+            inp.type = 'file';
+            inp.accept = '.json,application/json';
+            inp.onchange = async () => {
+              const file = inp.files?.[0];
+              if (!file) return;
+              const txt = await file.text();
+              const r = importModConfigBundle(txt);
+              ttApi.ui?.toast?.(r.msg);
+              if (r.ok) render();
+            };
+            inp.click();
+          }),
+        );
+        cfgCard.append(ch, csub, cfgRow);
+        box.append(cfgCard);
 
         const errCard = document.createElement('div');
         errCard.className = 'qlth-card';

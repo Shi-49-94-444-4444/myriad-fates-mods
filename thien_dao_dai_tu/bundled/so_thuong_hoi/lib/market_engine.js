@@ -2649,6 +2649,11 @@ export function inspectSingleItemPrice(tt, itemId) {
  * Tra giá bán CAO NHẤT trên toàn bản đồ cho BẤT KỲ vật phẩm bán được nào (dùng cho nút "Bán cao nhất · Gian Thương"
  * tích hợp ngay trong Bán nhanh gốc của game & Dọn kho 1-click). Luôn trả về { price, cityName } hợp lệ.
  */
+// Bộ đệm O(1) cho giá bán đỉnh & tóm tắt thị trường thành hiện tại (giảm lặp quét 20+ thành mỗi lần bấm lọc/đổi màn)
+let peakSellMemoKey = '';
+const peakSellMemoMap = new Map();
+let placeMarketMemo = { key: '', ts: 0, value: null };
+
 export function resolvePeakSellPrice(tt, itemId) {
   const content = tt?.content;
   const item = content?.items?.get?.(itemId);
@@ -2657,6 +2662,14 @@ export function resolvePeakSellPrice(tt, itemId) {
   const world = tt?.game?.env?.world;
   const baseCtx = tt?.game?.readCtx?.();
   if (!world || !baseCtx?.run) return { price: fallbackPrice, cityName: 'Chợ thương hội' };
+
+  const curKey = `${baseCtx.run.seed || ''}|${Math.floor(Number(baseCtx.run.nam) || 0)}|${baseCtx.run.vungDaMo?.length ?? 0}`;
+  if (curKey !== peakSellMemoKey) {
+    peakSellMemoKey = curKey;
+    peakSellMemoMap.clear();
+  }
+  const hit = peakSellMemoMap.get(itemId);
+  if (hit) return hit;
 
   const phongTho = tt.core?.['world/local_customs'] || tt.core?.['world/phong_tho'];
   const sellFn = phongTho?.sellPrice || phongTho?.giaBan;
@@ -2695,16 +2708,29 @@ export function resolvePeakSellPrice(tt, itemId) {
       }
     }
   }
-  return { price: Math.max(fallbackPrice, bestPrice), cityName: bestCityName };
+  const out = { price: Math.max(fallbackPrice, bestPrice), cityName: bestCityName };
+  if (peakSellMemoMap.size > 512) peakSellMemoMap.clear();
+  peakSellMemoMap.set(itemId, out);
+  return out;
 }
 
 /**
  * Tóm tắt nhanh cơ hội mua/bán & tồn kho các tiệm ngay tại thành thị người chơi đang bước vào (dùng cho placeInfo).
  */
 export function inspectCurrentPlaceMarket(tt) {
+  const r = tt?.state?.()?.run;
+  const now = Date.now();
+  const pKey = r ? `${r.seed || ''}|${Math.floor(Number(r.nam) || 0)}|${r.viTri || ''}|${r.vungDaMo?.length ?? 0}` : '';
+  if (pKey && placeMarketMemo.key === pKey && now - placeMarketMemo.ts < 1500) {
+    return placeMarketMemo.value;
+  }
+
   // Dùng skipBag: true để tuyệt đối không quét đồng bộ 700+ ô túi đồ × 17 thành mỗi khi di chuyển / thoát event!
   const data = analyzeMarkets(tt, { fullScan: false, skipBag: true });
-  if (!data.currentCity) return null;
+  if (!data.currentCity) {
+    placeMarketMemo = { key: pKey, ts: now, value: null };
+    return null;
+  }
   const curSlot = data.currentCity.slot;
   const curNation = data.currentCity.nation;
 
@@ -2715,7 +2741,7 @@ export function inspectCurrentPlaceMarket(tt) {
   const localGluts = data.glutAlerts.filter((g) => g.slot === curSlot);
   const localShops = inspectCityShops(tt, curSlot);
 
-  return {
+  const result = {
     city: data.currentCity,
     buyHere,
     sellHereBag,
@@ -2723,4 +2749,6 @@ export function inspectCurrentPlaceMarket(tt) {
     localShops,
     topGlobalRoute: data.routes.find((r) => r.fromReachable && r.toReachable) || data.routes[0] || null,
   };
+  placeMarketMemo = { key: pKey, ts: now, value: result };
+  return result;
 }

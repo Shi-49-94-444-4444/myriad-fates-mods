@@ -307,6 +307,8 @@ export function ensurePortableCave(meta, run, tt) {
 const portableSession = {
   active: false,
   slot: null,
+  seed: null,
+  metaRef: null,
   enteredEncounter: false,
   leaving: false,
 };
@@ -349,10 +351,16 @@ function applyPortableChoicesMode(content, isPortable) {
   ev.choices = filtered;
 }
 
-export function isPortableSessionActive(run) {
+export function isPortableSessionActive(run, meta = null) {
   if (!portableSession.active) return false;
-  if (run && portableSession.slot && run.viTri !== portableSession.slot) {
+  const wrongSlot = Boolean(run && portableSession.slot && run.viTri !== portableSession.slot);
+  const wrongSeed = Boolean(run && portableSession.seed && run.seed && run.seed !== portableSession.seed);
+  const wrongMeta = Boolean(meta && portableSession.metaRef && meta !== portableSession.metaRef);
+  if (wrongSlot || wrongSeed || wrongMeta) {
     portableSession.active = false;
+    portableSession.slot = null;
+    portableSession.seed = null;
+    portableSession.metaRef = null;
     portableSession.enteredEncounter = false;
     if (cachedContentRef) applyPortableChoicesMode(cachedContentRef, false);
     return false;
@@ -360,9 +368,11 @@ export function isPortableSessionActive(run) {
   return true;
 }
 
-export function activatePortableSession(slot, tt) {
+export function activatePortableSession(slot, tt, run = null, meta = null) {
   portableSession.active = true;
   portableSession.slot = slot || null;
+  portableSession.seed = run?.seed || null;
+  portableSession.metaRef = meta || null;
   portableSession.enteredEncounter = false;
   portableSession.leaving = false;
   if (tt?.content) cachedContentRef = tt.content;
@@ -376,6 +386,8 @@ export function markPortableEncounterEntered() {
 export function deactivatePortableSession(tt) {
   portableSession.active = false;
   portableSession.slot = null;
+  portableSession.seed = null;
+  portableSession.metaRef = null;
   portableSession.enteredEncounter = false;
   portableSession.leaving = false;
   if (tt?.content) cachedContentRef = tt.content;
@@ -392,8 +404,16 @@ function safeGetState(tt) {
 
 export function syncPortableSessionState(tt) {
   if (!portableSession.active || portableSession.leaving) return;
-  const run = safeGetState(tt)?.run;
-  if (!run || !run.oNoi || (portableSession.slot && run.viTri !== portableSession.slot)) {
+  const st = safeGetState(tt);
+  const run = st?.run;
+  const meta = st?.meta;
+  if (
+    !run ||
+    !run.oNoi ||
+    (portableSession.slot && run.viTri !== portableSession.slot) ||
+    (portableSession.seed && run.seed && run.seed !== portableSession.seed) ||
+    (portableSession.metaRef && meta && meta !== portableSession.metaRef)
+  ) {
     deactivatePortableSession(tt);
     return;
   }
@@ -462,7 +482,7 @@ export function ensureNativeCaveRegistrations(tt, getEnabled) {
       regEff('tddt_leave_portable_cave', (_arg, ctx) => {
         deactivatePortableSession(tt);
         if (ctx?.run) {
-          ctx.run.oNoi = false;
+          delete ctx.run.oNoi;
           if ('subPlace' in ctx.run) ctx.run.subPlace = undefined;
         }
       });
@@ -682,10 +702,85 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
       }
       return orig.call(this, ctx, slot);
     }, { expect: '596c6cbb' });
+  // 4. Khi đang mở Động Phủ Luân Hồi -> luôn cho phép hoạt động `ev.dong_phu` tại bất kỳ ô bản đồ nào
+  // (bỏ hoàn toàn ràng buộc linh áp / tử địa / biển / cổng tông môn của ô bản đồ bên dưới!)
+  try {
+    mod.patch('core/encounter/director', 'placeActivities', (orig) => function patchedPlaceActivities(ctx, slot) {
+      if (isOn() && isPortableSessionActive(ctx?.run) && slot && slot === ctx?.run?.viTri) {
+        return [{ id: 'ev.dong_phu', loai: 'tien_ich', group: 'dong_phu' }];
+      }
+      return orig.call(this, ctx, slot);
+    }, { expect: '41fcf226' });
   } catch (e) {
-    console.warn('[Thiên Đạo Đại Tu] patch abandonCaveDwelling:', e);
+    console.warn('[Thiên Đạo Đại Tu] patch placeActivities:', e);
   }
 
+}
+
+/**
+ * Tự động nuôi Linh Điền & trừ quỹ Trận Nhãn của Động Phủ Luân Hồi theo số năm trôi qua (`run.nam`)
+ * ngay cả khi nhân vật đang du hành ngoài bản đồ (không đứng trong Động Phủ).
+ */
+export function tickPortableCaveYearly(meta, run, tt) {
+  if (!meta || !run || !tt) return false;
+  const cave = getCaveState(meta);
+  const dp = cave?.portableCave;
+  if (!dp) return false;
+
+  const seed = String(run.seed || 'default');
+  const curNam = Number(run.nam);
+  if (!Number.isFinite(curNam)) return false;
+
+  if (cave.lastGrowthSeed !== seed || !Number.isFinite(Number(cave.lastGrowthYear))) {
+    cave.lastGrowthSeed = seed;
+    cave.lastGrowthYear = curNam;
+    return false;
+  }
+
+  const deltaYears = curNam - Number(cave.lastGrowthYear);
+  if (deltaYears <= 0.0001) return false;
+  cave.lastGrowthYear = curNam;
+
+  const hasBeds = Array.isArray(dp.linhDien) && dp.linhDien.some((b) => b && (b.hat || b.seed || b.item));
+  const hasFormations = Array.isArray(dp.formations) && dp.formations.length > 0;
+  if (!hasBeds && !hasFormations) return false;
+
+  const safeDelta = Math.min(50, deltaYears);
+  const formMod = tt.core?.['progress/formation'] || tt.core?.['core/progress/formation'];
+  const ctx = tt.game?.readCtx?.() || {
+    run,
+    meta,
+    content: tt.content,
+    world: tt.game?.env?.world,
+    rng: tt.game?.env?.rng,
+  };
+
+  try {
+    let litYears = 0;
+    let upkeepPerYear = 0;
+    if (typeof formMod?.caveUpkeep === 'function') {
+      upkeepPerYear = Math.max(0, Number(formMod.caveUpkeep(ctx, dp)) || 0);
+    }
+    if (typeof formMod?.caveFundYears === 'function') {
+      const fundYrs = Math.max(0, Number(formMod.caveFundYears(ctx, dp)) || 0);
+      litYears = Math.min(safeDelta, fundYrs);
+    } else if (upkeepPerYear > 0) {
+      const fund = Math.max(0, Number(dp.formationFund) || 0);
+      litYears = Math.min(safeDelta, fund / upkeepPerYear);
+    } else if (hasFormations) {
+      litYears = safeDelta;
+    }
+
+    if (hasBeds && typeof formMod?.growFieldBeds === 'function') {
+      formMod.growFieldBeds(ctx, run.viTri || 'tddt_portable', dp, litYears, safeDelta);
+    }
+    if (upkeepPerYear > 0 && litYears > 0 && Number.isFinite(Number(dp.formationFund))) {
+      dp.formationFund = Math.max(0, Math.round((Number(dp.formationFund) - upkeepPerYear * litYears) * 100) / 100);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // =========================================================================

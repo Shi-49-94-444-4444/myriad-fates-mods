@@ -488,3 +488,61 @@ export function createRuntimeBus(tt) {
   }
   return bus;
 }
+
+// =========================================================================
+// PATCH HEALTH REPORTER — Theo dõi toàn bộ mod.patch để báo sớm khi game cập nhật
+// =========================================================================
+const patchHealthMap = new Map();
+
+export function recordPatchHealth(path, name, ok, error = null) {
+  const key = `${path}:${name}`;
+  patchHealthMap.set(key, {
+    path,
+    name,
+    ok: Boolean(ok),
+    error: error ? String(error?.message || error) : null,
+  });
+  if (typeof window !== 'undefined') {
+    window.__tddtPatchHealth = getPatchHealthSummary();
+  }
+}
+
+export function getPatchHealthSummary() {
+  const entries = [...patchHealthMap.values()];
+  const failed = entries.filter((e) => !e.ok);
+  return {
+    total: entries.length,
+    okCount: entries.length - failed.length,
+    failedCount: failed.length,
+    failed,
+    allOk: failed.length === 0,
+  };
+}
+
+/**
+ * Bọc `mod` bằng Proxy nhẹ để mọi lời gọi `mod.patch(path, name, fn, opts)` tự ghi nhận tình trạng
+ * vào `window.__tddtPatchHealth` mà không ảnh hưởng tốc độ hay chữ ký gốc.
+ */
+export function wrapModWithPatchHealth(mod) {
+  if (!mod || typeof mod.patch !== 'function') return mod;
+  if (mod.__tddtPatchWrapped) return mod;
+  return new Proxy(mod, {
+    get(target, prop) {
+      if (prop === '__tddtPatchWrapped') return true;
+      if (prop === 'patch') {
+        return (path, name, make, opts) => {
+          try {
+            const res = target.patch(path, name, make, opts);
+            recordPatchHealth(path, name, true, null);
+            return res;
+          } catch (e) {
+            recordPatchHealth(path, name, false, e);
+            throw e;
+          }
+        };
+      }
+      const val = Reflect.get(target, prop, target);
+      return typeof val === 'function' ? val.bind(target) : val;
+    },
+  });
+}

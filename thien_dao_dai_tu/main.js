@@ -12,6 +12,8 @@ import {
   commitStateSync,
   createRuntimeBus,
   realmNameOf,
+  wrapModWithPatchHealth,
+  getPatchHealthSummary,
 } from './lib/runtime_bus.js';
 import {
   GIAN_THUONG_MODES,
@@ -34,6 +36,7 @@ import {
   markPortableEncounterEntered,
   deactivatePortableSession,
   syncPortableSessionState,
+  tickPortableCaveYearly,
   getReincarnationStorageBonus,
   getMaxNatalSlots,
   bindNatalArtifactToCave,
@@ -214,27 +217,29 @@ function recordModuleError(entry, phase, error) {
 (window.tuTienMods ??= []).push({
   id: SUITE_ID,
   boot(tt, mod) {
+    const trackedMod = wrapModWithPatchHealth(mod);
     activePrefs = syncModulePrefsFromModOptions(mod?.options);
     if (typeof window !== 'undefined') {
       window.__tddtGetDynamicRealms = getDynamicRealms;
       window.__tddtCommitStateSync = commitStateSync;
     }
     // 1. Gắn 4 Chế Độ Gian Thương trực tiếp tại ranh giới core/world/phong_tho + core/encounter/shop/trade
-    installGianThuongPatches(mod, () => activePrefs.gian_thuong !== false);
+    installGianThuongPatches(trackedMod, () => activePrefs.gian_thuong !== false);
     // 1b. Gắn Động Phủ Tùy Thân lên hệ thống Động Phủ gốc (core/progress/cave_dwelling)
-    installPortableCavePatches(mod, tt, () => activePrefs.dong_phu_luan_hoi !== false);
+    installPortableCavePatches(trackedMod, tt, () => activePrefs.dong_phu_luan_hoi !== false);
 
     // 2. Boot từng mô-đun nền tảng đang bật (cô lập lỗi từng mô-đun để 1 chỗ không làm sập toàn bộ Đại Tu)
     for (const entry of SUB_MODULES) {
       if (!activePrefs[entry.key] || !entry.mod?.boot) continue;
       try {
-        entry.mod.boot(tt, mod);
+        entry.mod.boot(tt, trackedMod);
       } catch (e) {
         recordModuleError(entry, 'boot', e);
       }
     }
   },
-  ready(tt, mod) {
+  ready(tt, rawMod) {
+    const mod = wrapModWithPatchHealth(rawMod);
     activePrefs = syncModulePrefsFromModOptions(mod?.options);
     // Đưa <style data-mod="thien_dao_dai_tu"> ra sau các mod ngoài (trước #qlth-*) để màu của mod mình luôn ưu tiên
     const pinDaiTuStyles = () => {
@@ -360,16 +365,22 @@ function recordModuleError(entry, phase, error) {
         delete caveBefore._lastMigratedCount;
         tt.ui?.toast?.(`Đã tự động chuyển ${migrated} vật phẩm từ Kho cũ sang Động Phủ Luân Hồi.`);
       }
+      if (run.realmTrip) {
+        tt.ui?.toast?.('Đang trong bí cảnh — hãy ra khỏi bí cảnh trước khi mở Động Phủ Luân Hồi.');
+        return;
+      }
       try {
         if (!isPortableSessionActive(run) && run.oNoi) {
           try { tt.game?.leavePlace?.(); } catch {}
         }
-        activatePortableSession(run.viTri, tt);
-        tt.game?.reopenPlace?.();
-        // Gọi đồng bộ ngay trong cùng 1 tick với reopenPlace để React gộp 1 lần render, không bị nháy địa danh trước
+        activatePortableSession(run.viTri, tt, run, meta);
+        // Đặt trực tiếp run.oNoi = run.viTri thay vì reopenPlace() để không bị cổng tông môn/linh áp của ô bản đồ bên dưới chặn
+        run.oNoi = run.viTri;
+        if ('gateAsk' in run) delete run.gateAsk;
         const tryEnterCave = () => {
           const liveRun = tt.state?.()?.run;
           if (isPortableSessionActive(liveRun) && !liveRun?.active) {
+            if (liveRun.oNoi !== liveRun.viTri) liveRun.oNoi = liveRun.viTri;
             tt.game?.chooseActivity?.('ev.dong_phu');
             if (tt.state?.()?.run?.active) { markPortableEncounterEntered(); return true; }
           }
@@ -385,17 +396,19 @@ function recordModuleError(entry, phase, error) {
             const checkRun = tt.state?.()?.run;
             if (isPortableSessionActive(checkRun) && !checkRun?.active) {
               deactivatePortableSession(tt);
-              try { tt.game?.leavePlace?.(); } catch {}
+              delete checkRun.oNoi;
+              commitStateSync(tt);
               setDongPhuNavActive(false);
-              tt.ui?.toast?.('Khu vực/cảnh giới hiện tại không hỗ trợ mở Động Phủ Luân Hồi — hãy thử ở ô bản đồ thường hoặc mở Kho Bản Mệnh trong Nhân vật -> Mod.');
+              tt.ui?.toast?.('Không thể mở Động Phủ Luân Hồi lúc này — hãy thử lại sau khi kết thúc thao tác hiện tại.');
             }
-          }, 150);
+          }, 120);
         }
         setDongPhuNavActive(true);
       } catch (err) {
         deactivatePortableSession(tt);
+        if (run && typeof run === 'object') delete run.oNoi;
         console.warn('[Thiên Đạo Đại Tu] openPortableCave:', err);
-        tt.ui?.toast?.('Không thể mở Động Phủ Luân Hồi tại vị trí này lúc này.');
+        tt.ui?.toast?.('Không thể mở Động Phủ Luân Hồi lúc này.');
       }
     };
     const openFoundCaveConfirmModal = (meta, run) => {
@@ -429,6 +442,7 @@ function recordModuleError(entry, phase, error) {
                   const liveMeta = liveSt?.meta || meta;
                   const liveRun = liveSt?.run || run;
                   foundPortableCave(liveMeta, liveRun, tt);
+                  try { tt.game?.writeMeta?.(liveMeta); } catch {}
                   commitStateSync(tt);
                   tt.ui?.toast?.('Đã khai mở Động Phủ Luân Hồi thành công!');
                   enterNativePortableCave(liveMeta, liveRun);
@@ -457,21 +471,21 @@ function recordModuleError(entry, phase, error) {
         tt.ui?.toast?.('Hãy vào một kiếp chơi để mở Động Phủ Luân Hồi.');
         return;
       }
-      if (run.tran || (run.active && !isPortableSessionActive(run))) {
+      if (run.tran || (run.active && !isPortableSessionActive(run, meta))) {
         tt.ui?.toast?.('Đang trong sự kiện/trận đấu — hoàn tất rồi bấm lại để vào Động Phủ Luân Hồi.');
         return;
       }
-      const cave = getCaveState(meta);
-      if (!cave.founded) {
+      if (!meta.shiLuanHoiCave?.founded) {
+        deactivatePortableSession(tt);
         openFoundCaveConfirmModal(meta, run);
         return;
       }
-      if (isPortableSessionActive(run)) {
+      if (isPortableSessionActive(run, meta)) {
         deactivatePortableSession(tt);
         try {
-          if (run.active) run.active = undefined;
-          run.oNoi = false;
-          if ('subPlace' in run) run.subPlace = undefined;
+          if ('active' in run) delete run.active;
+          delete run.oNoi;
+          if ('subPlace' in run) delete run.subPlace;
           commitStateSync(tt);
         } catch {}
         try { tt.game?.leavePlace?.(); } catch {}
@@ -514,6 +528,23 @@ function recordModuleError(entry, phase, error) {
             grid.append(btn);
           }
           el.append(grid);
+
+          // Hiển thị nhanh tình trạng Patch Health để biết ngay nếu bản game mới đổi hash
+          const ph = getPatchHealthSummary();
+          const healthBar = document.createElement('div');
+          healthBar.style.cssText = 'margin-top:10px;padding:7px 10px;border-radius:6px;font-size:12px;border:1px solid var(--vien,rgba(128,128,128,.28));';
+          const modErrs = Array.isArray(window.__tddtModuleErrors) ? window.__tddtModuleErrors : [];
+          if (ph.allOk && !modErrs.length) {
+            healthBar.style.color = 'var(--luc,#2e7d32)';
+            healthBar.textContent = `Tương thích game: ${ph.okCount}/${ph.total} điểm gắn kết hoạt động ổn định.`;
+          } else {
+            healthBar.style.color = 'var(--do,#b71c1c)';
+            const parts = [];
+            if (!ph.allOk) parts.push(`lệch bản game (${ph.failedCount}/${ph.total}): ${ph.failed.map((f) => `${f.path}.${f.name}`).join(', ')}`);
+            if (modErrs.length) parts.push(`lỗi mô-đun: ${modErrs.join(', ')}`);
+            healthBar.textContent = `Cảnh báo: ${parts.join(' · ')}`;
+          }
+          el.append(healthBar);
         },
       });
       activeQuickModal = h;
@@ -566,15 +597,32 @@ function recordModuleError(entry, phase, error) {
       });
     };
 
+    let lastSeenMetaRef = null;
+    let lastSeenSaveSlot = null;
     const syncReincarnation = () => {
       if (!activePrefs.dong_phu_luan_hoi) return;
       syncPortableSessionState(tt);
       const st = tt.state?.();
       const run = st?.run;
       const meta = st?.meta;
-      setDongPhuNavActive(isPortableSessionActive(run));
+      // Phát hiện đổi tệp lưu / đổi ô lưu -> đóng sạch phiên Động Phủ cũ, không cho lẫn trạng thái giữa các save!
+      const curSlot = meta?.saveSlot ?? null;
+      if ((lastSeenMetaRef && meta && meta !== lastSeenMetaRef) || (lastSeenSaveSlot !== null && curSlot !== lastSeenSaveSlot)) {
+        deactivatePortableSession(tt);
+        try { activeDongPhuModal?.close?.(); } catch {}
+        activeDongPhuModal = null;
+      }
+      if (meta) {
+        lastSeenMetaRef = meta;
+        lastSeenSaveSlot = curSlot;
+      }
+      setDongPhuNavActive(isPortableSessionActive(run, meta));
       syncKhoHelpButton(run, meta);
       if (!run || !meta) return;
+      if (typeof run.oNoi === 'boolean') delete run.oNoi;
+      // Không tự khởi tạo meta.shiLuanHoiCave trên save chưa từng khai mở Động Phủ Luân Hồi!
+      if (!meta.shiLuanHoiCave?.founded) return;
+      tickPortableCaveYearly(meta, run, tt);
       const cave = getCaveState(meta);
       const prevLife = cave.lastActiveLife;
       if (prevLife?.seed && run.seed && prevLife.seed !== run.seed) {

@@ -283,6 +283,28 @@ function enhanceBulkSellDialog(tt, { gianThuongOn = true } = {}) {
   const titleText = bulkEl.querySelector('.ui-modal-header h1, h1')?.textContent || '';
   if (/Nộp nhanh/i.test(titleText)) return;
 
+  let keepToggle = footerEl.querySelector('.tddt-bulk-keep-bt');
+  if (!keepToggle) {
+    keepToggle = document.createElement('label');
+    keepToggle.className = 'tddt-bulk-keep-bt';
+    keepToggle.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:12px;margin-right:auto;cursor:pointer;user-select:none;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = loadGianThuongCfg().protectBreakthrough !== false;
+    cb.onchange = () => {
+      saveGianThuongCfg({ protectBreakthrough: cb.checked });
+      enhanceBulkSellDialog(tt, { gianThuongOn });
+    };
+    const txt = document.createElement('span');
+    txt.textContent = 'Giữ đồ đột phá';
+    keepToggle.append(cb, txt);
+    keepToggle.title = 'Tự động chừa lại đan đột phá, dị hỏa, bản mệnh và kỳ vật khi bấm Bán cao nhất.';
+    footerEl.prepend(keepToggle);
+  } else {
+    const cb = keepToggle.querySelector('input[type="checkbox"]');
+    if (cb) cb.checked = loadGianThuongCfg().protectBreakthrough !== false;
+  }
+
   let peakBtn = footerEl.querySelector('.tddt-bulk-peak-btn');
   if (!peakBtn) {
     peakBtn = document.createElement('button');
@@ -303,14 +325,17 @@ function enhanceBulkSellDialog(tt, { gianThuongOn = true } = {}) {
   }
 
   const prev = previewBulkSellPeak(tt);
+  const keptNote = prev.protectedBreakthroughCount > 0 ? ` (đã giữ ${prev.protectedBreakthroughCount} món đột phá)` : '';
   peakBtn.disabled = prev.totalQty <= 0;
   peakBtn.textContent = prev.totalQty > 0
     ? `Bán cao nhất (${prev.totalQty}) · +${prev.totalEarned.toLocaleString('vi-VN')} LT`
     : 'Bán cao nhất (Gian Thương)';
   peakBtn.title = prev.totalQty > 0
-    ? `Gian Thương: bán toàn bộ ${prev.totalQty} vật phẩm đang chọn theo giá ĐỈNH cao nhất trên toàn bản đồ (tự bỏ qua đồ khóa/đang đeo/kinh mạch)` +
-      (prev.extraGain > 0 ? ` — lời thêm +${prev.extraGain.toLocaleString('vi-VN')} linh thạch so với bán tại tiệm này!` : '.')
-    : 'Chọn ít nhất 1 vật phẩm trong danh sách để bán theo giá đỉnh toàn bản đồ.';
+    ? `Bán ${prev.totalQty} món đang chọn theo giá cao nhất trên bản đồ${keptNote}` +
+      (prev.extraGain > 0 ? ` — lời thêm +${prev.extraGain.toLocaleString('vi-VN')} LT so với tiệm này.` : '.')
+    : (prev.protectedBreakthroughCount > 0
+      ? `Đã giữ lại ${prev.protectedBreakthroughCount} món đột phá; không còn món nào khác để bán.`
+      : 'Chọn ít nhất 1 vật phẩm trong danh sách để bán theo giá cao nhất.');
 }
 
 /**

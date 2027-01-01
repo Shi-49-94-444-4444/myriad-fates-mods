@@ -1,6 +1,6 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.17
+version: 1.0.21
 api_version: 1
 game_version: "0.3.7d"
 author: Shi
@@ -9,15 +9,16 @@ description: |
   Luôn đặt DƯỚI CÙNG danh sách mod (100% chỉ đọc). Vá xung đột QCBH (ẩn art QCBH & xóa cột trống 40% bên trái), ẩn thanh nổi Đồng Tu, chọn giao diện Sáng gốc / Dạ Sắc / Huyền Ngọc / Dracula nâng tương phản đồ quý và bảo vệ Sơn Hà Đồ, ưu tiên Chân Dung NPC > Họa Đồ Giám > QCBH, huy hiệu lưu quang Main & NPC, cập nhật hàng loạt, bắt lỗi mod và backup save.
 options:
   - key: dark_theme
-    label: Giao diện màu (Sáng / Tối)
-    hint: Chọn Sáng gốc hoặc Dạ Sắc Mực Đêm / Huyền Ngọc Tối / Dracula.
+    label: Giao diện màu (Game / Mod)
+    hint: Chọn Theo màu nền game (dùng Giấy / Dịu mắt / Tối của game) hoặc chọn bảng màu riêng của mod.
     type: choice
     default: "off"
     choices:
-      - { value: "off", label: "Sáng gốc (Mặc định game)" }
-      - { value: "da_sac_muc", label: "Dạ Sắc Mực Đêm" }
-      - { value: "huyen_ngoc", label: "Huyền Ngọc Tối" }
-      - { value: "dracula", label: "Dracula" }
+      - { value: "off", label: "Theo màu nền game (Giấy / Dịu mắt / Tối)" }
+      - { value: "da_sac_muc", label: "Dạ Sắc Mực Đêm (Mod)" }
+      - { value: "huyen_ngoc", label: "Huyền Ngọc Tối (Mod)" }
+      - { value: "dracula", label: "Dracula (Mod)" }
+      - { value: "light_paper", label: "Ép giấy sáng gốc (đè mod ngoài)" }
       - { value: "keep_external", label: "Theo mod ngoài" }
   - key: map_mode
     label: Bảo vệ màu bản đồ Sơn Hà Đồ

@@ -190,6 +190,10 @@ export function repairCurrentSaveForUpdates(tt) {
   if (!nv) return { ok: false, fixes: [], msg: 'Hãy vào một kiếp chơi rồi mới đồng bộ save.' };
 
   const fixes = [];
+  if (typeof run.oNoi === 'boolean') {
+    delete run.oNoi;
+    fixes.push('Sửa trường oNoi sai kiểu');
+  }
   const rMod = tt.core?.['kernel/realms'] || tt.core?.['core/kernel/realms'];
   const maxRealm = Array.isArray(rMod?.CANH_GIOI) ? rMod.CANH_GIOI.length - 1 : 5;
   if (Number(nv.canhGioi) > maxRealm) {
@@ -225,7 +229,16 @@ export function repairCurrentSaveForUpdates(tt) {
 // =========================================================================
 const KEY_AUTO_VKT = 'mod:quan_ly_tich_hop_mod:auto_vkt_enabled';
 const KEY_PENDING_VKT = 'mod:quan_ly_tich_hop_mod:pending_vkt';
+const KEY_LAST_AUTO_VKT = 'mod:quan_ly_tich_hop_mod:last_auto_vkt';
 const IDB_NAME = 'qlth_auto_save_v1';
+
+export function getLastAutoVktInfo() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY_LAST_AUTO_VKT) || 'null');
+  } catch {
+    return null;
+  }
+}
 const IDB_STORE = 'handles';
 const IDB_KEY_DIR = 'saves_dir';
 const MAX_AUTO_VKT_FILES = 15;
@@ -324,7 +337,7 @@ function resolvePackSave(tt) {
 
 export function buildNativeVktSave(tt, tag = 'auto') {
   try {
-    const st = tt?.state?.();
+    const st = tt?.state?.() || tt?.game?.store?.getState?.();
     let data = '';
     if (typeof tt?.game?.exportSave === 'function') {
       data = tt.game.exportSave();
@@ -366,6 +379,9 @@ async function writeVktToDir(dirHandle, filename, content) {
       const oldest = autoNames.shift();
       if (oldest) await dirHandle.removeEntry(oldest).catch(() => {});
     }
+  } catch {}
+  try {
+    localStorage.setItem(KEY_LAST_AUTO_VKT, JSON.stringify({ filename, at: new Date().toLocaleTimeString('vi-VN', { hour12: false }) }));
   } catch {}
   return { ok: true, filename };
 }
@@ -431,4 +447,77 @@ export async function exportNativeVktToLinkedDir(tt, { tag = 'auto', requestPerm
     return { ok: true, msg: `Đã tải tệp lưu chuẩn game: ${payload.name}` };
   }
   return { ok: false, msg: 'Chưa liên kết thư mục saves (đã lưu đệm an toàn trong máy).' };
+}
+
+// =========================================================================
+// XUẤT / NHẬP TOÀN BỘ CẤU HÌNH MOD (1 TỆP .JSON NHẸ, KHÔNG CHỨA SAVE)
+// =========================================================================
+const CONFIG_KEY_PREFIXES = [
+  'mod:quan_ly_tich_hop_mod:',
+  'mod:thien_dao_dai_tu:',
+  'mod:khac_an_linh_van:',
+  'mod:thien_co_lua_chon:',
+  'mod:so_thuong_hoi:',
+  'mod:van_kiep_cam_nang:',
+  'mod:thien_dao_chinh_sua:',
+];
+const CONFIG_SKIP_KEYS = new Set([
+  'mod:quan_ly_tich_hop_mod:pending_vkt',
+  'mod:quan_ly_tich_hop_mod:save_backups_v1',
+]);
+
+export function exportModConfigBundle() {
+  try {
+    const entries = {};
+    let count = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || CONFIG_SKIP_KEYS.has(k)) continue;
+      if (CONFIG_KEY_PREFIXES.some((p) => k.startsWith(p))) {
+        entries[k] = localStorage.getItem(k);
+        count++;
+      }
+    }
+    const payload = {
+      format: 'myriad-fates-mod-config-v1',
+      exportedAt: new Date().toISOString(),
+      keyCount: count,
+      entries,
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
+    const filename = `cau-hinh-mod-myriad-fates-${stamp}.json`;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, msg: `Đã xuất ${count} mục cấu hình mod ra tệp ${filename}.` };
+  } catch (e) {
+    return { ok: false, msg: `Xuất cấu hình thất bại: ${e?.message || e}` };
+  }
+}
+
+export function importModConfigBundle(jsonText) {
+  try {
+    const parsed = JSON.parse(String(jsonText || ''));
+    if (!parsed || parsed.format !== 'myriad-fates-mod-config-v1' || !parsed.entries || typeof parsed.entries !== 'object') {
+      return { ok: false, msg: 'Tệp không đúng định dạng cấu hình mod (myriad-fates-mod-config-v1).' };
+    }
+    let applied = 0;
+    for (const [k, v] of Object.entries(parsed.entries)) {
+      if (CONFIG_SKIP_KEYS.has(k)) continue;
+      if (!CONFIG_KEY_PREFIXES.some((p) => k.startsWith(p))) continue;
+      if (typeof v === 'string') {
+        localStorage.setItem(k, v);
+        applied++;
+      }
+    }
+    return { ok: true, applied, msg: `Đã nhập ${applied} mục cấu hình mod. Tải lại trang để áp dụng toàn bộ.` };
+  } catch (e) {
+    return { ok: false, msg: `Không đọc được tệp cấu hình: ${e?.message || e}` };
+  }
 }
