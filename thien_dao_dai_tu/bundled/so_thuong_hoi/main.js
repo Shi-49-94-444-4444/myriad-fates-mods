@@ -201,8 +201,12 @@ __subModQueue.push({
       if (dockTimer) clearTimeout(dockTimer);
       dockTimer = setTimeout(() => {
         dockTimer = null;
-        refreshDock();
-      }, 160);
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(() => refreshDock(), { timeout: 1200 });
+        } else {
+          refreshDock();
+        }
+      }, 500);
     };
 
     const dock = mod.ui.addDock({
@@ -620,10 +624,13 @@ __subModQueue.push({
             clearPrestigeIn(bagEl);
             lastBagSig = '';
           } else {
+            let cachedFiberKey = '';
             const readTileItemId = (tile) => {
               try {
-                const fk = Object.keys(tile).find((k) => k.startsWith('__reactFiber'));
-                let cur = fk ? tile[fk] : null;
+                if (!cachedFiberKey || !(cachedFiberKey in tile)) {
+                  cachedFiberKey = Object.keys(tile).find((k) => k.startsWith('__reactFiber')) || '';
+                }
+                let cur = cachedFiberKey ? tile[cachedFiberKey] : null;
                 for (let hop = 0; hop < 4 && cur; hop++) {
                   const id = cur.memoizedProps?.it?.id;
                   if (typeof id === 'string' && id) return id;
@@ -683,13 +690,15 @@ __subModQueue.push({
         if (force) forceNext = true;
         if (queued) return;
         queued = true;
-        requestAnimationFrame(() => {
-          queued = false;
-          const f = forceNext;
-          forceNext = false;
-          injectBagBtn();
-          syncTileHighlights(f);
-        });
+        setTimeout(() => {
+          requestAnimationFrame(() => {
+            queued = false;
+            const f = forceNext;
+            forceNext = false;
+            injectBagBtn();
+            syncTileHighlights(f);
+          });
+        }, 45);
       };
 
       const runTileTick = () => {
@@ -719,18 +728,22 @@ __subModQueue.push({
       id: 'thuong_hoi_place',
       title: 'Thương Hội · Giá vùng & Tiệm tại đây',
       mount(el, ttApi) {
-        const snap = inspectCurrentPlaceMarket(ttApi);
-        const det = el.closest('details');
-        if (!snap) {
-          if (det) det.hidden = true;
-          return;
-        }
-        if (det) det.hidden = false;
-        const kit = ttApi.ui.kit;
-        const box = document.createElement('div');
-        box.className = 'sth-inline-box';
-        const list = document.createElement('div');
-        list.className = 'sth-tip-list';
+        let cancelled = false;
+        const runMount = () => {
+          if (cancelled || !el.isConnected) return;
+          const snap = inspectCurrentPlaceMarket(ttApi);
+          const det = el.closest('details');
+          if (!snap) {
+            if (det) det.hidden = true;
+            return;
+          }
+          if (det) det.hidden = false;
+          el.replaceChildren();
+          const kit = ttApi.ui.kit;
+          const box = document.createElement('div');
+          box.className = 'sth-inline-box';
+          const list = document.createElement('div');
+          list.className = 'sth-tip-list';
 
         if (snap.buyHere.length) {
           for (const r of snap.buyHere) {
@@ -817,6 +830,9 @@ __subModQueue.push({
         );
         box.append(btnRow);
         el.append(box);
+        };
+        const t = setTimeout(runMount, 70);
+        return () => { cancelled = true; clearTimeout(t); };
       },
     });
 

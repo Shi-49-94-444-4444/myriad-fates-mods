@@ -4,7 +4,7 @@ Bộ 2 mod nhỏ gọn do **Shi** viết cho **Vạn Kiếp Tu Tiên (`0.3.7d`)*
 
 Trang tải nhanh: https://shi-49-94-444-4444.github.io/myriad-fates-mods/
 
-## 1. Thiên Đạo Đại Tu (`thien_dao_dai_tu` · `v1.0.32`)
+## 1. Thiên Đạo Đại Tu (`thien_dao_dai_tu` · `v1.0.33`)
 
 Gom các tiện ích chơi game vào 1 gói duy nhất, có thể bật/tắt từng mô-đun trong phần cài đặt mod:
 
