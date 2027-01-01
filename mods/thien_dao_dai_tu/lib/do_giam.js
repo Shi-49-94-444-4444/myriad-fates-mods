@@ -542,9 +542,13 @@ export function getRealmRecommendations(tt) {
 
   const nextSlug = String(realms[nextCg]?.id || '').toLowerCase();
   const nextWords = nextRealmName.toLowerCase();
+  const dotRealmOf = (it) => Number(it?.dot_pha?.canh_gioi ?? it?.dot_pha);
+  const cultRealmOf = (it) => Number(it?.tu_luyen?.canh_gioi);
   let pills = allItems.filter((it) => {
     if (!it) return false;
-    if (Number(it.dot_pha) === nextCg) return true;
+    const dotRealm = dotRealmOf(it);
+    const cultRealm = cultRealmOf(it);
+    if (dotRealm === nextCg || cultRealm === nextCg) return true;
     const isDan = it.loai === 'dan_duoc' || /đan|hoàn|lộ|dịch/i.test(it.ten || '');
     if (!isDan) return false;
     const hay = `${it.id || ''} ${it.ten || ''} ${it.mo_ta || ''}`.toLowerCase();
@@ -559,7 +563,13 @@ export function getRealmRecommendations(tt) {
   });
   if (!pills.length) {
     pills = allItems
-      .filter((it) => it && it.loai === 'dan_duoc' && (Number(it.canh_gioi) === cg || Number(it.canh_gioi) === nextCg))
+      .filter((it) => {
+        if (!it || it.loai !== 'dan_duoc') return false;
+        const dotRealm = dotRealmOf(it);
+        const cultRealm = cultRealmOf(it);
+        if (dotRealm === nextCg || cultRealm === nextCg) return true;
+        return !Number.isFinite(dotRealm) && !Number.isFinite(cultRealm) && Number(it.canh_gioi) === nextCg;
+      })
       .sort((a, b) => (Number(b.pham_cap) || 0) - (Number(a.pham_cap) || 0) || (Number(b.gia) || 0) - (Number(a.gia) || 0));
   }
   const pillCards = pills.slice(0, 5).map((it) => ({

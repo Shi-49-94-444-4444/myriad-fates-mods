@@ -88,11 +88,19 @@ export async function downloadSessionLog() {
       storageEstimate,
     },
   };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+  const json = JSON.stringify(data, null, 2);
+  const filename = `qlth-session-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+  if (typeof window !== 'undefined' && typeof window.tuTienDesktop?.writeLog === 'function') {
+    try {
+      const r = await window.tuTienDesktop.writeLog(filename, json);
+      if (r?.ok) return { ok: true, msg: `Đã ghi log phiên tại ${r.path}` };
+    } catch {}
+  }
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `qlth-session-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+  a.download = filename;
   document.body.append(a);
   a.click();
   a.remove();
