@@ -13,6 +13,10 @@ html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)),
 html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)),
 html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) {
   color: #f8f8f2 !important;
+  background: #282a36 !important;
+  border-color: #bd93f9 !important;
+  border-left-color: #bd93f9 !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.72) !important;
 }
 html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #282a36 !important; }
 html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #121c1d !important; }
@@ -26,7 +30,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st),
 html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st),
 html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
-  color: #ff6b6b !important;
+  color: #ff79c6 !important;
 }
 html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b),
 html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b),
@@ -50,6 +54,14 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   grid-template-columns: minmax(6.5em, 0.55fr) minmax(0, 1.45fr) !important;
   align-items: start !important;
   gap: 6px !important;
+}
+:root:root .ui-the-vat .bnv-tt-bang dt {
+  max-width: 9em !important;
+  text-align: left !important;
+}
+:root:root .ui-the-vat .bnv-tt-bang dd {
+  text-align: right !important;
+  justify-self: stretch !important;
 }
 :root:root .ui-the-vat .bnv-tt-bang dt,
 :root:root .ui-the-vat .bnv-tt-bang dd {
