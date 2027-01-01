@@ -1,13 +1,11 @@
 const __subModQueue = [];
 // Vạn Kiếp Cẩm Nang — Sổ tay tra nhanh ngoại tuyến + Máy tính % Đột phá & Luyện chế 4 nghề (không khóa Tỉ thí)
-import { WIKI_CATS } from './lib/wiki_data.js';
 import {
   MOD_ID,
   loadAlertCfg,
   saveAlertCfg,
   collectAlerts,
   buildPersonalBrief,
-  QUICK_SHEETS,
 } from './lib/advisor.js';
 import {
   CRAFT_PROFS,
@@ -18,9 +16,9 @@ import {
   calcFamiliarRitualView,
   calcFireAndFamiliarView,
 } from './lib/calculators.js';
+import { getRealmRecommendations } from '../../lib/do_giam.js';
 
 let alertCfg = loadAlertCfg();
-let pendingArticleId = null;
 let pendingTab = null;
 
 const KEY_UI_PREFS = `mod:${MOD_ID}:ui_prefs`;
@@ -197,7 +195,6 @@ __subModQueue.push({
         return;
       }
       pendingTab = tabId;
-      pendingArticleId = articleId;
       try { activeModal?.close?.(); } catch {}
       const h = mod.ui.kit.modal({
         title: 'Vạn Kiếp Cẩm Nang',
@@ -254,7 +251,7 @@ __subModQueue.push({
           btn.type = 'button';
           btn.className = 'btn-act btn-flat btn-xs vkcn-inline-btn';
           btn.textContent = 'Cẩm nang';
-          btn.onclick = () => openHandbook('tra_nhanh', top.article || null);
+          btn.onclick = () => openHandbook('tinh_pct');
           bar.append(txt, btn);
           el.append(bar);
         };
@@ -264,7 +261,6 @@ __subModQueue.push({
     });
 
     // Gắn nút mở nhanh ngay trên màn Luyện chế, Đột phá, Dị hỏa, Ngự linh (chỉ đọc DOM, không mod.patch)
-    attachContextualObserver(tt, openHandbook);
   },
 });
 
@@ -444,7 +440,7 @@ function mountHandbookPanel(el, tt) {
   root.className = 'vkcn-root';
   el.append(root);
 
-  let activeTab = pendingTab || (pendingArticleId ? 'tra_nhanh' : uiPrefs.activeTab || 'kiep_nay');
+  let activeTab = pendingTab || uiPrefs.activeTab || 'kiep_nay';
   pendingTab = null;
 
   const render = () => {
@@ -457,11 +453,9 @@ function mountHandbookPanel(el, tt) {
     const doGiamTab = extraTabs.find((t) => t.id === 'do_giam');
     const otherExtraTabs = extraTabs.filter((t) => t.id !== 'do_giam');
     const allTabs = [
-      { id: 'kiep_nay', title: 'Kiếp này', mount: (b) => renderKiepNay(b, tt, (aid) => { pendingArticleId = aid; activeTab = 'tra_nhanh'; uiPrefs.activeTab = 'tra_nhanh'; saveUiPrefs(); render(); }) },
+      { id: 'kiep_nay', title: 'Kiếp này', mount: (b) => renderKiepNay(b, tt) },
       ...(doGiamTab ? [doGiamTab] : []),
       { id: 'tinh_pct', title: 'Tính %', mount: (b) => renderTinhPct(b, tt) },
-      { id: 'tra_nhanh', title: 'Tra nhanh', mount: (b) => renderTraNhanh(b, tt) },
-      { id: 'bang_meo', title: 'Bảng mẹo', mount: (b) => renderBangMeo(b, tt) },
       ...otherExtraTabs,
     ];
     if (!allTabs.some((t) => t.id === activeTab)) activeTab = 'kiep_nay';
@@ -486,13 +480,18 @@ function mountHandbookPanel(el, tt) {
 // =========================================================================
 // TAB 1: LỘ TRÌNH KIẾP NÀY & NHẮC HỚ
 // =========================================================================
-function renderKiepNay(box, tt, openArticle) {
+function renderKiepNay(box, tt) {
   const kit = tt.ui.kit;
   const wrap = document.createElement('div');
   wrap.className = 'vkcn-root';
   box.append(wrap);
 
   const brief = buildPersonalBrief(tt);
+  const runtimeRec = getRealmRecommendations(tt);
+  const runtimeSteps = runtimeRec.sections.flatMap((s) => [
+    ...(s.items || []).map((x) => `${x.name}: ${x.note || ''}`),
+    ...(s.tips || []).map((x) => `${x.name}: ${x.note || ''}`),
+  ]).filter((x) => x && !x.endsWith(': '));
   if (!brief) {
     wrap.append(kit.empty({ text: 'Vào một kiếp để xem gợi ý lộ trình và các lưu ý cho nhân vật hiện tại.' }));
   } else {
@@ -503,9 +502,9 @@ function renderKiepNay(box, tt, openArticle) {
       kit.row({ label: 'Linh căn', value: `${brief.linhCan} · ${brief.heText}` }),
       kit.row({ label: 'Thể chất', value: brief.theChat }),
       kit.text({ text: `Hướng chơi hợp hệ: ${brief.buildHint}`, size: 'sm', block: true }),
-      kit.text({ text: `Trọng tâm ${brief.canhGioi}: ${brief.roadmap.mucTieu}`, bold: true, size: 'sm', block: true }),
+      kit.text({ text: `Trọng tâm ${runtimeRec.realmName}: ${runtimeRec.nextRealmName ? `chuẩn bị tiến ${runtimeRec.nextRealmName}` : brief.roadmap.mucTieu}`, bold: true, size: 'sm', block: true }),
     );
-    for (const line of brief.roadmap.viecNenLam) {
+    for (const line of (runtimeSteps.length ? runtimeSteps : brief.roadmap.viecNenLam)) {
       const p = document.createElement('div');
       p.className = 'vkcn-p';
       p.textContent = `• ${line}`;
@@ -531,14 +530,6 @@ function renderKiepNay(box, tt, openArticle) {
         const t = document.createElement('span');
         t.textContent = a.title;
         hd.append(t);
-        if (a.article) {
-          const lnk = document.createElement('button');
-          lnk.type = 'button';
-          lnk.className = 'btn-act btn-flat btn-xs vkcn-inline-btn';
-          lnk.textContent = 'Xem bài';
-          lnk.onclick = () => openArticle(a.article);
-          hd.append(lnk);
-        }
         const body = document.createElement('div');
         body.textContent = a.text;
         div.append(hd, body);

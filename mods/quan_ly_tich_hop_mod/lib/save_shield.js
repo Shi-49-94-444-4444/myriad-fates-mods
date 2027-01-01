@@ -4,6 +4,8 @@ const KEY_BACKUPS = 'mod:quan_ly_tich_hop_mod:save_backups';
 const MAX_LOCAL_BACKUPS = 3;
 
 export const capturedErrors = [];
+export const capturedLongTasks = [];
+const SESSION_STARTED_AT = new Date().toISOString();
 
 export function installErrorCapture() {
   if (typeof window === 'undefined' || window.__qlthErrHooked) return;
@@ -34,6 +36,68 @@ export function installErrorCapture() {
     const r = ev.reason;
     record('Promise', r?.message || String(r), r?.stack || '');
   });
+  if (typeof PerformanceObserver !== 'undefined') {
+    try {
+      const po = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          capturedLongTasks.unshift({
+            at: new Date().toISOString(),
+            durationMs: Math.round(entry.duration * 10) / 10,
+            startTimeMs: Math.round(entry.startTime * 10) / 10,
+            name: entry.name || 'longtask',
+          });
+        }
+        if (capturedLongTasks.length > 100) capturedLongTasks.length = 100;
+      });
+      po.observe({ entryTypes: ['longtask'] });
+    } catch {}
+  }
+  const originalConsoleError = console.error;
+  console.error = (...args) => {
+    const msg = args.map((x) => {
+      if (x instanceof Error) return x.message;
+      if (typeof x === 'string') return x;
+      try { return JSON.stringify(x); } catch { return String(x); }
+    }).join(' ');
+    record('Console', msg, new Error().stack || '');
+    originalConsoleError.apply(console, args);
+  };
+}
+
+export async function downloadSessionLog() {
+  let storageEstimate = null;
+  try {
+    if (navigator?.storage?.estimate) storageEstimate = await navigator.storage.estimate();
+  } catch {}
+  const data = {
+    sessionStartedAt: SESSION_STARTED_AT,
+    exportedAt: new Date().toISOString(),
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+    errors: [...capturedErrors],
+    longTasks: [...capturedLongTasks],
+    metrics: {
+      domNodes: typeof document !== 'undefined' ? document.querySelectorAll('*').length : 0,
+      styleSheets: typeof document !== 'undefined' ? document.styleSheets.length : 0,
+      memory: typeof performance !== 'undefined' && performance.memory
+        ? {
+            usedJSHeapSize: performance.memory.usedJSHeapSize,
+            totalJSHeapSize: performance.memory.totalJSHeapSize,
+            jsHeapSizeLimit: performance.memory.jsHeapSizeLimit,
+          }
+        : null,
+      storageEstimate,
+    },
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `qlth-session-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { ok: true, msg: `Đã tải log phiên (${capturedErrors.length} lỗi, ${capturedLongTasks.length} long task).` };
 }
 
 /**

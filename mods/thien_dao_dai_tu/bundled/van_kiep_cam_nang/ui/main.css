@@ -251,7 +251,8 @@
 }
 .vkcn-root .ui-tabs {
   flex-wrap: wrap !important;
-  overflow-x: visible !important;
+  overflow-x: clip !important;
+  max-width: 100%;
   row-gap: 4px;
 }
 

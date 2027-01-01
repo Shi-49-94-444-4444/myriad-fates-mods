@@ -1,8 +1,8 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.12
+version: 1.0.13
 api_version: 1
-game_version: "0.3.6a"
+game_version: "0.3.7a"
 author: Shi
 devices: [desktop, mobile]
 description: |
@@ -10,7 +10,7 @@ description: |
 options:
   - key: dark_theme
     label: Giao diện màu (Sáng / Tối)
-    hint: Chọn Sáng gốc (tắt luôn da-sac tối của Đồng Tu) hoặc bảng màu tối đồng bộ (có Dracula, tự nâng tương phản đồ quý).
+    hint: Chọn Sáng gốc hoặc Dạ Sắc Mực Đêm / Huyền Ngọc Tối / Dracula.
     type: choice
     default: "off"
     choices:
@@ -21,66 +21,21 @@ options:
       - { value: "keep_external", label: "Theo mod ngoài" }
   - key: map_mode
     label: Bảo vệ màu bản đồ Sơn Hà Đồ
-    hint: Giữ nguyên 100% màu thủy mặc của Sơn Hà Đồ hoặc làm dịu mắt nhẹ, tự gỡ bộ lọc phá màu của Đồng Tu.
+    hint: Giữ màu Sơn Hà Đồ 100% hoặc làm dịu mắt nhẹ.
     type: choice
     default: "son_ha_original"
     choices:
       - { value: "son_ha_original", label: "Giữ màu Sơn Hà Đồ 100%" }
       - { value: "soft_dim", label: "Dịu mắt 88%" }
       - { value: "night_tint", label: "Đêm dịu 76%" }
-  - key: disable_qcbh_char_ui
-    label: Ẩn giao diện Nhân vật của QCBH (dùng khung Nhân vật gốc)
-    hint: Tắt riêng cuộn giấy Nhân vật cồng kềnh của QCBH để chuyển về khung phẳng gọn nhẹ, vẫn giữ mọi tính năng khác của QCBH.
-    type: bool
-    default: false
-  - key: compact_one_page_stats
-    label: Thu gọn thẻ Thuộc tính vừa 1 trang (hết cuộn dọc)
-    hint: Giảm khoảng thừa và chiều cao biểu đồ Radar ở màn Thuộc tính để xem trọn chỉ số trong 1 trang duy nhất.
-    type: bool
-    default: true
-  - key: block_qcbh_portraits
-    label: Ẩn art nhân vật QCBH & xóa cột trống bên trái
-    hint: Giữ nền cuộn giấy đẹp của QCBH nhưng tắt toàn bộ lập hội QCBH, mở rộng nội dung full khung và trả lại ảnh Chân Dung NPC / Họa Đồ Giám ở Nhân mạch.
-    type: bool
-    default: true
-  - key: hide_dong_tu_nav
-    label: Ẩn thanh nổi Đồng Tu trên HUD
-    hint: Ẩn thanh đen Vào Đồng Tu / Tổ đội / BXH hay che Hộp tin và Động phủ LH; khi cần có thể bật lại trong bảng Quản lý.
-    type: bool
-    default: true
   - key: enable_prestige_badges
     label: Huy hiệu lưu quang Main & NPC
-    hint: Gắn huy hiệu cảnh giới và danh hiệu lưu quang cho cả Nhân vật chính (đầu thẻ Nhân vật) lẫn thẻ NPC.
+    hint: Hiển thị huy hiệu cảnh giới và danh hiệu lưu quang.
     type: bool
     default: true
   - key: animate_prestige_badges
-    label: Hiệu ứng ánh sáng lướt trên huy hiệu
-    hint: Tắt nếu muốn huy hiệu tĩnh tối giản hoặc tiết kiệm tối đa GPU.
-    type: bool
-    default: true
-  - key: fix_qcbh_avatar
-    label: Vá khung avatar QCBH & căn giữa
-    hint: Giữ nền UI/UX đẹp của Quỷ Cốc Dị Dung và tự căn giữa phần đầu thẻ Nhân vật khi ảnh đại diện bị ẩn hoặc lỗi.
-    type: bool
-    default: true
-  - key: disable_qcbh_blur
-    label: Tắt lớp mờ nền nặng của QCBH
-    hint: Bỏ backdrop-filter blur(5px) để giảm tác vụ làm mờ khi mở tủ đồ hoặc kinh mạch.
-    type: bool
-    default: true
-  - key: block_dong_tu_vn_map
-    label: Chặn đổi bản đồ Nam Việt của Đồng Tu
-    hint: Giữ bản đồ chuẩn (ưu tiên Sơn Hà Đồ), vẫn giữ phòng Đồng Tu và Bảng xếp hạng.
-    type: bool
-    default: true
-  - key: hide_duplicate_assistants
-    label: Ẩn nút trợ lý nổi trùng lặp
-    hint: Dọn bớt nút nổi thừa khi cài song song Đồng Tu, Trợ Lý Mèo và Độc Hành.
-    type: bool
-    default: true
-  - key: stabilize_doc_hanh
-    label: Ổn định lớp phủ Độc Hành (giữ Sáng Tạo Công Pháp)
-    hint: Khóa thứ tự z-index cho thông báo và ngọc giản của Độc Hành để không đè hộp thoại game.
+    label: Hiệu ứng ánh sáng huy hiệu
+    hint: Bật/tắt hiệu ứng ánh sáng chuyển động trên huy hiệu.
     type: bool
     default: true
 script: main.js

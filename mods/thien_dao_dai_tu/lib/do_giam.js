@@ -514,6 +514,96 @@ export function getDoGiamMeta(tt) {
   };
 }
 
+/**
+ * Gợi ý theo đúng cảnh giới hiện tại, dùng runtime content registry.
+ */
+export function getRealmRecommendations(tt) {
+  const run = tt?.state?.()?.run;
+  const nv = run?.nhanVat;
+  if (!nv) return { realmIndex: 0, realmName: 'Phàm Nhân', sections: [] };
+
+  const realms = getDynamicRealms(tt);
+  const cg = Math.max(0, Number(nv.canhGioi) || 0);
+  const nextCg = Math.min(realms.length - 1, cg + 1);
+  const realmName = realms[cg]?.ten || realmNameOf(tt, cg);
+  const nextRealmName = realms[nextCg]?.ten || '';
+  const bag = nv.tuiDo || {};
+  const allItems = [...(tt.content?.items?.values?.() || [])];
+  const KIND_VI = {
+    cong_phap: 'Công pháp',
+    phap_khi: 'Pháp khí',
+    tru_vat: 'Trữ vật',
+    phuong_tien: 'Phương tiện',
+    dung_cu: 'Dụng cụ',
+    dan_duoc: 'Đan dược',
+    phu_luc: 'Phù lục',
+    nguyen_lieu: 'Nguyên liệu',
+  };
+
+  const nextSlug = String(realms[nextCg]?.id || '').toLowerCase();
+  const nextWords = nextRealmName.toLowerCase();
+  let pills = allItems.filter((it) => {
+    if (!it) return false;
+    if (Number(it.dot_pha) === nextCg) return true;
+    const isDan = it.loai === 'dan_duoc' || /đan|hoàn|lộ|dịch/i.test(it.ten || '');
+    if (!isDan) return false;
+    const hay = `${it.id || ''} ${it.ten || ''} ${it.mo_ta || ''}`.toLowerCase();
+    if (hay.includes('đột phá') && (Number(it.canh_gioi) === cg || Number(it.canh_gioi) === nextCg)) return true;
+    if (nextSlug && hay.includes(nextSlug)) return true;
+    if (nextWords && nextWords.length >= 4 && hay.includes(nextWords)) return true;
+    if (nextCg === 3 && /kết\s*kim\s*đan|ngưng\s*kim|kết\s*đan/i.test(hay)) return true;
+    if (nextCg === 2 && /trúc\s*cơ\s*đan/i.test(hay)) return true;
+    if (nextCg === 4 && /nguyên\s*anh|hóa\s*anh|ngưng\s*anh/i.test(hay)) return true;
+    if (nextCg === 5 && /hóa\s*thần|phá\s*cảnh|thần\s*linh/i.test(hay)) return true;
+    return false;
+  });
+  if (!pills.length) {
+    pills = allItems
+      .filter((it) => it && it.loai === 'dan_duoc' && (Number(it.canh_gioi) === cg || Number(it.canh_gioi) === nextCg))
+      .sort((a, b) => (Number(b.pham_cap) || 0) - (Number(a.pham_cap) || 0) || (Number(b.gia) || 0) - (Number(a.gia) || 0));
+  }
+  const pillCards = pills.slice(0, 5).map((it) => ({
+    itemId: it.id,
+    name: it.ten || it.id,
+    owned: (Number(bag[it.id]) || 0) > 0,
+    note: (Number(bag[it.id]) || 0) > 0 ? `Đã có ×${bag[it.id]}` : `Chưa có · hỗ trợ tiến cảnh ${nextRealmName}`,
+  }));
+
+  const topGear = allItems
+    .filter((it) => it && Number(it.canh_gioi) === cg && ['cong_phap', 'phap_khi', 'tru_vat', 'phuong_tien', 'dung_cu'].includes(it.loai))
+    .sort((a, b) => (Number(b.pham_cap) || 0) - (Number(a.pham_cap) || 0) || (Number(b.gia) || 0) - (Number(a.gia) || 0))
+    .slice(0, 6)
+    .map((it) => ({
+      itemId: it.id,
+      name: it.ten || it.id,
+      owned: (Number(bag[it.id]) || 0) > 0,
+      note: `${KIND_VI[it.loai] || it.loai} · Phẩm ${it.pham_cap || 1}${(Number(bag[it.id]) || 0) > 0 ? ' (đã có)' : ''}`,
+    }));
+
+  const dongPhuTips = [];
+  if (cg <= 1) {
+    dongPhuTips.push({ name: 'Lập Động phủ cạnh Linh mạch cấp 1–2', note: 'Trồng linh dược chủ liệu cho Trúc Cơ Đan ngay từ Luyện Khí.' });
+    dongPhuTips.push({ name: 'Mở Kho & đặt Trận pháp phòng hộ cơ bản', note: 'Tránh bị cướp và tiết kiệm ô túi đồ.' });
+  } else if (cg <= 3) {
+    dongPhuTips.push({ name: 'Khai Ao Linh Ngư & Chuồng Linh Cầm', note: 'Nuôi giống cá hiếm / linh cầm sinh sản thụ động mỗi năm.' });
+    dongPhuTips.push({ name: 'Nâng cấp Lò Đan / Lò Khí tại Động phủ', note: 'Luyện đan đột phá Kết Đan / Nguyên Anh đỡ tốn phí thuê lò.' });
+  } else {
+    dongPhuTips.push({ name: 'Chuyển phủ về Linh mạch cao cấp + Truyền Tống Trận', note: 'Rút ngắn thời gian di chuyển liên quốc gia khi đi săn & buôn.' });
+    dongPhuTips.push({ name: 'Tích lũy Động Phủ Luân Hồi & cất đồ Khắc Ấn', note: 'Mở rộng kho Luân Hồi và lưu Bản Mệnh Pháp Bảo chuẩn bị cho kiếp sau.' });
+  }
+
+  return {
+    realmIndex: cg,
+    realmName,
+    nextRealmName,
+    sections: [
+      { id: 'breakthrough', title: `Đan đột phá & tu luyện (${nextRealmName || realmName})`, items: pillCards },
+      { id: 'gear', title: `Đồ & Công pháp đầu bảng bậc ${realmName}`, items: topGear },
+      { id: 'dong_phu', title: `Bố trí Động phủ tối ưu cho ${realmName}`, tips: dongPhuTips },
+    ],
+  };
+}
+
 export function buildDoGiamEntries(
   tt,
   { onlyRelics = false, realmFilter = -1, kindFilter = 'all', onlyMod = false, query = '', onlyMissing = false } = {},

@@ -25,7 +25,19 @@ export function loadQlthPrefs() {
   try {
     if (typeof localStorage === 'undefined') return { ...DEFAULT_QLTH_PREFS };
     const raw = JSON.parse(localStorage.getItem(KEY_QLTH_PREFS) || 'null');
-    return raw && typeof raw === 'object' ? { ...DEFAULT_QLTH_PREFS, ...raw } : { ...DEFAULT_QLTH_PREFS };
+    const merged = raw && typeof raw === 'object' ? { ...DEFAULT_QLTH_PREFS, ...raw } : { ...DEFAULT_QLTH_PREFS };
+    for (const key of [
+      'disableQcbhCharUi',
+      'compactOnePageStats',
+      'fixQcbhAvatar',
+      'disableQcbhBlur',
+      'blockQcbhPortraits',
+      'blockDongTuVnMap',
+      'hideDongTuNav',
+      'hideDuplicateAssistants',
+      'stabilizeDocHanh',
+    ]) merged[key] = false;
+    return merged;
   } catch {
     return { ...DEFAULT_QLTH_PREFS };
   }
@@ -431,38 +443,6 @@ html.qc-ao .qlth-upd-sw-wrap {
   box-shadow: none !important;
   padding: 2px 0 !important;
 }
-/* Sửa triệt để lỗi chữ số trắng chìm vô hình trong tooltip khi rê chuột ở chế độ Sáng (QCBH đổi nền tooltip sang giấy sáng nhưng .so-ti/.so-dam vẫn là #fff) */
-.ui-hover-tip:not(:has(.ui-the-vat)) {
-  background: #faf5e8 !important;
-  color: #2b2b2b !important;
-  border: 1px solid rgba(43, 43, 43, 0.34) !important;
-  border-left: 3.5px solid #7a1f1a !important;
-  box-shadow: 0 4px 16px rgba(43, 43, 43, 0.22) !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu) {
-  color: #7a1f1a !important;
-  font-weight: 700 !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
-  color: #9b1c1c !important;
-  font-weight: 600 !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) .so-kh,
-.ui-hover-tip:not(:has(.ui-the-vat)) .linh-thach b {
-  color: #166534 !important;
-  font-weight: 700 !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) .so-ll {
-  color: #1d4ed8 !important;
-  font-weight: 700 !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt) {
-  color: #92400e !important;
-  font-weight: 700 !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) .ten-vat {
-  filter: none !important;
-}
 ${mapFilterCss}
 `.trim();
   }
@@ -537,7 +517,7 @@ ${mapFilterCss}
   --pham-7: ${p7} !important;
   --pham-8: ${p8} !important;
 }
-.hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade, .ui-trade-detail, .ui-hover-tip,
+.hud-khung, .ui-modal, .ui-modal.mod-kit-modal, .bnv, .ui-trade, .ui-trade-detail,
 .sth-card, .kmsl-card, .tddt-card, .qlth-card {
   background-color: ${paper} !important;
   color: ${ink} !important;
@@ -976,31 +956,6 @@ html .btn-danger:hover:not(:disabled) {
 .kalv-stat-num.tier-linh { color: ${greenPos} !important; }
 .kalv-stat-num.tier-dao { color: ${warnCol} !important; }
 .kalv-stat-num.tier-thai_co { color: ${p6} !important; }
-/* Tooltip khi rê chuột ở chế độ Tối luôn nổi rõ cả chữ thường lẫn con số (.so-ti/.so-dam/.so-kh/.so-ll) */
-.ui-hover-tip:not(:has(.ui-the-vat)) {
-  background: ${surface} !important;
-  color: ${ink} !important;
-  border: 1px solid ${line} !important;
-  border-left: 3.5px solid ${accent} !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5) !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu) {
-  color: #ffffff !important;
-  font-weight: 700 !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
-  color: ${errCol} !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) .so-kh,
-.ui-hover-tip:not(:has(.ui-the-vat)) .linh-thach b {
-  color: ${greenPos} !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) .so-ll {
-  color: ${p3} !important;
-}
-.ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt) {
-  color: ${warnCol} !important;
-}
 ${mapFilterCss}
 `.trim();
 }

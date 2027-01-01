@@ -36,6 +36,7 @@ import {
   createLocalSaveBackup,
   restoreLocalSaveBackup,
   downloadBackupFile,
+  downloadSessionLog,
   repairCurrentSaveForUpdates,
 } from './lib/save_shield.js';
 
@@ -186,6 +187,9 @@ function applyAllThemeAndCompat(prefs, tt) {
   const compatCss = buildCompatCss(prefs);
   applyDynamicStyleTag('qlth-dark-style', darkCss);
   applyDynamicStyleTag('qlth-compat-style', compatCss);
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.qlthTheme = prefs.darkTheme || 'off';
+  }
 
   // Khi người chơi chọn "Sáng gốc", gỡ sạch biến inline da-sac của Đồng Tu trên :root (kể cả các biến *-rgb)
   if (prefs.darkTheme === 'off' && typeof document !== 'undefined') {
@@ -468,7 +472,6 @@ function makeToggleRow(label, desc, checked, onChange) {
             onChange: (id) => { activeTab = id; },
             tabs: [
               { id: 'dark', title: 'Giao diện & Sơn Hà Đồ', mount: (b) => renderDarkTab(b) },
-              { id: 'compat', title: 'Xung Đột & Thứ Tự', mount: (b) => renderCompatTab(b) },
               { id: 'badges', title: 'Huy Hiệu Lưu Quang', mount: (b) => renderBadgesTab(b) },
               { id: 'shield', title: 'Lỗi & Backup', mount: (b) => renderShieldTab(b) },
             ],
@@ -527,33 +530,6 @@ function makeToggleRow(label, desc, checked, onChange) {
       };
 
       const renderCompatTab = (box) => {
-        const card = document.createElement('div');
-        card.className = 'qlth-card';
-        const h1 = document.createElement('div');
-        h1.className = 'qlth-section-h';
-        h1.textContent = 'Vá xung đột trực tiếp (giữ nguyên mod ngoài để chúng tự cập nhật)';
-        card.append(
-          h1,
-          makeToggleRow('Ẩn giao diện Nhân vật của QCBH (dùng khung Nhân vật gốc)', 'Tắt riêng khung cuộn giấy cồng kềnh của QCBH ở màn Nhân vật và chuyển cột tab sang hàng ngang gọn nhẹ; vẫn giữ nguyên mọi tính năng khác của QCBH.', prefs.disableQcbhCharUi, (on) => setPref({ disableQcbhCharUi: on })),
-          makeToggleRow('Thu gọn Thuộc tính vừa 1 trang (hết cuộn dọc)', 'Tối ưu khoảng cách dòng và biểu đồ Radar ở thẻ Thuộc tính để nhìn trọn bộ chỉ số trên 1 màn hình không cần lăn chuột.', prefs.compactOnePageStats, (on) => setPref({ compactOnePageStats: on })),
-          makeToggleRow('Ẩn art nhân vật QCBH & xóa cột trống bên trái', 'Giữ nền cuộn giấy của QCBH nhưng tắt toàn bộ lập hội QCBH ở màn Nhân vật, Nhân mạch và thẻ NPC, mở rộng nội dung full khung và trả lại ảnh Chân Dung NPC / Họa Đồ Giám.', prefs.blockQcbhPortraits, (on) => setPref({ blockQcbhPortraits: on, fixQcbhAvatar: on })),
-          makeToggleRow('Tắt hiệu ứng mờ nền nặng của QCBH', 'Gỡ backdrop-filter: blur(5px) trên màn Nhân vật để giảm tác vụ làm mờ khi mở tủ đồ/kinh mạch.', prefs.disableQcbhBlur, (on) => setPref({ disableQcbhBlur: on })),
-          makeToggleRow('Ẩn thanh nổi Đồng Tu (Vào Đồng Tu · Tổ đội · BXH)', 'Ẩn thanh đen dài của Đồng Tu hay che nút Hộp tin / Động phủ LH. Khi nào cần mở Đồng Tu chỉ cần tắt mục này hoặc bấm nút bên dưới.', prefs.hideDongTuNav, (on) => setPref({ hideDongTuNav: on })),
-          makeToggleRow('Chặn đổi bản đồ Nam Việt của Đồng Tu', 'Giữ tên địa danh và bản đồ chuẩn (ưu tiên Sơn Hà Đồ), vẫn giữ phòng Đồng Tu & Bảng xếp hạng.', prefs.blockDongTuVnMap, (on) => setPref({ blockDongTuVnMap: on })),
-          makeToggleRow('Gom gọn nút trợ lý nổi trùng lặp', 'Ẩn các nút nổi thừa khi cài chung Đồng Tu, Trợ Lý Mèo và Độc Hành.', prefs.hideDuplicateAssistants, (on) => setPref({ hideDuplicateAssistants: on })),
-          makeToggleRow('Ổn định lớp phủ Độc Hành (giữ Sáng Tạo Công Pháp)', 'Khóa thứ tự tầng z-index của thông báo và bảng Độc Hành để không che hộp thoại khác.', prefs.stabilizeDocHanh, (on) => setPref({ stabilizeDocHanh: on })),
-        );
-        const dtActionRow = document.createElement('div');
-        dtActionRow.className = 'qlth-row';
-        dtActionRow.append(
-          makeNativeBtn(prefs.hideDongTuNav ? 'Hiện tạm thanh Đồng Tu' : 'Ẩn lại thanh Đồng Tu', () => {
-            setPref({ hideDongTuNav: !prefs.hideDongTuNav });
-            render();
-          }),
-        );
-        card.append(dtActionRow);
-        box.append(card);
-
         const ordCard = document.createElement('div');
         ordCard.className = 'qlth-card';
         const ohRow = document.createElement('div');
@@ -730,6 +706,9 @@ function makeToggleRow(label, desc, checked, onChange) {
         eh.className = 'qlth-section-h';
         eh.textContent = `Nhật ký bắt lỗi trực tiếp (${capturedErrors.length})`;
         errCard.append(eh);
+        errCard.append(makeNativeBtn('Tải log phiên (.json)', () => {
+          void downloadSessionLog().then((r) => ttApi.ui?.toast?.(r.msg));
+        }, { kind: 'primary' }));
         if (!capturedErrors.length) {
           const ok = document.createElement('div');
           ok.className = 'qlth-ok-line';

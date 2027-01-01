@@ -1,12 +1,12 @@
 id: thien_dao_dai_tu
 name: Thiên Đạo Đại Tu
-version: 1.0.17
+version: 1.0.18
 api_version: 1
-game_version: "0.3.6a"
+game_version: "0.3.7a"
 author: Shi
 devices: [desktop, mobile]
 description: |
-  Bộ mod hợp nhất toàn diện (bật/tắt từng mô-đun ngay bên dưới hoặc trong thẻ Đại Tu -> Mô-đun): Sổ Thương Hội, Động Phủ Luân Hồi, Đồ Giám, Hộp Tin, Trợ Lý 1-Click, Kinh Mạch dùng engine game hiện tại và nhường luồng khi tìm kiếm, Thiên Cơ, Tạo Hóa Thiên Sinh và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
+  Bộ mod hợp nhất (bật/tắt từng mô-đun): Sổ Thương Hội, Động Phủ Luân Hồi, Đồ Giám, Thiên Cơ, Tạo Hóa Thiên Sinh và Chỉnh Sửa Cảnh Giới Động (tương thích Hồng Trần Tiên).
 options:
   - key: thuong_hoi
     label: Sổ Thương Hội & Nâng cấp Tiệm
@@ -28,34 +28,9 @@ options:
     hint: Tính % đột phá, 4 nghề + khảo hạch, Đồ Giám 34+ kỳ vật từ 2 Wiki và gợi ý tối ưu theo đúng cảnh giới hiện tại.
     type: bool
     default: true
-  - key: su_kien_hop_tin
-    label: Hộp Tin Sự Kiện Bản Đồ
-    hint: Nút Hộp tin có chấm đỏ báo cơ duyên sắp hết hạn, Thế cục, Vô Tự Bia, Cao nhân, kinh mạch tổn và linh thú đủ đồ tiến hóa.
-    type: bool
-    default: true
-  - key: tro_ly_1click
-    label: Trợ Lý Toàn Năng 1-Click
-    hint: Thu hoạch Động phủ / Sơn trang 1 chạm, tối ưu Nghị sự & bổ nhiệm chức vụ Tông môn / Gia tộc 1 chạm.
-    type: bool
-    default: true
-  - key: kinh_mach
-    label: Kinh Mạch Sách Lược & Tự Chiến
-    hint: Tối ưu kinh mạch theo thứ tự ưu tiên #1/#2/#3, dùng phép tính game và nhường luồng khi tìm kiếm; có +1 ô Ngự linh, bộ trận và Tự chiến.
-    type: bool
-    default: true
   - key: thien_co
     label: Thiên Cơ Lựa Chọn
     hint: Xem trước kết quả sự kiện, chú giải khi rê chuột và bảng tỉ lệ % rơi đồ kèm ảnh khi rê vào quái.
-    type: bool
-    default: true
-  - key: tong_mon
-    label: Tông Môn Tổng Quản & Lôi Đài
-    hint: Theo dõi sơn môn, oán khí, vây sơn và Lôi Đài giao hữu thử bộ trận không tốn khí huyết hay thời gian.
-    type: bool
-    default: true
-  - key: gia_toc
-    label: Gia Tộc Hộ Đạo & Biên Niên Sử
-    hint: Theo dõi thọ nguyên thân quyến trên màn Nhân mạch và xuất Biên Niên Sử ra HTML hoặc Markdown.
     type: bool
     default: true
   - key: chinh_sua
@@ -73,27 +48,12 @@ options:
     hint: Công pháp và pháp khí mới nhận có tỉ lệ mang 1 trong 12 dòng Linh Ấn / Đạo Vận / Thái Cổ Ấn (mang qua kiếp được qua Động Phủ Luân Hồi).
     type: bool
     default: true
-  - key: bien_so
-    label: Thiên Đạo Biến Số
-    hint: Chu kỳ Linh Khí luân phiên Phục Tô, Bình Hòa, Mạt Pháp và chế độ Nhất Kiếp Thành Tiên.
-    type: bool
-    default: true
-  - key: dang_tien
-    label: Thái Hư Đăng Tiên (tự nhường Hồng Trần Tiên)
-    hint: Cơ chế đặc quyền cảnh giới 6–8; tự động tắt nếu máy đã cài Hồng Trần Tiên để tránh đè cảnh giới.
-    type: bool
-    default: true
 script: main.js
 styles:
   - ui/main.css
   - bundled/so_thuong_hoi/ui/main.css
-  - bundled/kinh_mach_sach_luoc/ui/main.css
   - bundled/van_kiep_cam_nang/ui/main.css
   - bundled/thien_co_lua_chon/ui/main.css
   - bundled/thien_dao_chinh_sua/ui/main.css
   - bundled/tao_hoa_thien_sinh/ui/main.css
-  - bundled/tong_mon_tong_quan/ui/main.css
-  - bundled/gia_toc_bien_nien/ui/main.css
   - bundled/khac_an_linh_van/ui/main.css
-  - bundled/thien_dao_bien_so/ui/main.css
-  - bundled/thai_hu_dang_tien/ui/main.css

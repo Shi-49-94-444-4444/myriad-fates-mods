@@ -7,20 +7,21 @@ const KEY_CFG = `mod:${MOD_ID}:cfg`;
 export function loadCfg() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY_CFG) || 'null');
+    const migrated = raw?.catOverlayMigration === '2027-01-01';
     return {
       enabled: raw?.enabled !== false,
       showChainHint: raw?.showChainHint !== false,
       showEnemyDropsOnHover: raw?.showEnemyDropsOnHover !== false,
-      autoHideWhenMeoReveal: raw?.autoHideWhenMeoReveal !== false,
+      autoHideWhenMeoReveal: migrated ? raw?.autoHideWhenMeoReveal === true : false,
     };
   } catch {
-    return { enabled: true, showChainHint: true, showEnemyDropsOnHover: true, autoHideWhenMeoReveal: true };
+    return { enabled: true, showChainHint: true, showEnemyDropsOnHover: true, autoHideWhenMeoReveal: false };
   }
 }
 
 export function saveCfg(cfg) {
   try {
-    localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
+    localStorage.setItem(KEY_CFG, JSON.stringify({ ...cfg, catOverlayMigration: '2027-01-01' }));
   } catch {}
 }
 
@@ -103,6 +104,7 @@ const EFFECT_LABELS = {
   nghe_tin: 'Nghe tin',
   keo_be: 'Kéo bè',
   uu_tien: 'Ưu tiên',
+  uu_the: 'Ưu thế',
   heal: 'Chữa trị',
   chi_diem_xong: 'Chỉ điểm xong',
   npc_chet: 'NPC chết',
@@ -278,7 +280,8 @@ function resolveIdName(tt, raw) {
   if (s.startsWith('enemy.')) return tt?.content?.enemies?.get?.(s)?.ten || s;
   if (s.startsWith('npc.')) {
     const npc = tt?.content?.npcs?.get?.(s);
-    return npc?.ten || npc?.name || s;
+    const fallback = tt?.content?.npc?.get?.(s);
+    return npc?.ten || npc?.name || fallback?.ten || fallback?.name || s;
   }
   if (s.startsWith('item.')) return tt?.content?.items?.get?.(s)?.ten || s;
   if (s.startsWith('enc.')) return tt?.content?.encounters?.get?.(s)?.ten || s;
@@ -304,7 +307,10 @@ function formatEffectValue(value, tt = null) {
 
 function describeUnknownEffect(key, value, tt = null) {
   const label = EFFECT_LABELS[key] || key.replace(/_/g, ' ');
-  const val = formatEffectValue(value, tt);
+  let val = formatEffectValue(value, tt);
+  if (key === 'uu_the' && typeof value === 'string') {
+    val = value === 'dich' ? 'Địch' : value === 'ta' ? 'Ta' : val;
+  }
   return val ? `${label}: ${val}` : label;
 }
 

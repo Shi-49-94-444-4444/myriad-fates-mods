@@ -12,15 +12,8 @@ export const DEFAULT_MODULE_PREFS = Object.freeze({
   gian_thuong: true,
   thuong_hoi: true,
   cam_nang_do_giam: true,
-  su_kien_hop_tin: true,
-  tro_ly_1click: true,
   thien_co: true,
-  kinh_mach: true,
-  tong_mon: true,
-  gia_toc: true,
   linh_van: true,
-  bien_so: true,
-  dang_tien: true,
   dong_phu_luan_hoi: true,
 });
 
@@ -28,18 +21,11 @@ export const MODULE_CATALOG = Object.freeze([
   { id: 'thuong_hoi', name: 'Sổ Thương Hội & Tiệm', desc: 'Tra tuyến buôn, nút Thương hội ngay trong Tiệm, chuyển tiệm trong thành, nhãn tránh trùng 6 kho và viền đồ xịn.' },
   { id: 'gian_thuong', name: '4 Chế Độ Gian Thương & Dọn Kho', desc: 'Khóa giá, khóa lượng theo tiệm, trễ hạ giá, nút +10/+100 và bán nhanh từ xa 1 chạm.' },
   { id: 'cam_nang_do_giam', name: 'Vạn Kiếp Cẩm Nang & Đồ Giám', desc: 'Tính % 4 nghề + khảo hạch, Đồ Giám 34+ kỳ vật từ 2 Wiki và gợi ý theo đúng cảnh giới.' },
-  { id: 'su_kien_hop_tin', name: 'Hộp Tin Sự Kiện Bản Đồ', desc: 'Cảnh báo Cơ duyên sắp hết hạn, Thế cục, Vô Tự Bia, Cao nhân, Kẻ thù gần, Kinh mạch tổn và Ngự linh tiến hóa.' },
-  { id: 'tro_ly_1click', name: 'Trợ Lý Toàn Năng 1-Click', desc: 'Thu hoạch Động phủ / Sơn trang 1 chạm, xử lý Nghị sự & bổ nhiệm Tông môn / Gia tộc 1 chạm.' },
   { id: 'dong_phu_luan_hoi', name: 'Động Phủ Luân Hồi', desc: 'Kho, linh điền, ao cá, chuồng chim, Khắc Ấn Linh Vận và Bản Mệnh Pháp Bảo lưu qua mọi kiếp (có Cấm chế đầu kiếp).' },
-  { id: 'kinh_mach', name: 'Kinh Mạch Sách Lược & Tự Chiến', desc: 'Tối ưu kinh mạch theo engine game, thứ tự ưu tiên #1/#2/#3, +1 ô Ngự linh, bộ trận và cài đặt Tự chiến.' },
   { id: 'thien_co', name: 'Thiên Cơ Lựa Chọn', desc: 'Xem trước kết quả lựa chọn, chú giải khi rê chuột và bảng % rơi đồ kèm ảnh khi săn quái.' },
-  { id: 'tong_mon', name: 'Tông Môn Tổng Quản & Lôi Đài', desc: 'Quản lý sơn môn, nhật ký, đối thủ và Lôi Đài giao hữu thử bộ trận.' },
-  { id: 'gia_toc', name: 'Gia Tộc Hộ Đạo & Biên Niên Sử', desc: 'Theo dõi thân quyến, thọ nguyên gia tộc và xuất Biên Niên Sử HTML / Markdown.' },
   { id: 'chinh_sua', name: 'Thiên Đạo Chỉnh Sửa', desc: 'Chỉnh cảnh giới động (hỗ trợ cả Hồng Trần Tiên), chỉ số, thêm vật phẩm, tiện ích vốn tiệm & hàng tiệm.' },
   { id: 'tao_hoa', name: 'Tạo Hóa Thiên Sinh', desc: 'Tùy chỉnh linh căn, thể chất, xuất thân, nghề và chỉ số lúc khởi tạo kiếp mới.' },
   { id: 'linh_van', name: 'Khắc Ấn Linh Vận', desc: '3 tầng Linh Ấn, Đạo Vận, Thái Cổ Ấn có thể cất vào Động Phủ Luân Hồi mang sang kiếp sau.' },
-  { id: 'bien_so', name: 'Thiên Đạo Biến Số', desc: 'Chu kỳ Linh khí Phục Tô / Bình Hòa / Mạt Pháp theo thời đại.' },
-  { id: 'dang_tien', name: 'Thái Hư Đăng Tiên Lục', desc: 'Cảnh giới sau Hóa Thần, Thánh phẩm/Chí Bảo/Đạo Bảo và Mật cảnh (tự nhường cảnh giới nếu cài Hồng Trần Tiên).' },
 ]);
 
 export function normalizeModulePrefs(raw) {

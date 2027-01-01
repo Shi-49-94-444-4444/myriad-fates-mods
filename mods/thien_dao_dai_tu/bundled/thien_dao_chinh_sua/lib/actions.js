@@ -67,7 +67,7 @@ export function installBoot(tt, mod) {
         return goc(nv, content);
       }
       return computeBagParts(nv, content, cfg).total;
-    }, bagApi ? { expect: '1cd7ab22' } : undefined);
+    }, bagApi ? { expect: '10c3428c' } : undefined);
 
     mod.patch(bagPath, bagApi ? 'bagZones' : 'vungTui', (goc) => (nv, content) => {
       const cfg = runtime.cfg;
@@ -83,7 +83,7 @@ export function installBoot(tt, mod) {
       if (nv?.trangBi?.tru_vat && p.ringSlots > 0) push(nv.trangBi.tru_vat, p.ringSlots);
       if (nv?.trangBi?.phuong_tien && p.vehSlots > 0) push(nv.trangBi.phuong_tien, p.vehSlots);
       return list;
-    }, bagApi ? { expect: 'befbe7fc' } : undefined);
+    }, bagApi ? { expect: 'd1853b1e' } : undefined);
   } catch (e) {
     mod.log('Không patch được sucChua/vungTui:', e?.message);
   }
@@ -98,7 +98,7 @@ export function installBoot(tt, mod) {
     { expect: '92380fe7' });
     mod.patch('core/character/character', 'drugUseFactor', (goc) => (...args) =>
       runtime.cfg.noDrugResist ? 1 : goc(...args),
-    { expect: 'db871ebe' });
+    { expect: 'f09e5fcd' });
   } catch {}
 
   // =========================================================================
@@ -210,7 +210,7 @@ export function installBoot(tt, mod) {
         }
       } catch {}
       return res;
-    }, { expect: 'dee80c4c' });
+    }, { expect: 'e46c3641' });
   } catch (e) {
     mod.log('Không patch được tồn kho tiệm:', e?.message);
   }
@@ -220,7 +220,7 @@ export function installBoot(tt, mod) {
     mod.patch('core/encounter/shop/funds', 'shopFundsBase', (goc) => (ctx, slot, enc) => {
       const orig = goc(ctx, slot, enc);
       return scaleShopFundsBase(orig, runtime.cfg.shopFundsMult || 1);
-    }, { expect: '71fcd509' });
+    }, { expect: '3d1741ad' });
   } catch (e) {
     mod.log('Không patch được vốn tiệm:', e?.message);
   }
@@ -243,7 +243,7 @@ export function installBoot(tt, mod) {
       } finally {
         ctx.__tdcsInEffects = Math.max(0, (ctx.__tdcsInEffects || 1) - 1);
       }
-    }, { expect: '3fc22f2a' });
+    }, { expect: '7815aa4a' });
 
     // receiveToBag gọi runItemGain trước khi thêm vật vào túi. Patch đúng điểm này
     // để nhân count trực tiếp, không patch receiveToBag và không xung đột Hồng Trần Tiên.
@@ -265,8 +265,8 @@ export function installBoot(tt, mod) {
         const qty = Math.max(1, Number(outCount) || 1);
         const nextQty = Math.min(999, Math.max(1, Math.round(qty * mult)));
         return [outId, nextQty];
-      }, { expect: '9c496b35' });
-    });
+      });
+    }, { expect: '36b8cf6e' });
   } catch (e) {
     mod.log('Không patch được nhân đồ rơi toàn cục:', e?.message);
   }

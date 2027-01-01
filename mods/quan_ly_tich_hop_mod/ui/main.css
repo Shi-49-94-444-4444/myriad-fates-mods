@@ -8,6 +8,69 @@
   line-height: 1.48;
 }
 
+/* Dark themes: native tooltip stays dark, text stays readable; no global tooltip override. */
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) {
+  color: #f8f8f2 !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #282a36 !important; }
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #121c1d !important; }
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) { background: #16181f !important; }
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-ti, .so-dam, .so-ten, .so-chieu) {
+  color: #f8f8f2 !important;
+  font-weight: 700 !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.chu-do, .ten-noi, .so-st) {
+  color: #ff6b6b !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-kh, .linh-thach b) {
+  color: #50fa7b !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) .so-ll,
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) .so-ll,
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) .so-ll {
+  color: #8be9fd !important;
+}
+html[data-qlth-theme="dracula"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt),
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt),
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-thuan, .so-tt) {
+  color: #f1fa8c !important;
+}
+
+/* Clicked item detail: keep heading and value columns from overlapping. */
+:root:root .ui-the-vat .bnv-tt-bang > div {
+  display: grid !important;
+  grid-template-columns: minmax(6.5em, 0.55fr) minmax(0, 1.45fr) !important;
+  align-items: start !important;
+  gap: 6px !important;
+}
+:root:root .ui-the-vat .bnv-tt-bang dt,
+:root:root .ui-the-vat .bnv-tt-bang dd {
+  min-width: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+:root:root .ui-the-vat .ui-mo-ta-hq {
+  overflow-wrap: anywhere !important;
+}
+:root:root .ui-the-vat .ui-mo-ta-hq-dau {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  gap: 4px 8px !important;
+}
+:root:root .ui-the-vat .ui-mo-ta-hq li {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
 .qlth-card {
   display: flex;
   flex-direction: column;

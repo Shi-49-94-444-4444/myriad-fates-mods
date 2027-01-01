@@ -418,7 +418,7 @@ __subModQueue.push({
           onChange: (on) => { cfg.showChainHint = on; saveCfg(cfg); },
         }),
         kit.toggle({
-          label: 'Tự nhường khi Trợ Lý Mèo đang bật hé lộ',
+          label: 'Nhường khi Trợ Lý Mèo đang bật hé lộ',
           checked: cfg.autoHideWhenMeoReveal,
           onChange: (on) => { cfg.autoHideWhenMeoReveal = on; saveCfg(cfg); },
         }),
@@ -493,7 +493,6 @@ __subModQueue.push({
       id: 'tclc_choice',
       mount(el, ttApi, info) {
         if (!cfg.enabled) return;
-        if (cfg.autoHideWhenMeoReveal && isMeoRevealActive()) return;
         if (typeof info?.index !== 'number') return;
 
         let preview;

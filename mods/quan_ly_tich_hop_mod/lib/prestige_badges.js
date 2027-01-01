@@ -49,9 +49,9 @@ export function buildPrestigeBadges({
   const titlePills = [];
 
   // 1. Huy hiệu Đệ Nhất Ma Tu / Đệ Nhất Chính Đạo / Chí Tôn theo cảnh giới & hạng
-  if (rankPos === 1 && isDemon) {
+  if (realmIndex >= 4 && rankPos === 1 && isDemon) {
     titlePills.push({ text: '☾ Đệ Nhất Ma Tu', variant: 'demon_supreme' });
-  } else if (rankPos === 1 && isRighteous) {
+  } else if (realmIndex >= 4 && rankPos === 1 && isRighteous) {
     titlePills.push({ text: '✦ Đệ Nhất Chính Đạo', variant: 'righteous_supreme' });
   } else if (realmIndex >= 7) {
     titlePills.push({ text: '✦ Tiên Giới Chí Tôn', variant: 'celestial_gold' });
@@ -60,14 +60,12 @@ export function buildPrestigeBadges({
   }
 
   // 2. Huy hiệu Xếp hạng thiên hạ (Hạng X/Y · Nhất Phương Bá Chủ)
-  if (rankPos > 0 && rankTotal > 0) {
+  if (realmIndex > 0 && rankPos > 0 && rankPos <= 30 && rankTotal > 0) {
     const rankTitle = rankPos <= 3
       ? 'Thiên Hạ Cự Đầu'
       : rankPos <= 10
         ? 'Nhất Phương Bá Chủ'
-        : rankPos <= 30
-          ? 'Danh Chấn Nhất Phương'
-          : 'Thiên Kiêu Trỗi Dậy';
+        : 'Danh Chấn Nhất Phương';
     titlePills.push({
       text: `Hạng ${rankPos}/${rankTotal} · ${rankTitle}`,
       variant: rankPos <= 10 ? 'crimson_rank' : 'jade_rank',

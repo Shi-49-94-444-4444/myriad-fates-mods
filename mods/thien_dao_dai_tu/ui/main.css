@@ -446,6 +446,25 @@
   box-sizing: border-box;
 }
 
+/* Giữ chiều cao modal ổn định khi chuyển tab, tránh modal nhô ra/thu vào theo từng tab. */
+.ui-modal.mod-kit-modal:has(.vkcn-root),
+.ui-modal.mod-kit-modal:has(.tdcs-root),
+.ui-modal.mod-kit-modal:has(.thts-root),
+.ui-modal.mod-kit-modal:has(.sth-root) {
+  min-height: min(600px, 78dvh);
+}
+
+/* Side-panel mod cũng giữ chiều cao tối thiểu khi đổi tab để không nhô ra/thu vào. */
+.hud-khung.mod-panel:has(.tddt-root),
+.hud-khung.mod-panel:has(.vkcn-root),
+.hud-khung.mod-panel:has(.tdcs-root),
+.hud-khung.mod-panel:has(.thts-root),
+.hud-khung.mod-panel:has(.sth-root) {
+  min-height: min(560px, 72dvh);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+}
+
 .ui-modal.mod-kit-modal:has(.tddt-root) .ui-modal-body {
   scrollbar-gutter: stable;
 }
