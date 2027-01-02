@@ -28,6 +28,13 @@ import {
   buildOwnershipIndex,
   evaluateShopOwnership,
 } from './lib/ownership.js';
+import {
+  createHoverSealRow,
+  getSealTierId,
+  matchesSealFilter,
+  getSealFilterKey,
+  onSealFilterChange,
+} from '../khac_an_linh_van/main.js';
 
 const ICON_SCALE_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -447,8 +454,8 @@ __subModQueue.push({
         const glowBtn = document.createElement('button');
         glowBtn.type = 'button';
         glowBtn.className = `sth-qbtn sth-hl-toggle${sharedUi.tileHighlights ? ' is-on' : ''}`;
-        glowBtn.textContent = sharedUi.tileHighlights ? 'Viền xịn: Bật' : 'Viền xịn: Tắt';
-        glowBtn.title = 'Bật hoặc tắt viền lấp lánh theo màu phẩm cấp cho đồ cực hiếm & top bậc';
+        glowBtn.textContent = sharedUi.tileHighlights ? 'Viền Khắc Ấn: Bật' : 'Viền Khắc Ấn: Tắt';
+        glowBtn.title = 'Bật hoặc tắt viền gradient phát sáng theo 10 bậc Khắc Ấn trên ô vật phẩm';
         glowBtn.onclick = (ev) => {
           ev.stopPropagation();
           updateSharedUi({ tileHighlights: !sharedUi.tileHighlights });
@@ -583,7 +590,8 @@ __subModQueue.push({
                 if (own.isUnownedCandidate) counts.unowned += 1;
                 if (own.isSurplusToSell) counts.surplus += 1;
 
-                if (glowOn && info.prestige?.tier) tile.dataset.sthTier = info.prestige.tier;
+                const sealTier = itemId ? getSealTierId(tt, itemId) : '';
+                if (glowOn && sealTier) tile.dataset.sthTier = sealTier;
                 else delete tile.dataset.sthTier;
 
                 // Gắn nhãn góc tránh trùng (Đã học / Đủ bản vẽ / Đang đeo / Đang lắp / Đã có / Thấp hơn) — TUYỆT ĐỐI không gắn lên đồ stack!
@@ -605,6 +613,7 @@ __subModQueue.push({
                 }
 
                 const hide =
+                  !matchesSealFilter(sealTier) ||
                   (activeQuickFilter === 'discount' && !info.isDiscount) ||
                   (activeQuickFilter === 'good_sell' && !info.isGoodSell) ||
                   (activeQuickFilter === 'elite' && !info.isElite) ||
@@ -648,7 +657,8 @@ __subModQueue.push({
             const lastId = lastTile ? readTileItemId(lastTile) : '';
             const xepSig = Array.isArray(run.nhanVat.xepTui) ? run.nhanVat.xepTui.length : 0;
             const bagCount = Object.keys(run.nhanVat.tuiDo || {}).length;
-            const sig = `${tileCount}|${firstId}|${lastId}|${xepSig}|${bagCount}`;
+            const sealKey = getSealFilterKey();
+            const sig = `${tileCount}|${firstId}|${lastId}|${xepSig}|${bagCount}|${sealKey}`;
             if (force || sig !== lastBagSig) {
               lastBagSig = sig;
               let slotItems = null;
@@ -670,14 +680,20 @@ __subModQueue.push({
                 if (!itemId) {
                   if (tile.dataset.sthTier) delete tile.dataset.sthTier;
                   if (tile.dataset.sthCachedId) delete tile.dataset.sthCachedId;
+                  if (tile.dataset.kalvFilterHide) delete tile.dataset.kalvFilterHide;
                   continue;
                 }
-                if (!force && tile.dataset.sthCachedId === itemId) continue;
-                tile.dataset.sthCachedId = itemId;
-                const quality = tile.querySelector('.item-quality.low') ? 'low' : tile.querySelector('.item-quality.high') ? 'high' : 'mid';
-                const res = evaluatePrestigeHighlight(tt, itemId, { liveEntry: { quality }, run });
-                if (res?.tier) tile.dataset.sthTier = res.tier;
-                else if (tile.dataset.sthTier) delete tile.dataset.sthTier;
+                const sealTier = getSealTierId(tt, itemId);
+                if (tile.dataset.sthCachedId !== itemId || force) {
+                  tile.dataset.sthCachedId = itemId;
+                  if (sealTier) tile.dataset.sthTier = sealTier;
+                  else if (tile.dataset.sthTier) delete tile.dataset.sthTier;
+                }
+                if (matchesSealFilter(sealTier)) {
+                  if (tile.dataset.kalvFilterHide) delete tile.dataset.kalvFilterHide;
+                } else {
+                  tile.dataset.kalvFilterHide = '1';
+                }
               }
             }
           }
@@ -719,6 +735,7 @@ __subModQueue.push({
         });
       }
       uiListeners.add(() => scheduleTileSync(true));
+      onSealFilterChange(() => scheduleTileSync(true));
       scheduleTileSync(true);
     }
 
@@ -866,7 +883,11 @@ __subModQueue.push({
           } catch {}
         }
 
-        if (!info && !prestigeRes) {
+        // Gắn huy hiệu Khắc Ấn gọn chuẩn React-safe qua chính slot itemTooltip (chỉ hiện trên tooltip hover, không lặp trên thẻ chi tiết)
+        const inCard = Boolean(el.closest('.ui-the-vat, .bnv-tt'));
+        const sealRow = !inCard ? createHoverSealRow(ttApi, itemId) : null;
+
+        if (!info && !prestigeRes && !sealRow) {
           if (el.parentElement) el.parentElement.hidden = true;
           return;
         }
@@ -874,13 +895,20 @@ __subModQueue.push({
         const list = document.createElement('div');
         list.className = 'sth-tip-list sth-tip-line';
 
-        if (prestigeRes && prestigeRes.reasons?.length) {
+        if (sealRow) {
+          list.append(sealRow);
+        }
+
+        const filteredReasons = prestigeRes?.reasons?.length
+          ? (sealRow ? prestigeRes.reasons.filter((r) => r !== 'Đã khắc Linh Vận đặc biệt') : prestigeRes.reasons)
+          : [];
+        if (filteredReasons.length) {
           list.append(
             makeBulletRow({
               dir: 'star',
               tone: prestigeRes.meta?.tone || 'gold',
               label: `Đồ quý (${prestigeRes.meta?.short || 'Hiếm'}):`,
-              text: prestigeRes.reasons.join(' · '),
+              text: filteredReasons.join(' · '),
             }),
           );
         }

@@ -41,7 +41,7 @@ options:
     default: true
   - key: htt_compat_037e
     label: Lớp phủ tạm thời Hồng Trần Tiên 7.11.17 (0.3.7e)
-    hint: Cho phép Hồng Trần Tiên 7.11.17 nạp đầy đủ trên Game 0.3.7e (ánh xạ 2 hash đổi nhẹ). Tự tắt khi Hồng Trần Tiên hoặc Game cập nhật.
+    hint: Cho phép Hồng Trần Tiên 7.11.17 chạy ổn trên Game 0.3.7e trong lúc chờ mod cập nhật. Tự động tắt khi Hồng Trần Tiên hoặc Game lên bản mới.
     type: bool
     default: true
 script: main.js

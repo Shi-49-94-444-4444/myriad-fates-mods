@@ -742,7 +742,7 @@ function renderTabTienIch(box, tt) {
     const cMagic = document.createElement('div');
     cMagic.className = 'tdcs-card';
     cMagic.append(
-      makeTdcsHeading('Kho Thông Minh & Túi Đồ Ma Pháp'),
+      makeTdcsHeading('Linh Khố & Pháp Tắc Không Gian'),
       kit.toggle({
         label: 'Hiện nút "Cất nhanh NL" trong mọi Kho Động Phủ',
         checked: cfg.quickDepositBtn !== false,
@@ -754,15 +754,15 @@ function renderTabTienIch(box, tt) {
           draw();
         },
       }),
-      makeTdcsMuted('Thêm nút 1-click cất toàn bộ nguyên liệu, linh dược, yêu tài, yêu đan, trận văn, bộ phận khôi lỗi vào kho (tự né đồ khóa & đồ đang đeo).'),
+      makeTdcsMuted('Thêm nút cất nhanh toàn bộ nguyên liệu, linh dược, yêu tài, yêu đan, trận văn, bộ phận khôi lỗi vào kho (tự né đồ khóa & đồ đang đeo).'),
       kit.toggle({
-        label: 'Túi Đồ Ma Pháp — Chế đồ từ xa lấy nguyên liệu từ Kho',
+        label: 'Pháp Tắc Không Gian — Cách không thủ vật khi luyện chế',
         checked: !!cfg.magicCraftFromStorage,
         onChange: (on) => {
           const next = { ...runtime.cfg, magicCraftFromStorage: on };
           applyLiveBalance(tt, next);
           persistSettings(tt, next, scope);
-          tt.ui.toast(on ? 'Đã bật Túi Đồ Ma Pháp (chế đồ lấy nguyên liệu từ mọi Kho Động Phủ)' : 'Đã tắt Túi Đồ Ma Pháp');
+          tt.ui.toast(on ? 'Đã bật Pháp Tắc Không Gian (cách không lấy nguyên liệu từ mọi Kho Động Phủ)' : 'Đã tắt Pháp Tắc Không Gian');
           draw();
         },
       }),
@@ -774,7 +774,7 @@ function renderTabTienIch(box, tt) {
           const next = { ...runtime.cfg, noSellFromStorage: on };
           applyLiveBalance(tt, next);
           persistSettings(tt, next, scope);
-          tt.ui.toast(on ? 'Đã bật bảo vệ: Bán nhanh & Thương hội không đụng đồ trong kho' : 'Đã tắt bảo vệ: Dọn kho 1-Click có thể bán cả đồ trong kho');
+          tt.ui.toast(on ? 'Đã bật bảo vệ: Bán nhanh & Thương hội không đụng đồ trong kho' : 'Đã tắt bảo vệ: Dọn kho một chạm có thể bán cả đồ trong kho');
           draw();
         },
       }),

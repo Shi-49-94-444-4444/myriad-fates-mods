@@ -42,6 +42,29 @@
   0% { background-position: 0% 50%; }
   100% { background-position: 220% 50%; }
 }
+@keyframes kalv-chaos-pulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(139, 92, 246, 0.52), inset 0 0 8px rgba(192, 132, 252, 0.25); }
+  50% { box-shadow: 0 0 16px rgba(168, 85, 247, 0.85), inset 0 0 12px rgba(217, 70, 239, 0.42); }
+}
+@keyframes kalv-aurora-shift {
+  0% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(6, 182, 212, 0.55); }
+  50% { background-position: 100% 50%; box-shadow: 0 0 18px rgba(168, 85, 247, 0.78), 0 0 8px rgba(56, 189, 248, 0.7); }
+  100% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(6, 182, 212, 0.55); }
+}
+@keyframes kalv-ember-pulse {
+  0%, 100% { box-shadow: 0 0 11px rgba(239, 68, 68, 0.65), 0 0 4px rgba(249, 115, 22, 0.55); border-color: #f87171; }
+  50% { box-shadow: 0 0 20px rgba(220, 38, 38, 0.92), 0 0 10px rgba(251, 146, 60, 0.8); border-color: #fca5a5; }
+}
+@keyframes kalv-daobao-halo {
+  0%, 100% {
+    background-position: 0% 50%;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.82), 0 0 26px rgba(236, 72, 153, 0.45), inset 0 0 10px rgba(254, 249, 195, 0.35);
+  }
+  50% {
+    background-position: 200% 50%;
+    box-shadow: 0 0 22px rgba(254, 240, 138, 0.98), 0 0 34px rgba(168, 85, 247, 0.68), inset 0 0 14px rgba(255, 255, 255, 0.55);
+  }
+}
 
 .kalv-stat-box {
   padding: 7px 4px;
@@ -73,6 +96,31 @@
   border-top-color: #7c3aed;
   background: linear-gradient(180deg, rgba(124, 58, 237, 0.15) 0%, var(--giay, #f7f1e1) 70%);
 }
+.kalv-stat-box.tier-hong_mong {
+  border-top-color: #0ea5e9;
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.16) 0%, var(--giay, #f7f1e1) 70%);
+}
+.kalv-stat-box.tier-chung_yen {
+  border-top-color: #dc2626;
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.18) 0%, var(--giay, #f7f1e1) 70%);
+}
+.kalv-stat-box.tier-dao_bao {
+  border-top-color: #f59e0b;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.2) 0%, var(--giay, #f7f1e1) 70%);
+}
+.kalv-stat-box.tier-chi_cao {
+  border-top-color: #ec4899;
+  background: linear-gradient(180deg, rgba(236, 72, 153, 0.18) 0%, rgba(139, 92, 246, 0.12) 45%, var(--giay, #f7f1e1) 78%);
+}
+.kalv-stat-box.tier-thien_dao {
+  border-top-color: #facc15;
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.24) 0%, rgba(168, 85, 247, 0.14) 48%, var(--giay, #f7f1e1) 80%);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.28);
+}
+.kalv-stat-box.is-selected {
+  outline: 2px solid var(--ui-accent, #7c3aed);
+  outline-offset: -1px;
+}
 
 .kalv-stat-num {
   font-size: calc(17px * var(--co-chu, 1));
@@ -85,6 +133,11 @@
 .kalv-stat-num.tier-dao { color: #9c5e00; }
 .kalv-stat-num.tier-thai_co { color: #9e193d; }
 .kalv-stat-num.tier-hon_don { color: #6d28d9; }
+.kalv-stat-num.tier-hong_mong { color: #0369a1; }
+.kalv-stat-num.tier-chung_yen { color: #b91c1c; }
+.kalv-stat-num.tier-dao_bao { color: #b45309; }
+.kalv-stat-num.tier-chi_cao { color: #a21caf; }
+.kalv-stat-num.tier-thien_dao { color: #a16207; }
 
 .kalv-stat-label {
   font-size: calc(10.5px * var(--co-chu, 1));
@@ -126,19 +179,39 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 330px;
+  max-height: 340px;
   overflow-y: auto;
-  padding-right: 2px;
+  overflow-x: hidden;
+  padding: 2px 4px 2px 0;
+  box-sizing: border-box;
 }
 
 .kalv-affix-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 7px 9px;
+  gap: 3px;
+  padding: 7px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-left: 3.5px solid var(--ui-line, rgba(43, 43, 43, 0.28));
-  border-radius: 3px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.36);
+  cursor: help;
+  min-width: 0;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.kalv-affix-item:hover {
+  filter: brightness(1.06);
+}
+.kalv-affix-item .kalv-row {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.kalv-affix-item .kalv-row strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kalv-affix-item.tier-linh {
@@ -161,44 +234,162 @@
   border-left-color: #7c3aed;
   background: linear-gradient(90deg, rgba(124, 58, 237, 0.16) 0%, rgba(217, 70, 239, 0.08) 38%, rgba(128, 128, 128, 0.04) 70%);
 }
+.kalv-affix-item.tier-hong_mong {
+  border-left-color: #0ea5e9;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.17) 0%, rgba(168, 85, 247, 0.08) 42%, rgba(128, 128, 128, 0.04) 74%);
+}
+.kalv-affix-item.tier-chung_yen {
+  border-left-color: #dc2626;
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.2) 0%, rgba(30, 10, 18, 0.14) 45%, rgba(128, 128, 128, 0.04) 78%);
+}
+.kalv-affix-item.tier-dao_bao {
+  border-left-color: #f59e0b;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.2) 0%, rgba(254, 240, 138, 0.1) 42%, rgba(128, 128, 128, 0.04) 76%);
+}
+.kalv-affix-item.tier-chi_cao {
+  border-left-color: #ec4899;
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.2) 0%, rgba(139, 92, 246, 0.13) 38%, rgba(6, 182, 212, 0.08) 68%, rgba(128, 128, 128, 0.04) 88%);
+}
+.kalv-affix-item.tier-thien_dao {
+  border-left-color: #facc15;
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.24) 0%, rgba(244, 114, 182, 0.14) 36%, rgba(168, 85, 247, 0.12) 66%, rgba(128, 128, 128, 0.04) 90%);
+  box-shadow: inset 0 0 12px rgba(250, 204, 21, 0.14);
+}
 
 .kalv-badge {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
   font-size: calc(11px * var(--co-chu, 1));
   font-weight: 700;
+  line-height: 1.25;
   color: #fffdf8;
-  background-size: 220% 100%;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
-  animation: kalv-shimmer 4.8s linear infinite;
+  background-size: 240% 100%;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
+  animation: kalv-shimmer 4.2s linear infinite;
 }
 
+/* Bậc 1: Linh Ấn (×1.25) — Phỉ thúy thanh linh */
 .kalv-badge.tier-linh {
-  background-image: linear-gradient(115deg, #134e3a 0%, #1d7053 45%, #155c44 70%, #134e3a 100%);
-  border: 1px solid #2b8a68;
+  background-image: linear-gradient(115deg, #064e3b 0%, #059669 42%, #10b981 66%, #064e3b 100%);
+  border: 1px solid #34d399;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.36);
 }
+/* Bậc 2: Huyền Văn (×1.5) — Thanh lam huyền khí */
 .kalv-badge.tier-huyen {
-  background-image: linear-gradient(115deg, #123c63 0%, #1e5f99 45%, #184f80 70%, #123c63 100%);
-  border: 1px solid #3b82c4;
+  background-image: linear-gradient(115deg, #0c2d57 0%, #1d4ed8 42%, #38bdf8 68%, #0c2d57 100%);
+  border: 1px solid #60a5fa;
+  box-shadow: 0 0 7px rgba(59, 130, 246, 0.42);
 }
+/* Bậc 3: Đạo Vận (×2) — Hổ phách kim quang */
 .kalv-badge.tier-dao {
-  background-image: linear-gradient(115deg, #6e3f00 0%, #9c5c00 45%, #824b00 72%, #6e3f00 100%);
-  border: 1px solid #d4960a;
+  background-image: linear-gradient(115deg, #5c2d00 0%, #b45309 38%, #f59e0b 64%, #5c2d00 100%);
+  border: 1px solid #fbbf24;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.48);
 }
+/* Bậc 4: Thái Cổ Ấn (×2.5) — Chu sa cổ huyết */
 .kalv-badge.tier-thai_co {
-  background-image: linear-gradient(115deg, #7c1030 0%, #a61b48 40%, #6c1d6b 68%, #7c1030 100%);
-  border: 1px solid #e11d48;
+  background-image: linear-gradient(115deg, #5e0924 0%, #be123c 38%, #9333ea 68%, #5e0924 100%);
+  border: 1px solid #fb7185;
+  box-shadow: 0 0 9px rgba(225, 29, 72, 0.54);
 }
+/* Bậc 5: Chí Cao Ấn (×3) — Tử hồng đế uy */
+.kalv-badge.tier-chi_cao {
+  background-image: linear-gradient(115deg, #701a75 0%, #db2777 34%, #9333ea 66%, #701a75 100%);
+  border: 1px solid #f472b6;
+  box-shadow: 0 0 10px rgba(236, 72, 153, 0.58);
+}
+/* Bậc 6: Thiên Đạo Công Nhận (×4) — Thiên kim sắc phong */
+.kalv-badge.tier-thien_dao {
+  background-image: linear-gradient(115deg, #713f12 0%, #d97706 28%, #fde047 50%, #7c3aed 76%, #713f12 100%);
+  border: 1.2px solid #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65), 0 0 6px rgba(168, 85, 247, 0.5);
+}
+/* Bậc 7: Hỗn Độn Ấn (×5) — Hỗn độn tử lôi cuộn xoáy */
 .kalv-badge.tier-hon_don {
-  background-image: linear-gradient(115deg, #4c1d95 0%, #7c3aed 38%, #a21caf 65%, #4c1d95 100%);
-  border: 1px solid #c084fc;
-  box-shadow: 0 0 8px rgba(139, 92, 246, 0.48);
+  background-image: linear-gradient(115deg, #2e1065 0%, #6d28d9 32%, #c026d3 56%, #4338ca 80%, #2e1065 100%);
+  border: 1.3px solid #d8b4fe;
+  animation: kalv-shimmer 3.6s linear infinite, kalv-chaos-pulse 2.6s ease-in-out infinite;
+}
+/* Bậc 8: Hồng Mông Ấn (×6) — Cực quang Hồng Mông tử khí */
+.kalv-badge.tier-hong_mong {
+  background-image: linear-gradient(115deg, #083344 0%, #0284c7 26%, #22d3ee 46%, #9333ea 72%, #083344 100%);
+  border: 1.4px solid #67e8f9;
+  animation: kalv-aurora-shift 3.2s ease-in-out infinite;
+}
+/* Bậc 9: Chung Yên Ấn (×8) — Hạo kiếp hắc huyết phần thiên */
+.kalv-badge.tier-chung_yen {
+  background-image: linear-gradient(115deg, #1a0408 0%, #991b1b 30%, #ef4444 50%, #f97316 68%, #1a0408 100%);
+  border: 1.5px solid #fca5a5;
+  text-shadow: 0 0 6px rgba(248, 113, 113, 0.7), 0 1px 2px rgba(0, 0, 0, 0.85);
+  animation: kalv-shimmer 2.8s linear infinite, kalv-ember-pulse 2.1s ease-in-out infinite;
+}
+/* Bậc 10: Đạo Bảo Ấn (×10 — TỐI THƯỢNG) — Lưu ly thất sắc hoàng kim hào quang */
+.kalv-badge.tier-dao_bao {
+  background-image: linear-gradient(115deg, #78350f 0%, #eab308 22%, #fef9c3 40%, #f472b6 58%, #38bdf8 78%, #78350f 100%);
+  border: 1.6px solid #fef08a;
+  color: #ffffff;
+  text-shadow: 0 0 8px rgba(254, 240, 138, 0.85), 0 1px 3px rgba(0, 0, 0, 0.9);
+  animation: kalv-daobao-halo 2.6s ease-in-out infinite;
 }
 
 .kalv-meta {
   font-size: calc(12px * var(--co-chu, 1));
   color: var(--ui-ink-soft, #575044);
+}
+
+/* Tooltip điển tích khi rê chuột vào từng dòng / bậc Khắc Ấn */
+.kalv-lore-tip {
+  position: fixed;
+  z-index: 360;
+  pointer-events: none;
+  max-width: min(330px, calc(100vw - 20px));
+  padding: 9px 12px;
+  border-radius: 5px;
+  background: var(--giay, var(--ui-paper, #f7f1e1));
+  color: var(--muc, var(--ui-ink, #2b2b2b));
+  border: 1px solid var(--vien-hud, var(--ui-line, rgba(43, 43, 43, 0.34)));
+  border-left: 3.5px solid #7c3aed;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: calc(12.5px * var(--co-chu, 1));
+  line-height: 1.48;
+}
+.kalv-lore-tip[hidden] { display: none !important; }
+.kalv-lore-tip.tier-linh { border-left-color: #186349; }
+.kalv-lore-tip.tier-huyen { border-left-color: #1e5f99; }
+.kalv-lore-tip.tier-dao { border-left-color: #c88a04; }
+.kalv-lore-tip.tier-thai_co { border-left-color: #a61b48; }
+.kalv-lore-tip.tier-hon_don { border-left-color: #7c3aed; }
+.kalv-lore-tip.tier-hong_mong { border-left-color: #0ea5e9; }
+.kalv-lore-tip.tier-chung_yen { border-left-color: #dc2626; }
+.kalv-lore-tip.tier-dao_bao { border-left-color: #f59e0b; }
+.kalv-lore-tip.tier-chi_cao { border-left-color: #ec4899; }
+.kalv-lore-tip.tier-thien_dao { border-left-color: #facc15; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 14px rgba(250, 204, 21, 0.35); }
+.kalv-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kalv-tip-lore {
+  font-style: italic;
+  opacity: 0.92;
+}
+.kalv-tip-stats {
+  font-size: calc(11.5px * var(--co-chu, 1));
+  opacity: 0.86;
+  padding-top: 4px;
+  border-top: 1px dashed var(--ui-line, rgba(128, 128, 128, 0.3));
+  white-space: pre-line;
+  line-height: 1.48;
 }
 
 /* Tương thích Dark Mode (Dracula / Huyền Ngọc / Dạ Sắc / Game Dark) */
@@ -227,8 +418,420 @@ html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-hon_don,
 html[data-qlth-theme="dracula"] .kalv-stat-num.tier-hon_don,
 html[data-theme="dark"] .kalv-stat-num.tier-hon_don { color: #c084fc; }
 
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-hong_mong,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-hong_mong,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-hong_mong,
+html[data-theme="dark"] .kalv-stat-num.tier-hong_mong { color: #38bdf8; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-chung_yen,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-chung_yen,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-chung_yen,
+html[data-theme="dark"] .kalv-stat-num.tier-chung_yen { color: #f87171; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-dao_bao,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-dao_bao,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-dao_bao,
+html[data-theme="dark"] .kalv-stat-num.tier-dao_bao { color: #fde047; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-chi_cao,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-chi_cao,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-chi_cao,
+html[data-theme="dark"] .kalv-stat-num.tier-chi_cao { color: #f472b6; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-thien_dao,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-thien_dao,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-thien_dao,
+html[data-theme="dark"] .kalv-stat-num.tier-thien_dao { color: #fef08a; }
+
+/* Dark Mode: tăng độ rực cho viền trái, nền dải màu và hào quang của 10 bậc để nổi bật trên nền tối */
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box {
+  background-color: rgba(24, 24, 34, 0.72);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-linh {
+  border-top-color: #34d399;
+  background-image: linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(24, 24, 34, 0.55) 75%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-huyen {
+  border-top-color: #60a5fa;
+  background-image: linear-gradient(180deg, rgba(59, 130, 246, 0.24) 0%, rgba(24, 24, 34, 0.55) 75%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-dao {
+  border-top-color: #fbbf24;
+  background-image: linear-gradient(180deg, rgba(245, 158, 11, 0.24) 0%, rgba(24, 24, 34, 0.55) 75%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-thai_co {
+  border-top-color: #fb7185;
+  background-image: linear-gradient(180deg, rgba(225, 29, 72, 0.26) 0%, rgba(24, 24, 34, 0.55) 78%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-hon_don {
+  border-top-color: #c084fc;
+  background-image: linear-gradient(180deg, rgba(168, 85, 247, 0.28) 0%, rgba(24, 24, 34, 0.55) 78%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-hong_mong {
+  border-top-color: #38bdf8;
+  background-image: linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(168, 85, 247, 0.14) 55%, rgba(24, 24, 34, 0.55) 85%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-chi_cao {
+  border-top-color: #f472b6;
+  background-image: linear-gradient(180deg, rgba(236, 72, 153, 0.26) 0%, rgba(139, 92, 246, 0.16) 52%, rgba(24, 24, 34, 0.56) 86%);
+  box-shadow: 0 0 10px rgba(236, 72, 153, 0.2);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-thien_dao {
+  border-top-color: #fde047;
+  background-image: linear-gradient(180deg, rgba(250, 204, 21, 0.28) 0%, rgba(168, 85, 247, 0.16) 52%, rgba(24, 24, 34, 0.58) 88%);
+  box-shadow: 0 0 11px rgba(250, 204, 21, 0.24);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-hon_don {
+  border-top-color: #c084fc;
+  background-image: linear-gradient(180deg, rgba(168, 85, 247, 0.32) 0%, rgba(192, 38, 211, 0.18) 52%, rgba(24, 24, 34, 0.58) 88%);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.28);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-hong_mong {
+  border-top-color: #38bdf8;
+  background-image: linear-gradient(180deg, rgba(14, 165, 233, 0.32) 0%, rgba(168, 85, 247, 0.2) 55%, rgba(24, 24, 34, 0.58) 88%);
+  box-shadow: 0 0 13px rgba(56, 189, 248, 0.3);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-chung_yen {
+  border-top-color: #f87171;
+  background-image: linear-gradient(180deg, rgba(220, 38, 38, 0.36) 0%, rgba(127, 29, 29, 0.28) 52%, rgba(15, 5, 10, 0.72) 86%);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.34);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-stat-box.tier-dao_bao {
+  border-top-color: #fef08a;
+  border-color: rgba(250, 204, 21, 0.55);
+  background-image: linear-gradient(180deg, rgba(250, 204, 21, 0.38) 0%, rgba(244, 114, 182, 0.22) 48%, rgba(56, 189, 248, 0.16) 76%, rgba(24, 24, 34, 0.62) 94%);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 12px rgba(254, 240, 138, 0.22);
+}
+
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-linh {
+  border-left-color: #34d399;
+  border-color: rgba(16, 185, 129, 0.28);
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(30, 32, 44, 0.46) 64%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-huyen {
+  border-left-color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.3);
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.24) 0%, rgba(30, 32, 44, 0.46) 64%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-dao {
+  border-left-color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.32);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.24) 0%, rgba(30, 32, 44, 0.46) 64%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-thai_co {
+  border-left-color: #fb7185;
+  border-color: rgba(225, 29, 72, 0.35);
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.26) 0%, rgba(124, 58, 237, 0.14) 44%, rgba(30, 32, 44, 0.46) 76%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-chi_cao {
+  border-left-color: #f472b6;
+  border-color: rgba(236, 72, 153, 0.38);
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.28) 0%, rgba(139, 92, 246, 0.18) 46%, rgba(30, 32, 44, 0.46) 80%);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-thien_dao {
+  border-left-color: #fde047;
+  border-color: rgba(250, 204, 21, 0.42);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.28) 0%, rgba(168, 85, 247, 0.18) 48%, rgba(30, 32, 44, 0.48) 84%);
+  box-shadow: inset 0 0 12px rgba(250, 204, 21, 0.14);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-hon_don {
+  border-left-color: #c084fc;
+  border-color: rgba(168, 85, 247, 0.48);
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.32) 0%, rgba(217, 70, 239, 0.2) 45%, rgba(30, 32, 44, 0.48) 84%);
+  box-shadow: inset 0 0 14px rgba(168, 85, 247, 0.2);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-hong_mong {
+  border-left-color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.52);
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.32) 0%, rgba(168, 85, 247, 0.22) 48%, rgba(30, 32, 44, 0.48) 86%);
+  box-shadow: inset 0 0 16px rgba(56, 189, 248, 0.22);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-chung_yen {
+  border-left-color: #f87171;
+  border-color: rgba(239, 68, 68, 0.56);
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.36) 0%, rgba(127, 29, 29, 0.3) 44%, rgba(24, 24, 34, 0.52) 86%);
+  box-shadow: inset 0 0 18px rgba(239, 68, 68, 0.24), 0 0 8px rgba(220, 38, 38, 0.16);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"]) .kalv-affix-item.tier-dao_bao {
+  border-left-color: #fef08a;
+  border-color: rgba(254, 240, 138, 0.65);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.36) 0%, rgba(244, 114, 182, 0.22) 38%, rgba(56, 189, 248, 0.2) 70%, rgba(30, 32, 44, 0.5) 95%);
+  box-shadow: inset 0 0 20px rgba(250, 204, 21, 0.3), 0 0 12px rgba(250, 204, 21, 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kalv-badge {
     animation: none;
   }
+}
+
+/* =========================================================================
+   HUY HIỆU KHẮC ẤN DƯỚI TÊN ĐỒ + BẢNG CHỈ SỐ CHUẨN GAME TRÊN THẺ VẬT PHẨM
+   ========================================================================= */
+.kalv-badge-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.kalv-badge-ico svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.35));
+}
+.kalv-hover-seal-row {
+  display: flex;
+  align-items: center;
+  margin: 4px 0 3px;
+}
+.kalv-hover-badge {
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-size: calc(11.2px * var(--co-chu, 1));
+  letter-spacing: 0.02em;
+}
+.kalv-card-seal-row {
+  display: flex;
+  align-items: stretch;
+  margin: 4px 0 5px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.kalv-card-badge {
+  cursor: help;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-width: 164px;
+  min-height: 36px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  white-space: normal;
+  box-sizing: border-box;
+}
+.kalv-card-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.kalv-card-badge-icon svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.55));
+}
+.kalv-card-badge-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  gap: 1px;
+}
+.kalv-card-badge-tier {
+  font-size: calc(10.2px * var(--co-chu, 1));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+.kalv-card-badge-affix {
+  font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1.22;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.kalv-card-badge-mult {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: calc(11px * var(--co-chu, 1));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kalv-card-mult {
+  font-size: calc(11px * var(--co-chu, 1));
+  font-weight: 700;
+  opacity: 0.88;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kalv-card-mult.tier-linh { color: #34d399; }
+.kalv-card-mult.tier-huyen { color: #60a5fa; }
+.kalv-card-mult.tier-dao { color: #fbbf24; }
+.kalv-card-mult.tier-thai_co { color: #fb7185; }
+.kalv-card-mult.tier-chi_cao { color: #f472b6; }
+.kalv-card-mult.tier-thien_dao { color: #fef08a; }
+.kalv-card-mult.tier-hon_don { color: #c084fc; }
+.kalv-card-mult.tier-hong_mong { color: #38bdf8; }
+.kalv-card-mult.tier-chung_yen { color: #f87171; }
+.kalv-card-mult.tier-dao_bao { color: #fde047; }
+
+/* Khối thông tin Khắc Ấn theo đúng bố cục Tác dụng (.bnv-tt-bang) của game */
+.kalv-native-section {
+  margin: 8px 0 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--ui-line, rgba(148, 163, 184, 0.22));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.kalv-native-section.is-compact {
+  margin: 5px 0 4px;
+  padding-top: 5px;
+}
+.kalv-native-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.kalv-native-title {
+  font-weight: 700;
+  font-size: calc(12.2px * var(--co-chu, 1));
+  letter-spacing: 0.015em;
+}
+.kalv-native-sub {
+  font-size: calc(11px * var(--co-chu, 1));
+  opacity: 0.78;
+  white-space: nowrap;
+}
+.kalv-native-dl {
+  margin: 0 !important;
+}
+.kalv-native-dl .kalv-native-val {
+  color: #4ade80;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kalv-native-lore {
+  margin-top: 3px;
+  font-size: calc(11.3px * var(--co-chu, 1));
+  font-style: italic;
+  line-height: 1.42;
+  opacity: 0.82;
+}
+
+/* Màu tiêu đề Khắc Ấn theo 10 bậc (Dark Mode mặc định rực sáng) */
+.kalv-native-section.tier-linh .kalv-native-title { color: #34d399; }
+.kalv-native-section.tier-huyen .kalv-native-title { color: #60a5fa; }
+.kalv-native-section.tier-dao .kalv-native-title { color: #fbbf24; }
+.kalv-native-section.tier-thai_co .kalv-native-title { color: #fb7185; }
+.kalv-native-section.tier-hon_don .kalv-native-title { color: #c084fc; }
+.kalv-native-section.tier-hong_mong .kalv-native-title { color: #38bdf8; }
+.kalv-native-section.tier-chung_yen .kalv-native-title { color: #f87171; }
+.kalv-native-section.tier-dao_bao .kalv-native-title { color: #fde047; }
+.kalv-native-section.tier-chi_cao .kalv-native-title { color: #f472b6; }
+.kalv-native-section.tier-thien_dao .kalv-native-title {
+  color: #fef08a;
+  text-shadow: 0 0 8px rgba(250, 204, 21, 0.5);
+}
+
+/* Trên nền giấy sáng (Light Mode), giữ độ tương phản sắc nét như chữ gốc game */
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-dl .kalv-native-val {
+  color: #166534;
+}
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-linh .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-linh { color: #186349; }
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-huyen .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-hong_mong .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-huyen,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-hong_mong { color: #0369a1; }
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-dao .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-dao_bao .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-thien_dao .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-dao,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-dao_bao,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-thien_dao {
+  color: #9a5b00;
+  text-shadow: none;
+}
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-thai_co .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-chung_yen .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-thai_co,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-chung_yen { color: #b91c1c; }
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-hon_don .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-native-section.tier-chi_cao .kalv-native-title,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-hon_don,
+html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not([data-qlth-theme="dracula"]):not([data-theme="dark"]) .kalv-card-mult.tier-chi_cao { color: #6d28d9; }
+
+/* =========================================================================
+   BỘ LỌC KHẮC ẤN TRONG HỘP THOẠI "BỘ LỌC" TÚI ĐỒ / TIỆM
+   ========================================================================= */
+[data-kalv-filter-hide="1"] {
+  display: none !important;
+}
+.kalv-filter-h4 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.kalv-filter-clear {
+  padding: 1px 6px;
+  font-size: calc(10.5px * var(--co-chu, 1));
+  border-radius: 3px;
+  border: 1px solid var(--ui-line, rgba(148, 163, 184, 0.35));
+  background: rgba(148, 163, 184, 0.14);
+  color: inherit;
+  cursor: pointer;
+}
+.kalv-filter-clear:hover {
+  border-color: #c084fc;
+  color: #e9d5ff;
+}
+.kalv-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.kalv-filter-chip-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.kalv-filter-chip-ico svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+.kalv-filter-chip.tier-linh { color: #34d399; }
+.kalv-filter-chip.tier-huyen { color: #60a5fa; }
+.kalv-filter-chip.tier-dao { color: #fbbf24; }
+.kalv-filter-chip.tier-thai_co { color: #fb7185; }
+.kalv-filter-chip.tier-chi_cao { color: #f472b6; }
+.kalv-filter-chip.tier-thien_dao { color: #fde047; }
+.kalv-filter-chip.tier-hon_don { color: #c084fc; }
+.kalv-filter-chip.tier-hong_mong { color: #38bdf8; }
+.kalv-filter-chip.tier-chung_yen { color: #f87171; }
+.kalv-filter-chip.tier-dao_bao { color: #fef08a; }
+.ui-filter-toggle.kalv-filter-active {
+  border-color: #c084fc !important;
+  box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.45);
 }

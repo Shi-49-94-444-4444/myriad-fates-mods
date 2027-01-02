@@ -14,8 +14,8 @@ options:
     type: bool
     default: true
   - key: gian_thuong
-    label: 4 Chế Độ Gian Thương & Dọn kho 1-Click
-    hint: Phá giới hạn bán buôn / ngập chợ 0.3.6a, khóa giá, định mức theo tiệm, trễ hạ giá, gõ số trực tiếp vào bộ đếm gốc và nút "Bán cao nhất" ngay trong Bán nhanh gốc của game.
+    label: 4 Chế Độ Gian Thương & Dọn kho một chạm
+    hint: Mở giới hạn bán buôn, khóa giá, định mức theo tiệm, trễ hạ giá, gõ số trực tiếp và nút "Bán cao nhất" ngay trong Bán nhanh.
     type: bool
     default: true
   - key: dong_phu_luan_hoi
@@ -40,7 +40,7 @@ options:
     default: true
   - key: linh_van
     label: Khắc Ấn Linh Vận
-    hint: Công pháp, pháp khí, phương tiện & túi trữ vật mới nhận có tỉ lệ mang 1 trong 36 dòng thuộc 5 bậc (Linh Ấn · Huyền Văn · Đạo Vận · Thái Cổ Ấn · Hỗn Độn Ấn).
+    hint: Công pháp, pháp khí, phương tiện & túi trữ vật mới nhận có tỉ lệ mang 1 trong 76 dòng thuộc 10 bậc (Linh Ấn đến Hồng Mông, Chung Yên, Đạo Bảo, Chí Cao, Thiên Đạo Công Nhận) kèm điển tích khi rê chuột.
     type: bool
     default: true
 script: main.js

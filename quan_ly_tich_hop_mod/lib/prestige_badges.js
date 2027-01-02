@@ -119,13 +119,13 @@ function ensureWorldRanking(run) {
 export const BADGE_CATALOG = [
   // --- 1. ĐỘC TÔN & XẾP HẠNG TOÀN BẢN ĐỒ (12) ---
   {
-    id: 'chinh_dao_minh_chu', group: 'supreme', priority: 1000, variant: 'celestial_gold',
+    id: 'chinh_dao_minh_chu', group: 'supreme', priority: 1000, variant: 'celestial_righteous',
     check: (c) => c.isChinhAllianceLeader,
     label: () => '✦ Chính Đạo Minh Chủ',
     reason: () => 'Minh chủ Liên minh Chính Đạo đương thời',
   },
   {
-    id: 'ma_dao_minh_chu', group: 'supreme', priority: 1000, variant: 'demon_supreme',
+    id: 'ma_dao_minh_chu', group: 'supreme', priority: 1000, variant: 'abyss_sovereign',
     check: (c) => c.isMaAllianceLeader,
     label: () => '☾ Ma Đạo Chí Tôn',
     reason: () => 'Tôn chủ Liên minh Ma Đạo đương thời',
@@ -149,13 +149,13 @@ export const BADGE_CATALOG = [
     reason: (c) => `Đứng hạng 1/${c.rankTotal} tu sĩ toàn bản đồ`,
   },
   {
-    id: 'tien_gioi_chi_ton', group: 'realm_honor', priority: 960, variant: 'celestial_gold',
+    id: 'tien_gioi_chi_ton', group: 'realm_honor', priority: 960, variant: 'immortal_prism',
     check: (c) => c.cg >= 7,
     label: () => '✦ Tiên Giới Chí Tôn',
     reason: () => 'Siêu việt phàm trần, bước vào Tiên đạo cảnh giới',
   },
   {
-    id: 'nhan_gian_chi_ton', group: 'realm_honor', priority: 940, variant: 'imperial_gold',
+    id: 'nhan_gian_chi_ton', group: 'realm_honor', priority: 940, variant: 'dragon_crimson',
     check: (c) => c.cg >= 5 && c.cg < 7,
     label: () => '◈ Nhân Gian Chí Tôn',
     reason: () => 'Đạt cảnh giới Hóa Thần / Luyện Hư, đứng đỉnh nhân gian',
@@ -167,13 +167,13 @@ export const BADGE_CATALOG = [
     reason: (c) => `Top 3 tu sĩ mạnh nhất trong ${c.rankTotal} người đang sống`,
   },
   {
-    id: 'nhat_phuong_ba_chu', group: 'world_rank', priority: 905, variant: 'crimson_rank',
+    id: 'nhat_phuong_ba_chu', group: 'world_rank', priority: 905, variant: 'war_banner',
     check: (c) => c.cg >= 1 && c.rankPos >= 4 && c.rankPos <= 10 && c.rankTotal >= 15,
     label: (c) => `✦ Hạng ${c.rankPos}/${c.rankTotal} · Nhất Phương Bá Chủ`,
     reason: (c) => `Top 10 cường giả toàn bản đồ (${c.rankPos}/${c.rankTotal})`,
   },
   {
-    id: 'danh_chan_nhat_phuong', group: 'world_rank', priority: 860, variant: 'jade_rank',
+    id: 'danh_chan_nhat_phuong', group: 'world_rank', priority: 860, variant: 'aurora_teal',
     check: (c) => c.cg >= 1 && c.rankPos >= 11 && c.rankPos <= 25 && c.rankTotal >= 30,
     label: (c) => `✦ Hạng ${c.rankPos}/${c.rankTotal} · Danh Chấn Nhất Phương`,
     reason: (c) => `Top 25 tu sĩ mạnh nhất toàn bản đồ`,
@@ -199,7 +199,7 @@ export const BADGE_CATALOG = [
     reason: () => 'Phá vỡ cực hạn Hóa Thần, đặt chân cảnh giới cao hơn',
   },
   {
-    id: 'tam_bach_hoa_than', group: 'youth', priority: 855, variant: 'imperial_gold',
+    id: 'tam_bach_hoa_than', group: 'youth', priority: 855, variant: 'chrono_bronze',
     check: (c) => c.cg >= 5 && c.age > 0 && c.age <= 300,
     label: () => '✦ Tam Bách Hóa Thần',
     reason: (c) => `Đạt Hóa Thần khi mới ${c.age} tuổi`,
@@ -247,13 +247,13 @@ export const BADGE_CATALOG = [
     reason: () => 'Tư chất đa linh căn nhưng vẫn nghịch thiên tu tới Kết Đan+',
   },
   {
-    id: 'hoa_thach_co_tu', group: 'longevity', priority: 840, variant: 'celestial_gold',
+    id: 'hoa_thach_co_tu', group: 'longevity', priority: 840, variant: 'chrono_bronze',
     check: (c) => c.age >= 2000,
     label: () => '✧ Cổ Tu Hoạt Hóa Thạch',
     reason: (c) => `Sống qua hơn hai ngàn năm (${c.age} tuổi)`,
   },
   {
-    id: 'thien_nien_lao_to', group: 'longevity', priority: 770, variant: 'imperial_gold',
+    id: 'thien_nien_lao_to', group: 'longevity', priority: 770, variant: 'chrono_bronze',
     check: (c) => c.age >= 1000 && c.age < 2000,
     label: () => '✧ Thiên Niên Lão Tổ',
     reason: (c) => `Thọ nguyên vượt nghìn năm (${c.age} tuổi)`,
@@ -353,7 +353,7 @@ export const BADGE_CATALOG = [
 
   // --- 4. TÔNG MÔN, GIA TỘC & QUYỀN THẾ (12) ---
   {
-    id: 'thai_thuong_lao_to', group: 'authority', priority: 935, variant: 'celestial_gold',
+    id: 'thai_thuong_lao_to', group: 'authority', priority: 935, variant: 'ancient_jade',
     check: (c) => c.isAncestor,
     label: () => '✦ Thái Thượng Lão Tổ',
     reason: () => 'Lão tổ tọa trấn thế lực tông môn / gia tộc',
@@ -377,7 +377,7 @@ export const BADGE_CATALOG = [
     reason: () => 'Thủ lĩnh tối cao của bộ tộc',
   },
   {
-    id: 'de_nhat_quoc_su', group: 'preceptor', priority: 870, variant: 'imperial_gold',
+    id: 'de_nhat_quoc_su', group: 'preceptor', priority: 870, variant: 'array_indigo',
     check: (c) => c.isPreceptor,
     label: () => '✦ Hộ Quốc Thiên Sư',
     reason: () => 'Được triều đình / thế lực tôn làm Quốc Sư',
@@ -395,7 +395,7 @@ export const BADGE_CATALOG = [
     reason: () => 'Đệ tử chân truyền được tông môn trọng dụng',
   },
   {
-    id: 'khai_son_to_su', group: 'founder', priority: 880, variant: 'imperial_gold',
+    id: 'khai_son_to_su', group: 'founder', priority: 880, variant: 'ancient_jade',
     check: (c) => c.adminPrestige >= 500,
     label: () => '✦ Uy Chấn Sơn Môn',
     reason: () => 'Điều hành thế lực đạt uy vọng cực thịnh',
@@ -427,13 +427,13 @@ export const BADGE_CATALOG = [
 
   // --- 5. CHIẾN TÍCH, SÁT PHẠT & ĐẠO LỘ (12) ---
   {
-    id: 'bach_chien_bach_thang', group: 'combat', priority: 910, variant: 'crimson_rank',
+    id: 'bach_chien_bach_thang', group: 'combat', priority: 910, variant: 'war_banner',
     check: (c) => c.wins >= 100 && c.losses === 0,
     label: () => '✴ Bách Chiến Bách Thắng',
     reason: (c) => `Toàn thắng ${c.wins} trận chưa từng nếm mùi thất bại`,
   },
   {
-    id: 'bat_bai_chien_than', group: 'combat', priority: 845, variant: 'crimson_rank',
+    id: 'bat_bai_chien_than', group: 'combat', priority: 845, variant: 'eclipse_void',
     check: (c) => c.wins >= 30 && c.losses === 0,
     label: () => '✴ Bất Bại Chiến Thần',
     reason: (c) => `Thắng liên tiếp ${c.wins} trận không bại`,
@@ -451,7 +451,7 @@ export const BADGE_CATALOG = [
     reason: (c) => `Tích lũy ${c.wins} chiến thắng thực chiến`,
   },
   {
-    id: 'dai_chien_cong_huan', group: 'war', priority: 885, variant: 'imperial_gold',
+    id: 'dai_chien_cong_huan', group: 'war', priority: 885, variant: 'war_banner',
     check: (c) => c.grandWarHero,
     label: () => '✦ Chính Ma Đại Chiến Công Thần',
     reason: () => 'Lập đại công trong trận chiến Chính - Ma toàn giới',
@@ -463,7 +463,7 @@ export const BADGE_CATALOG = [
     reason: () => 'Chính đạo cường giả tiếng tăm lừng lẫy',
   },
   {
-    id: 'huyet_hai_ma_ton', group: 'alignment_feat', priority: 825, variant: 'blood_crimson',
+    id: 'huyet_hai_ma_ton', group: 'alignment_feat', priority: 825, variant: 'eclipse_void',
     check: (c) => c.align === 'ma' && (c.wins >= 35 || c.cg >= 4),
     label: () => '☾ Huyết Hải Ma Tôn',
     reason: () => 'Ma đạo cự phách khiến chính đạo khiếp sợ',
@@ -501,19 +501,19 @@ export const BADGE_CATALOG = [
 
   // --- 6. BÁCH NGHỆ TU TIÊN: ĐAN, KHÍ, TRẬN, PHÙ, NGỰ LINH (14) ---
   {
-    id: 'van_nghe_thong_tai', group: 'craft_all', priority: 912, variant: 'celestial_gold',
+    id: 'van_nghe_thong_tai', group: 'craft_all', priority: 912, variant: 'aurora_teal',
     check: (c) => c.craftsAt3Plus >= 3,
     label: () => '✦ Bách Nghệ Thông Thần',
     reason: (c) => `${c.craftsAt3Plus} nghề tu tiên cùng đạt bậc Đại Sư trở lên`,
   },
   {
-    id: 'dan_thanh', group: 'craft', priority: 890, variant: 'imperial_gold',
+    id: 'dan_thanh', group: 'craft', priority: 890, variant: 'alchemy_emerald',
     check: (c) => c.craftDan >= 5,
     label: () => '✦ Đan Thánh Đương Thế',
     reason: () => 'Luyện Đan đạt cực cảnh Bậc 5',
   },
   {
-    id: 'dan_dao_tong_su', group: 'craft', priority: 810, variant: 'craft_teal',
+    id: 'dan_dao_tong_su', group: 'craft', priority: 810, variant: 'alchemy_emerald',
     check: (c) => c.craftDan === 4,
     label: () => '✦ Đan Đạo Tông Sư',
     reason: () => 'Luyện Đan đạt Bậc 4 (Tông Sư)',
@@ -525,55 +525,55 @@ export const BADGE_CATALOG = [
     reason: () => 'Luyện Đan đạt Bậc 3 (Đại Sư)',
   },
   {
-    id: 'khi_thanh', group: 'craft', priority: 890, variant: 'imperial_gold',
+    id: 'khi_thanh', group: 'craft', priority: 890, variant: 'forge_copper',
     check: (c) => c.craftKhi >= 5,
     label: () => '✦ Khí Thánh Đúc Đạo',
     reason: () => 'Luyện Khí đạt cực cảnh Bậc 5',
   },
   {
-    id: 'khi_dao_tong_su', group: 'craft', priority: 810, variant: 'craft_teal',
+    id: 'khi_dao_tong_su', group: 'craft', priority: 810, variant: 'forge_copper',
     check: (c) => c.craftKhi === 4,
     label: () => '✦ Khí Đạo Tông Sư',
     reason: () => 'Luyện Khí đạt Bậc 4 (Tông Sư)',
   },
   {
-    id: 'khi_dao_dai_su', group: 'craft', priority: 660, variant: 'craft_teal',
+    id: 'khi_dao_dai_su', group: 'craft', priority: 660, variant: 'bronze_flame',
     check: (c) => c.craftKhi === 3,
     label: () => '✦ Luyện Khí Đại Sư',
     reason: () => 'Luyện Khí đạt Bậc 3 (Đại Sư)',
   },
   {
-    id: 'tran_thanh', group: 'craft', priority: 890, variant: 'imperial_gold',
+    id: 'tran_thanh', group: 'craft', priority: 890, variant: 'array_indigo',
     check: (c) => c.craftTran >= 5,
     label: () => '✦ Trận Thánh Thông Thiên',
     reason: () => 'Trận Pháp đạt cực cảnh Bậc 5',
   },
   {
-    id: 'tran_dao_tong_su', group: 'craft', priority: 810, variant: 'craft_teal',
+    id: 'tran_dao_tong_su', group: 'craft', priority: 810, variant: 'array_indigo',
     check: (c) => c.craftTran === 4,
     label: () => '✦ Trận Đạo Tông Sư',
     reason: () => 'Trận Pháp đạt Bậc 4 (Tông Sư)',
   },
   {
-    id: 'tran_dao_dai_su', group: 'craft', priority: 660, variant: 'craft_teal',
+    id: 'tran_dao_dai_su', group: 'craft', priority: 660, variant: 'azure_frost',
     check: (c) => c.craftTran === 3,
     label: () => '✦ Trận Pháp Đại Sư',
     reason: () => 'Trận Pháp đạt Bậc 3 (Đại Sư)',
   },
   {
-    id: 'phu_thanh', group: 'craft', priority: 890, variant: 'imperial_gold',
+    id: 'phu_thanh', group: 'craft', priority: 890, variant: 'talisman_amber',
     check: (c) => c.craftPhu >= 5,
     label: () => '✦ Phù Thánh Định Càn Khôn',
     reason: () => 'Chế Phù đạt cực cảnh Bậc 5',
   },
   {
-    id: 'phu_dao_tong_su', group: 'craft', priority: 810, variant: 'craft_teal',
+    id: 'phu_dao_tong_su', group: 'craft', priority: 810, variant: 'talisman_amber',
     check: (c) => c.craftPhu === 4,
     label: () => '✦ Phù Đạo Tông Sư',
     reason: () => 'Chế Phù đạt Bậc 4 (Tông Sư)',
   },
   {
-    id: 'phu_dao_dai_su', group: 'craft', priority: 660, variant: 'craft_teal',
+    id: 'phu_dao_dai_su', group: 'craft', priority: 660, variant: 'sect_gold',
     check: (c) => c.craftPhu === 3,
     label: () => '✦ Chế Phù Đại Sư',
     reason: () => 'Chế Phù đạt Bậc 3 (Đại Sư)',
@@ -687,7 +687,7 @@ export const BADGE_CATALOG = [
 
   // --- 9. LUÂN HỒI, KIẾP SỐ & THÀNH TỰU (8) ---
   {
-    id: 'phi_thang_chi_to', group: 'ascend', priority: 950, variant: 'celestial_gold',
+    id: 'phi_thang_chi_to', group: 'ascend', priority: 950, variant: 'ascension_vortex',
     check: (c) => c.ascendedCount >= 1,
     label: () => '✦ Phi Thăng Chi Tổ',
     reason: (c) => `Từng có ${c.ascendedCount} kiếp phi thăng thành công`,
@@ -717,7 +717,7 @@ export const BADGE_CATALOG = [
     reason: (c) => `Mở khóa ${c.achievementCount} thành tựu Tiên Lộ`,
   },
   {
-    id: 'tuyet_canh_sinh_ton', group: 'difficulty', priority: 830, variant: 'blood_crimson',
+    id: 'tuyet_canh_sinh_ton', group: 'difficulty', priority: 830, variant: 'eclipse_void',
     check: (c) => c.difficulty === 'hardcore' || c.difficulty === 'oneLife',
     label: () => '☾ Tuyệt Cảnh Cầu Sinh',
     reason: () => 'Tu hành trong chế độ Tuyệt Cảnh / Nhất Sinh',
@@ -1128,7 +1128,7 @@ function isNormDuplicate(candidateText, externalNormTexts) {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// 28 biểu tượng SVG đơn sắc sắc nét (16×16) — tự ăn màu kim loại của từng huy hiệu, không trùng lặp đơn điệu
+// 100 biểu tượng SVG tối giản sắc nét (16×16) — đúng 1 icon riêng biệt cho mỗi trong 100 Huy Hiệu Danh Vọng, KHÔNG trùng lặp
 const BADGE_SVG_PATHS = {
   crown: 'M2 12.5h12v1.5H2v-1.5zm.5-1.5L1.5 5l3.5 3L8 3l3 5 3.5-3-1 6h-11z',
   demon_horns: 'M3 2.5C2 5.2 2.6 8 4.4 9.5L8 14l3.6-4.5C13.4 8 14 5.2 13 2.5c-1.2 1.8-2.4 2.7-5 2.7s-3.8-.9-5-2.7zm3 5.7a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm4 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z',
@@ -1159,6 +1159,182 @@ const BADGE_SVG_PATHS = {
   hourglass: 'M3.5 2h9v1.8h-1c0 2-1.2 3.4-2.5 4.2 1.3.8 2.5 2.2 2.5 4.2h1V14h-9v-1.8h1c0-2 1.2-3.4 2.5-4.2-1.3-.8-2.5-2.2-2.5-4.2h-1V2z',
   eye: 'M8 3.5C4.2 3.5 1.6 6.7 1.2 8c.4 1.3 3 4.5 6.8 4.5s6.4-3.2 6.8-4.5c-.4-1.3-3-4.5-6.8-4.5zm0 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',
   leaf: 'M13.5 2.5C8 2.5 3.8 5.2 2.8 10.6l-.8 2.9 1.6.5.9-2.4c1.2.5 2.6.6 4 .2 3.4-1 5.4-4.5 5-9.3z',
+  talisman: 'M4.5 1.5h7v13l-3.5-2-3.5 2v-13zm1.8 2.3v1.4h3.4V3.8H6.3zm0 2.6v1.4h3.4V6.4H6.3zm.9 2.5v1.5h1.6V8.9H7.2z',
+  hammer: 'M9.2 1.8l4.8 4.8-2.2 2.2-1.3-1.3-6.2 6.2-2-2 6.2-6.2-1.5-1.5 2.2-2.2z',
+  banner: 'M3.2 1.5h1.5v13H3.2v-13zm2.3 1h7.8l-1.8 3 1.8 3H5.5v-6z',
+  laurel: 'M4.8 2.2C2.6 4.2 2 7.5 3.5 10.5c1 2 2.8 3.2 4.5 3.5-1.6-1-2.8-2.6-3-4.8-.2-2 .5-4 1.6-5.4L4.8 2.2zm6.4 0l-1.8 1.6c1.1 1.4 1.8 3.4 1.6 5.4-.2 2.2-1.4 3.8-3 4.8 1.7-.3 3.5-1.5 4.5-3.5 1.5-3 .9-6.3-1.3-8.3zM8 4.5l1 2.2 2.4.3-1.7 1.6.4 2.4L8 9.8 5.9 11l.4-2.4L4.6 7l2.4-.3L8 4.5z',
+  mountain: 'M1.2 13.2L6.2 4.2l2.6 4.4 2-3.1 4 7.7H1.2zm5-5.6L4.2 11.4h3.8L6.2 7.6z',
+  imperial_seal: 'M6 2h4v2.6h2.2V7H3.8V4.6H6V2zM2.5 8.2h11v4.6h-11V8.2zm2 1.6v1.4h7V9.8h-7z',
+  bagua: 'M8 1.4l4.6 1.9 2 4.7-2 4.7-4.6 1.9-4.6-1.9-2-4.7 2-4.7L8 1.4zm0 2.5a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2zm0 1.8a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z',
+  moon: 'M10.8 2.2A5.8 5.8 0 1 0 13.8 12a4.6 4.6 0 1 1-3-9.8z',
+  fang: 'M3.2 2.2c2.8 1.2 5.4 3.5 7.4 6.6l2.2 4.8-4.8-2.2c-3.1-2-5.4-4.6-6.6-7.4l1.8-1.8z',
+  torii_gate: 'M1.8 2.6h12.4v1.7H12v1.5h1.5v1.4H12v6.6h-1.6V7.2H5.6v6.6H4V7.2H2.5V5.8H4V4.3H1.8V2.6zm3.8 1.7v1.5h4.8V4.3H5.6z',
+  // +61 biểu tượng tối giản chuyên biệt để đạt đúng 100 icon riêng cho 100 Huy Hiệu
+  war_drum: 'M4 3.5h8c1.5 1.3 2.2 2.9 2.2 4.5s-.7 3.2-2.2 4.5H4C2.5 11.2 1.8 9.6 1.8 8S2.5 4.8 4 3.5zm.8 1.6v5.8h6.4V5.1H4.8zM6.4 6.5h3.2v3H6.4v-3z',
+  comet: 'M13.5 2.5l-1.2 3.8 2.2 1.1-3.8 1.2-1.1 2.2-1.2-3.8-2.2-1.1 3.8-1.2 1.1-2.2 1.2 1.2zM2 13.8l4.5-4.5 1.2 1.2L3.2 15 2 13.8zm-.5-3.3l3.2-3.2 1 1-3.2 3.2-1-1z',
+  bamboo_hat: 'M8 3.2L14.8 9.8c-2 1.2-4.3 1.7-6.8 1.7s-4.8-.5-6.8-1.7L8 3.2zm-2.8 9.3h5.6v1.3H5.2v-1.3z',
+  shatter_peak: 'M1.4 13.5L6.5 3l2.2 4.6-1.4 2.1 2.3-1.2L11 6l3.6 7.5H1.4zM8 1.2l1.2 2.2-1.2.8-1.2-.8L8 1.2z',
+  spirit_halo: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zm0 1.8a4.2 4.2 0 1 1 0 8.4 4.2 4.2 0 0 1 0-8.4zM8 5.4l.9 1.8 1.9.8-1.9.8L8 10.6l-.9-1.8-1.9-.8 1.9-.8L8 5.4z',
+  nascent_orb: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zm0 2.4a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zm-2.6 6.4c.5-1.4 1.4-2.1 2.6-2.1s2.1.7 2.6 2.1H5.4z',
+  golden_core: 'M8 2.4a5.6 5.6 0 1 0 0 11.2A5.6 5.6 0 0 0 8 2.4zm0 2.4a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zm0 1.7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+  jade_pillar: 'M5 2h6v1.8H5V2zm1 2.6h4v6.8H6V4.6zM4 12.2h8V14H4v-1.8z',
+  full_orbit: 'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.6a4.9 4.9 0 1 1 0 9.8 4.9 4.9 0 0 1 0-9.8zm0 2.5a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z',
+  prism_base: 'M8 1.8l5.8 10.6H2.2L8 1.8zm0 3.3L4.9 10.8h6.2L8 5.1zm-5.6 8.3h11.2v1.3H2.4v-1.3z',
+  nova_burst: 'M8 1l1.2 4.3 3.7-2.6-2.6 3.7L15 8l-4.3 1.2 2.6 3.7-3.7-2.6L8 15l-1.2-4.3-3.7 2.6 2.6-3.7L1 8l4.3-1.2-2.6-3.7 3.7 2.6L8 1z',
+  taiji: 'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 1.4a5.1 5.1 0 0 1 0 10.2 2.55 2.55 0 0 1 0-5.1 2.55 2.55 0 0 0 0-5.1zm0 1.65a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8zm0 5.1a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z',
+  ancient_pine: 'M8 1.5l3.8 4.2H9.6l2.8 3.4H10l2.8 3.2H8.8V14.5H7.2v-2.2H3.2L6 9.1H3.6l2.8-3.4H4.2L8 1.5z',
+  infinity_ring: 'M5 5.2a2.8 2.8 0 1 0 2.2 4.5L8 8.7l.8 1a2.8 2.8 0 1 0 0-3.4L8 7.3l-.8-1A2.8 2.8 0 0 0 5 5.2zm0 1.5a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zm6 0a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6z',
+  phoenix_crest: 'M8 1.6c1.5 1.8 2 3.8 1.4 5.6 1.9-.6 3.5-1.8 4.6-3.4-.3 3.4-1.7 5.9-4.1 7.4L8 14.5l-1.9-3.3C3.7 9.7 2.3 7.2 2 3.8c1.1 1.6 2.7 2.8 4.6 3.4C6 5.4 6.5 3.4 8 1.6z',
+  twin_prism: 'M5.5 2L9 8l-3.5 6L2 8l3.5-6zm5 0L14 8l-3.5 6L7 8l3.5-6z',
+  snowflake: 'M7.3 1.5h1.4v13H7.3v-13zM2.2 4.7l.7-1.2 11 6.3-.7 1.2-11-6.3zm11-1.2l.7 1.2-11 6.3-.7-1.2 11-6.3zM8 5.6L10.2 8 8 10.4 5.8 8 8 5.6z',
+  wind_swirl: 'M2 5.4h7.5a2 2 0 1 0-1.9-2.6l-1.4-.4A3.5 3.5 0 1 1 9.5 7H2V5.4zm0 3.2h10a2.5 2.5 0 1 1-2.4 3.2l1.4-.4a1 1 0 1 0 1-1.3H2V8.6zm0 3.2h5.2a1.8 1.8 0 1 1-1.7 2.3l1.3-.4a.5.5 0 1 0 .4-.7H2v-1.2z',
+  pentagram_seal: 'M8 1.4l1.9 4.5 4.8.4-3.7 3.1 1.1 4.8L8 11.7 3.9 14.2 5 9.4 1.3 6.3l4.8-.4L8 1.4z',
+  water_drop: 'M8 1.6C5.6 5.1 3.4 7.8 3.4 10.2a4.6 4.6 0 0 0 9.2 0C12.6 7.8 10.4 5.1 8 1.6zm-1.4 9.7a1.8 1.8 0 0 1-1.4-1.8c0-.8.4-1.7 1.1-2.7.2 1.8.8 3.1 1.8 3.8-.5.5-1 .7-1.5.7z',
+  ember_spark: 'M8 1.4l2.4 4.2 3.8 1.2-2.7 3.4.5 4.2L8 12.6 4 14.4l.5-4.2-2.7-3.4 3.8-1.2L8 1.4zm0 4.3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z',
+  earth_cube: 'M8 1.5l6 3.3v6.4L8 14.5l-6-3.3V4.8L8 1.5zm0 1.8L3.7 5.7 8 8.1l4.3-2.4L8 3.3zM3.4 7.3v3l3.9 2.2v-3L3.4 7.3zm9.2 0l-3.9 2.2v3l3.9-2.2v-3z',
+  celestial_eye: 'M8 2.2l1.1 2.2c2.4.4 4.3 2 5.3 3.6-1.3 2.1-3.6 3.8-6.4 3.8S2.9 10.1 1.6 8c1-1.6 2.9-3.2 5.3-3.6L8 2.2zm0 3.7a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2z',
+  clan_crest: 'M8 1.5L13.5 4v4.5c0 3.1-2.2 5.2-5.5 6.2-3.3-1-5.5-3.1-5.5-6.2V4L8 1.5zm0 2.6L5.6 8 8 11.4 10.4 8 8 4.1z',
+  jade_token: 'M5 1.8h6l2 2v8.4l-2 2H5l-2-2V3.8l2-2zm1.5 2.4v7.6h3V4.2h-3z',
+  spirit_lamp: 'M8 1.6c1 1.3 1.4 2.5.8 3.8-.3.7-1.3.7-1.6 0-.6-1.3-.2-2.5.8-3.8zM4.2 6.6h7.6l-1 4.2H5.2l-1-4.2zM6.8 11.6h2.4v1.2h2.2V14H4.6v-1.2h2.2v-1.2z',
+  medal_star: 'M4.5 1.5h7v4.2l-3.5 2-3.5-2V1.5zM8 7.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 1.4l.7 1.4 1.5.2-1.1 1 .3 1.5-1.4-.7-1.4.7.3-1.5-1.1-1 1.5-.2.7-1.4z',
+  guest_fan: 'M8 13.5L1.6 6.2A9.2 9.2 0 0 1 8 3.8c2.4 0 4.6.9 6.4 2.4L8 13.5zm0-7.9c-1.5 0-2.9.4-4.1 1.2L8 11.4l4.1-4.6C10.9 6 9.5 5.6 8 5.6z',
+  blood_scythe: 'M4.2 2.2c4.4-.2 8.2 1.8 9.8 5.4-2.1-1.3-4.6-1.6-7.2-1l-2.6 7.8-1.6-.5L5.2 6 3.5 5.5l.7-3.3z',
+  broken_chain: 'M5.2 3.2a2.6 2.6 0 0 0 0 5.2h1.2V6.8H5.2a1 1 0 1 1 0-2h1.6V3.2H5.2zm5.6 4.4H9.6v1.6h1.2a1 1 0 1 1 0 2H9.2v1.6h1.6a2.6 2.6 0 0 0 0-5.2zM6.8 11l2.4-6 1.3.5-2.4 6-1.3-.5z',
+  spear_tip: 'M13.8 2.2l-3.4 6.2-1.6-1.6-5.4 5.4-1.2-1.2 5.4-5.4-1.6-1.6 6.2-3.4 1.6 1.6z',
+  lone_blade: 'M12.8 1.5l1.2 1.2-8.2 9.2 1.1 1.1-1 1-1.6-1.6-1.5 1.5-1.1-1.1 1.5-1.5-1.6-1.6 1-1 1.1 1.1 9.1-8.3z',
+  war_helm: 'M8 1.5c3.4 0 5.8 2.4 5.8 5.8v4.2l-2.8 2.8H5L2.2 11.5V7.3C2.2 3.9 4.6 1.5 8 1.5zm0 2.2c-2 0-3.4 1.4-3.4 3.4v2.3h2.2V7.6h2.4v1.8h2.2V7.1c0-2-1.4-3.4-3.4-3.4z',
+  exorcist_bell: 'M8 1.8a1.2 1.2 0 0 1 1.2 1.2v.6c2 .5 3.3 2.2 3.3 4.4v3l1.3 1.4H2.2L3.5 11V8c0-2.2 1.3-3.9 3.3-4.4V3A1.2 1.2 0 0 1 8 1.8zm-1.4 11.4h2.8a1.4 1.4 0 0 1-2.8 0z',
+  blood_moon: 'M11.6 2.5A5.8 5.8 0 1 0 13.5 11a4.8 4.8 0 1 1-1.9-8.5zM10.5 6.2a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z',
+  thunder_cloud: 'M4.5 9.2a3 3 0 0 1-.2-6A4.2 4.2 0 0 1 12.2 4a2.7 2.7 0 0 1-.4 5.2H4.5zm4.1.6L6.2 13h2l-.7 2.2 3.3-3.6H8.9l.8-1.8H8.6z',
+  twin_swords_v: 'M3 2l4.2 9.4 1.3-.6L4.3 1.4 3 2zm10 0l-1.3-.6-4.2 9.4 1.3.6L13 2zM6.2 12.2h3.6v1.6H6.2v-1.6z',
+  iron_fist: 'M4 3.5h2v4H4v-4zm2.6-.7h2v4.7h-2V2.8zm2.6.5h2v4.2h-2V3.3zm2.6 1.2H13.5V9c0 2.6-2 4.8-4.8 4.8H6.5C4.2 13.8 2.5 12 2.5 9.6V7.8h1.5v1.5h7.8V4.5z',
+  beast_claw: 'M3 2.5c2.2 1.8 3.6 4.8 4 8.8-1.8-2.4-3.3-4.6-4.5-6.8L3 2.5zm4.5-.8c2.1 2.2 3.3 5.5 3.4 9.8-1.6-2.7-2.8-5.3-3.8-7.8l.4-2zm4.2 1.1c1.6 2.2 2.4 5 2.3 8.5-1.3-2.2-2.2-4.4-2.8-6.6l.5-1.9z',
+  elixir_gourd: 'M6.8 1.5h2.4v1.6H6.8V1.5zM8 3.6a2.3 2.3 0 0 1 1.6 3.9 3.6 3.6 0 1 1-3.2 0A2.3 2.3 0 0 1 8 3.6z',
+  herb_mortar: 'M11.6 2l1.4 1.4-2.8 2.8H8.6L11.6 2zM2.2 7.2h11.6c-.4 3.2-2.2 5.2-4.6 5.8v1.2H6.8V13c-2.4-.6-4.2-2.6-4.6-5.8z',
+  forge_flame: 'M8 1.4c1.6 1.8 2.6 3.6 2.6 5.3a2.6 2.6 0 1 1-5.2 0c0-1.7 1-3.5 2.6-5.3zM2.5 10.2h11v1.8h-2v2.2h-7V12h-2v-1.8z',
+  octa_array: 'M5.4 1.6h5.2l3.8 3.8v5.2l-3.8 3.8H5.4l-3.8-3.8V5.4l3.8-3.8zm.8 2L3.6 6.2v3.6l2.6 2.6h3.6l2.6-2.6V6.2L9.8 3.6H6.2zM8 5.8L10.2 8 8 10.2 5.8 8 8 5.8z',
+  tri_rune: 'M8 1.6l6.2 11.2H1.8L8 1.6zm0 3.2L4.4 11.2h7.2L8 4.8zm0 2.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z',
+  imperial_talisman: 'M4 1.4h8v13.2L8 12.2l-4 2.4V1.4zm2 2.2v1.6h4V3.6H6zm1.2 2.8v4.2h1.6V6.4H7.2z',
+  brush_pen: 'M12.6 1.6l1.8 1.8-6.8 6.8-2.4.6.6-2.4 6.8-6.8zM4.2 10.6c1 .2 1.6 1 1.4 2-.2 1.2-1.4 2-3.2 2.1.7-.9.9-1.7 1-2.5.1-.8.4-1.4.8-1.6z',
+  coin_stack: 'M8 2.2c3.2 0 5.5 1 5.5 2.2S11.2 6.6 8 6.6 2.5 5.6 2.5 4.4 4.8 2.2 8 2.2zm-5.5 4v2c0 1.2 2.3 2.2 5.5 2.2s5.5-1 5.5-2.2v-2C12.2 7.2 10.2 7.7 8 7.7s-4.2-.5-5.5-1.5zm0 3.6v2C2.5 13 4.8 14 8 14s5.5-1 5.5-2.2v-2c-1.3 1-3.3 1.5-5.5 1.5s-4.2-.5-5.5-1.5z',
+  treasure_chest: 'M2.2 5.2c0-1.6 1.3-2.8 3-2.8h5.6c1.7 0 3 1.2 3 2.8v1.6H2.2V5.2zm0 2.8h4.5v1.8h2.6V8h4.5v5.2H2.2V8z',
+  meridian_node: 'M8 1.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-4.5-4.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM7.2 5.4h1.6v5.2H7.2V5.4zM5.4 7.2h5.2v1.6H5.4V7.2z',
+  ancient_tome: 'M3 2h8.8A1.7 1.7 0 0 1 13.5 3.7V14H4.4A1.4 1.4 0 0 1 3 12.6V2zm2 2v7.8h6.5V4H5zm1.5 1.8h3.5v1.2H6.5V5.8zm0 2.4h3.5v1.2H6.5V8.2z',
+  twin_hearts: 'M5.2 3.4C3.5 3.4 2.2 4.7 2.2 6.4c0 2.8 3.6 5.2 5.8 6.8 2.2-1.6 5.8-4 5.8-6.8 0-1.7-1.3-3-3-3-1.2 0-2.2.7-2.8 1.6-.6-.9-1.6-1.6-2.8-1.6z',
+  moon_sun: 'M6.5 2.4a5.6 5.6 0 1 0 5.1 7.9 4.5 4.5 0 1 1-5.1-7.9zM11.6 3.5l.7 1.5 1.6.7-1.6.7-.7 1.5-.7-1.5-1.6-.7 1.6-.7.7-1.5z',
+  lineage_tree: 'M7.2 1.8h1.6v4.4h3.8v3.6h-1.6V7.8H8.8v3.4H7.2V7.8H5v2H3.4V6.2h3.8V1.8zM6.4 11.4h3.2v2.8H6.4v-2.8zM2.2 10.6h2.8v2.4H2.2v-2.4zm8.8 0h2.8v2.4H11v-2.4z',
+  dagger_cross: 'M2.6 2.6l3.2.8 2.2 2.2 2.2-2.2 3.2-.8-.8 3.2L10.4 8l2.2 2.2.8 3.2-3.2-.8L8 10.4l-2.2 2.2-3.2.8.8-3.2L5.6 8 3.4 5.8l-.8-3.2z',
+  incense_burner: 'M6.2 1.8c.5.8.5 1.7 0 2.5h1.4c.5-.8.5-1.7 0-2.5H6.2zm2.6 0c.5.8.5 1.7 0 2.5h1.4c.5-.8.5-1.7 0-2.5H8.8zM3.2 5.8h9.6c-.4 3.4-2 5.2-4.8 5.4-2.8-.2-4.4-2-4.8-5.4zM5 12h6v1.8H5V12z',
+  ascend_wings: 'M1.6 4.2c2.8.6 4.8 2.2 5.6 4.6V3.5L8 2l.8 1.5v5.3c.8-2.4 2.8-4 5.6-4.6-.8 3.4-2.6 5.6-5.6 6.8v3H7.2v-3c-3-1.2-4.8-3.4-5.6-6.8z',
+  five_petals: 'M8 1.6a2 2 0 0 1 1.6 3.2 2 2 0 0 1 2.5 3.1 2 2 0 0 1-1.9 3.5 2 2 0 0 1-4.4 0 2 2 0 0 1-1.9-3.5 2 2 0 0 1 2.5-3.1A2 2 0 0 1 8 1.6zm0 4.8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z',
+  three_rings: 'M8 2a3.3 3.3 0 1 0 0 6.6A3.3 3.3 0 0 0 8 2zm0 1.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM4.8 7.4a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zm0 1.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zm6.4-1.5a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zm0 1.5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z',
+  trophy_cup: 'M3.5 2h9v3c0 2.2-1.4 4-3.6 4.5V12h2.4v1.8H4.7V12h2.4V9.5C4.9 9 3.5 7.2 3.5 5V2zm-2 1h1.5v2.4c0 .8-.6 1.4-1.5 1.4V3zm11.5 0h1.5v3.8c-.9 0-1.5-.6-1.5-1.4V3z',
+  cave_portal: 'M8 1.8c3.6 0 6.2 2.9 6.2 6.8V14H11V9c0-1.9-1.2-3.4-3-3.4S5 7.1 5 9v5H1.8V8.6C1.8 4.7 4.4 1.8 8 1.8zm0 5.6a2 2 0 0 1 2 2V14H6V9.4a2 2 0 0 1 2-2z',
+  heaven_decree: 'M3.2 2.2h9.6v2.2h-1.2v7.2h1.2v2.2H3.2v-2.2h1.2V4.4H3.2V2.2zm2.8 2.2v7.2h4V4.4H6zm1.2 1.8h1.6v3.6H7.2V6.2z',
+};
+
+// Ánh xạ 1-1 chính xác 100 Huy Hiệu -> 100 Icon SVG khác nhau hoàn toàn
+const BADGE_ID_ICON_MAP = {
+  chinh_dao_minh_chu: 'sun_flame',
+  ma_dao_minh_chu: 'demon_horns',
+  de_nhat_ma_tu: 'skull',
+  de_nhat_chinh_dao: 'lotus',
+  de_nhat_thien_ha: 'crown',
+  tien_gioi_chi_ton: 'spark_star',
+  nhan_gian_chi_ton: 'halberd',
+  thien_ha_cu_dau: 'crossed_swords',
+  nhat_phuong_ba_chu: 'banner',
+  danh_chan_nhat_phuong: 'war_drum',
+  thien_kieu_bang_thu: 'comet',
+  an_the_cao_nhan: 'bamboo_hat',
+  pha_canh_cuong_gia: 'shatter_peak',
+  tam_bach_hoa_than: 'spirit_halo',
+  bach_tue_nguyen_anh: 'nascent_orb',
+  thieu_nien_kim_dan: 'golden_core',
+  nhi_thap_truc_co: 'jade_pillar',
+  dai_vien_man_ky: 'full_orbit',
+  hoan_my_dao_co: 'prism_base',
+  van_co_ky_tai: 'nova_burst',
+  dai_dao_chi_gian: 'taiji',
+  hoa_thach_co_tu: 'hourglass',
+  thien_nien_lao_to: 'ancient_pine',
+  truong_sinh_cuu_thi: 'infinity_ring',
+  thien_hoa_luyen_tam: 'phoenix_crest',
+  di_hoa_chi_chu: 'flame',
+  bien_di_linh_can: 'twin_prism',
+  thien_linh_can: 'crystal',
+  loi_linh_chi_the: 'lightning',
+  bang_linh_chi_the: 'snowflake',
+  phong_linh_chi_the: 'wind_swirl',
+  ngu_hanh_vien_man: 'pentagram_seal',
+  kim_linh_kiem_the: 'sword',
+  moc_linh_truong_sinh: 'leaf',
+  thuy_linh_huyen_am: 'water_drop',
+  hoa_linh_viem_the: 'ember_spark',
+  tho_linh_hau_tai: 'earth_cube',
+  tien_thien_dao_the: 'celestial_eye',
+  thai_thuong_lao_to: 'pagoda',
+  nhat_tong_chi_chu: 'torii_gate',
+  nhat_toc_chi_chu: 'clan_crest',
+  bo_lac_dai_tu_truong: 'fang',
+  de_nhat_quoc_su: 'imperial_seal',
+  dai_truong_lao: 'jade_token',
+  chan_truyen_de_tu: 'spirit_lamp',
+  khai_son_to_su: 'mountain',
+  de_nhat_cong_than: 'medal_star',
+  khach_khanh_chi_ton: 'guest_fan',
+  diet_mon_ma_dau: 'blood_scythe',
+  thien_ha_cong_dich: 'broken_chain',
+  bach_chien_bach_thang: 'laurel',
+  bat_bai_chien_than: 'spear_tip',
+  co_doc_cau_bai: 'lone_blade',
+  sa_truong_cu_dau: 'shield',
+  dai_chien_cong_huan: 'war_helm',
+  tru_ma_ve_dao: 'exorcist_bell',
+  huyet_hai_ma_ton: 'blood_moon',
+  tu_nhan_thien_kiep: 'thunder_cloud',
+  thien_menh_chi_tu: 'eye',
+  kiem_dao_tong_su: 'twin_swords_v',
+  the_tu_kim_than: 'iron_fist',
+  do_sat_yeu_vuong: 'beast_claw',
+  van_nghe_thong_tai: 'bagua',
+  dan_thanh: 'elixir_gourd',
+  dan_dao_tong_su: 'cauldron',
+  dan_dao_dai_su: 'herb_mortar',
+  khi_thanh: 'forge_flame',
+  khi_dao_tong_su: 'hammer',
+  khi_dao_dai_su: 'anvil_blade',
+  tran_thanh: 'octa_array',
+  tran_dao_tong_su: 'hex_seal',
+  tran_dao_dai_su: 'tri_rune',
+  phu_thanh: 'imperial_talisman',
+  phu_dao_tong_su: 'talisman',
+  phu_dao_dai_su: 'brush_pen',
+  ngu_linh_chi_chu: 'paw',
+  phu_dich_thien_ha: 'ingot',
+  van_bao_cu_phu: 'coin_stack',
+  kim_son_ngan_hai: 'treasure_chest',
+  than_bao_man_than: 'relic_gem',
+  tu_bao_bon_chu: 'chalice',
+  kinh_mach_dai_thanh: 'meridian_node',
+  don_phuong_bac_si: 'scroll',
+  truyen_thua_co_bao: 'ancient_tome',
+  dao_lu_thanh_quan: 'twin_hearts',
+  song_tu_tien_lu: 'moon_sun',
+  dao_thong_van_dai: 'lineage_tree',
+  thien_ha_tri_ky: 'knot',
+  giao_du_quang_khoat: 'waves',
+  cuu_dich_tu_phuong: 'dagger_cross',
+  pham_tran_luyen_tam: 'incense_burner',
+  hong_tran_khach: 'compass',
+  phi_thang_chi_to: 'ascend_wings',
+  van_kiep_luan_hoi: 'vortex',
+  ngu_the_tuc_tue: 'five_petals',
+  tam_sinh_tam_the: 'three_rings',
+  van_co_thanh_tuu: 'trophy_cup',
+  tuyet_canh_sinh_ton: 'moon',
+  dong_phu_luan_hoi_chu: 'cave_portal',
+  thien_dao_chung_nhan: 'heaven_decree',
 };
 
 const REALM_ICON_KEYS = [
@@ -1180,12 +1356,15 @@ function resolveBadgeIconKey(badge) {
   const text = stripViAccents(normalizeBadgeText(badge?.text || ''));
   const variant = String(badge?.variant || '').toLowerCase();
 
-  // Map cụ thể theo id / từ khóa nổi bật (đã khử dấu tiếng Việt) để 22+ huy hiệu không trùng icon
+  // Ưu tiên ánh xạ 1-1 chính xác cho toàn bộ 100 Huy Hiệu (0 trùng lặp)
+  if (id && BADGE_ID_ICON_MAP[id]) return BADGE_ID_ICON_MAP[id];
+
+  // Map cụ thể theo id / từ khóa nổi bật (đã khử dấu tiếng Việt, né chữ 'hóa' gây nhầm 'hỏa')
   if (id.includes('diet_mon') || id.includes('ma_dao') || id.includes('ma_tu') || text.includes('ma dau') || text.includes('ma dao')) return 'demon_horns';
   if (id.includes('cong_dich') || text.includes('cong dich') || text.includes('ac danh') || text.includes('huyet ma')) return 'skull';
   if (id.includes('cuu_dich') || text.includes('cuu dich') || text.includes('sat than')) return 'halberd';
   if (id.includes('thien_hoa') || text.includes('thien hoa') || text.includes('phan thien')) return 'sun_flame';
-  if (id.includes('di_hoa') || group.includes('fire') || text.includes('di hoa') || text.includes('hoa')) return 'flame';
+  if (id.includes('di_hoa') || id.includes('hoa_linh') || group.includes('fire') || text.includes('di hoa') || text.includes('ly hoa')) return 'flame';
   if (id.includes('nhat_toc') || id.includes('tong_chu') || id.includes('minh_chu') || id.includes('de_nhat') || text.includes('chi chu') || text.includes('minh chu') || text.includes('de nhat')) return 'crown';
   if (id.includes('phu_dich') || text.includes('phu dich') || text.includes('cu phu') || text.includes('tai phu')) return 'ingot';
   if (id.includes('tu_bao') || text.includes('tu bao') || text.includes('gian thuong') || text.includes('thuong')) return 'chalice';
@@ -1203,7 +1382,8 @@ function resolveBadgeIconKey(badge) {
   if (id.includes('dan_') || text.includes('dan phuong') || text.includes('luyen dan') || text.includes('dan su') || text.includes('duoc')) return 'cauldron';
   if (id.includes('lang_khach') || text.includes('lang khach') || text.includes('du lich') || text.includes('tieu dao')) return 'compass';
   if (id.includes('giao_du') || id.includes('tu_hai') || text.includes('giao du') || text.includes('tu hai') || text.includes('thuy')) return 'waves';
-  if (id.includes('tran') || id.includes('phu_luc') || text.includes('tran phap') || text.includes('phu luc')) return 'hex_seal';
+  if (id.includes('tran') || text.includes('tran phap')) return 'hex_seal';
+  if (id.includes('phu_') || text.includes('phu luc') || text.includes('che phu')) return 'talisman';
   if (id.includes('loi') || id.includes('do_kiep') || text.includes('loi kiep') || text.includes('do kiep')) return 'lightning';
   if (id.includes('tho_') || id.includes('truong_sinh') || id.includes('chuyen_the') || text.includes('truong sinh') || text.includes('chuyen the')) return 'hourglass';
   if (id.includes('thien_co') || id.includes('than_thuc') || text.includes('thien co') || text.includes('than thuc')) return 'eye';
@@ -1212,7 +1392,20 @@ function resolveBadgeIconKey(badge) {
   if (text.includes('moc') || text.includes('thao')) return 'leaf';
 
   // Fallback theo variant
-  if (variant === 'demon_supreme') return 'demon_horns';
+  if (variant === 'celestial_righteous') return 'sun_flame';
+  if (variant === 'abyss_sovereign' || variant === 'demon_supreme') return 'demon_horns';
+  if (variant === 'immortal_prism') return 'spark_star';
+  if (variant === 'ascension_vortex') return 'vortex';
+  if (variant === 'dragon_crimson') return 'halberd';
+  if (variant === 'ancient_jade') return 'pagoda';
+  if (variant === 'alchemy_emerald') return 'cauldron';
+  if (variant === 'forge_copper') return 'hammer';
+  if (variant === 'array_indigo') return 'hex_seal';
+  if (variant === 'talisman_amber') return 'talisman';
+  if (variant === 'war_banner') return 'banner';
+  if (variant === 'chrono_bronze') return 'hourglass';
+  if (variant === 'aurora_teal') return 'bagua';
+  if (variant === 'eclipse_void') return 'moon';
   if (variant === 'righteous_supreme') return 'lotus';
   if (variant === 'imperial_gold' || variant === 'celestial_gold') return 'crown';
   if (variant === 'flame_ruby') return 'flame';
@@ -1232,7 +1425,52 @@ function resolveBadgeStyleArchetype(badge) {
   const text = stripViAccents(normalizeBadgeText(badge?.text || ''));
   const v = String(badge?.variant || '').toLowerCase();
 
-  // 14 dòng hiệu ứng VFX + Khung viền phẩm chất + Shader riêng biệt (không còn dùng chung 1 kiểu!)
+  // 24 dòng hiệu ứng VFX + Khung viền phẩm chất riêng biệt
+  if (v === 'celestial_righteous' || id === 'chinh_dao_minh_chu') {
+    return { fx: 'fx-celestial', frame: 'frame-celestial' };
+  }
+  if (v === 'abyss_sovereign' || id === 'ma_dao_minh_chu') {
+    return { fx: 'fx-abyss', frame: 'frame-abyss' };
+  }
+  if (v === 'immortal_prism' || id === 'tien_gioi_chi_ton') {
+    return { fx: 'fx-ascension', frame: 'frame-prism' };
+  }
+  if (v === 'ascension_vortex' || id === 'phi_thang_chi_to') {
+    return { fx: 'fx-vortex', frame: 'frame-orbital' };
+  }
+  if (v === 'dragon_crimson' || id === 'nhan_gian_chi_ton') {
+    return { fx: 'fx-flame', frame: 'frame-crest' };
+  }
+  if (v === 'ancient_jade' || id === 'thai_thuong_lao_to' || id === 'khai_son_to_su') {
+    return { fx: 'fx-jade', frame: 'frame-plaque' };
+  }
+  if (v === 'aurora_teal' || id === 'van_nghe_thong_tai' || id === 'danh_chan_nhat_phuong') {
+    return { fx: 'fx-aurora', frame: 'frame-prism' };
+  }
+  if (v === 'alchemy_emerald' || id.startsWith('dan_')) {
+    return { fx: 'fx-alchemy', frame: 'frame-plaque' };
+  }
+  if (v === 'forge_copper' || id.startsWith('khi_')) {
+    return { fx: 'fx-forge', frame: 'frame-forged' };
+  }
+  if (v === 'array_indigo' || v === 'talisman_amber' || id.startsWith('tran_') || id.startsWith('phu_')) {
+    return { fx: 'fx-runes', frame: 'frame-arc' };
+  }
+  if (v === 'eclipse_void' || id === 'tuyet_canh_sinh_ton' || id === 'huyet_hai_ma_ton' || id === 'bat_bai_chien_than') {
+    return { fx: 'fx-eclipse', frame: 'frame-jagged' };
+  }
+  if (v === 'chrono_bronze' || id === 'hoa_thach_co_tu' || id === 'thien_nien_lao_to' || id === 'tam_bach_hoa_than') {
+    return { fx: 'fx-chrono', frame: 'frame-coin' };
+  }
+  if (v === 'war_banner' || id === 'bach_chien_bach_thang' || id === 'dai_chien_cong_huan' || id === 'nhat_phuong_ba_chu') {
+    return { fx: 'fx-sword', frame: 'frame-blade' };
+  }
+  if (id === 'de_nhat_chinh_dao') {
+    return { fx: 'fx-sword', frame: 'frame-blade' };
+  }
+  if (id === 'de_nhat_ma_tu') {
+    return { fx: 'fx-blood', frame: 'frame-jagged' };
+  }
   // 1. Luân Hồi / Động Chủ / Cổ Tu — Khung viên nang + vòng hào quang xoay
   if (id.includes('luan_hoi') || id.includes('dong_phu') || id.includes('ngu_the') || text.includes('luan hoi') || text.includes('dong chu')) {
     return { fx: 'fx-vortex', frame: 'frame-orbital' };
@@ -1311,16 +1549,26 @@ function createBadgeSvgIcon(iconKey) {
   return wrap;
 }
 
-function resolveBadgeTier(badge) {
+export function getBadgeRarityMeta(badge) {
   const p = Number(badge?.priority) || 0;
   const v = String(badge?.variant || '');
-  if (p >= 880 || v === 'demon_supreme' || v === 'celestial_gold' || v === 'imperial_gold' || v === 'righteous_supreme' || v === 'crimson_rank' || v === 'flame_ruby') {
-    return 'tier-mythic';
+  if (p >= 940 || v === 'celestial_righteous' || v === 'abyss_sovereign' || v === 'immortal_prism' || v === 'ascension_vortex' || v === 'dragon_crimson') {
+    return { level: 5, cls: 'rarity-5', tier: 'tier-mythic', label: 'Chí Tôn' };
   }
-  if (p >= 680 || v === 'starlight_violet' || v === 'sect_gold' || v === 'blood_crimson' || v === 'jade_rank') {
-    return 'tier-epic';
+  if (p >= 860 || v === 'demon_supreme' || v === 'righteous_supreme' || v === 'ancient_jade' || v === 'crimson_rank' || v === 'flame_ruby') {
+    return { level: 4, cls: 'rarity-4', tier: 'tier-mythic', label: 'Truyền Thuyết' };
   }
-  return 'tier-rare';
+  if (p >= 760 || v === 'celestial_gold' || v === 'imperial_gold' || v === 'starlight_violet') {
+    return { level: 3, cls: 'rarity-3', tier: 'tier-epic', label: 'Sử Thi' };
+  }
+  if (p >= 660 || v === 'sect_gold' || v === 'blood_crimson' || v === 'jade_rank') {
+    return { level: 2, cls: 'rarity-2', tier: 'tier-epic', label: 'Linh Phẩm' };
+  }
+  return { level: 1, cls: 'rarity-1', tier: 'tier-rare', label: 'Phổ Thông' };
+}
+
+function resolveBadgeTier(badge) {
+  return getBadgeRarityMeta(badge).tier;
 }
 
 function splitBadgeIconAndText(raw) {
@@ -1330,13 +1578,58 @@ function splitBadgeIconAndText(raw) {
   return { icon: '✦', text: str };
 }
 
+let __qlthNativeTipEl = null;
+function ensureNativeGameTip() {
+  if (__qlthNativeTipEl && __qlthNativeTipEl.isConnected) return __qlthNativeTipEl;
+  const el = document.createElement('div');
+  el.className = 'ui-hover-tip';
+  el.dataset.qlthTip = '1';
+  el.style.display = 'none';
+  el.style.zIndex = '9999';
+  document.body.appendChild(el);
+  const hide = () => { el.style.display = 'none'; };
+  window.addEventListener('scroll', hide, true);
+  window.addEventListener('pointerdown', hide, true);
+  window.addEventListener('blur', hide);
+  __qlthNativeTipEl = el;
+  return el;
+}
+
+function bindNativeGameTip(target, text) {
+  if (!target || !text) return;
+  const show = (ev) => {
+    const tip = ensureNativeGameTip();
+    tip.textContent = text;
+    tip.style.display = 'block';
+    const pad = 12;
+    const rect = target.getBoundingClientRect();
+    const tw = tip.offsetWidth || 200;
+    const th = tip.offsetHeight || 40;
+    let left = (ev?.clientX ?? rect.right) + 14;
+    if (left + tw > window.innerWidth - pad) left = Math.max(pad, (ev?.clientX ?? rect.left) - tw - 14);
+    let top = ev?.clientY ?? (rect.top + rect.height / 2);
+    const halfH = th / 2;
+    if (top - halfH < pad) top = pad + halfH;
+    if (top + halfH > window.innerHeight - pad) top = window.innerHeight - pad - halfH;
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  };
+  const hide = () => {
+    if (__qlthNativeTipEl) __qlthNativeTipEl.style.display = 'none';
+  };
+  target.addEventListener('mouseenter', show);
+  target.addEventListener('mousemove', show);
+  target.addEventListener('mouseleave', hide);
+}
+
 export function createTitlePillElement(tp, { index = 0 } = {}) {
-  const tier = resolveBadgeTier(tp);
+  const rarity = getBadgeRarityMeta(tp);
   const { fx, frame: frameCls } = resolveBadgeStyleArchetype(tp);
   const el = document.createElement('span');
-  el.className = `qlth-title-pill is-${tp.variant || 'jade_rank'} ${tier} ${fx} ${frameCls}`;
+  el.className = `qlth-title-pill is-${tp.variant || 'jade_rank'} ${rarity.tier} ${rarity.cls} ${fx} ${frameCls}`;
   el.style.setProperty('--qlth-delay', `${((index % 9) * 0.43).toFixed(2)}s`);
-  if (tp.reason) el.title = tp.reason;
+  if (tp.reason) bindNativeGameTip(el, `${rarity.label}
+${tp.reason}`);
 
   const frame = document.createElement('span');
   frame.className = 'qlth-pill-frame';
@@ -1373,7 +1666,7 @@ export function renderBadgeNode(badgeData, { animated = true, skipRealmPill = fa
     if (badgeData.realmPill.style.icon) rp.style.setProperty('--qlth-icon', badgeData.realmPill.style.icon);
     if (badgeData.realmPill.style.border) rp.style.setProperty('--qlth-glow', badgeData.realmPill.style.border);
     rp.style.setProperty('--qlth-delay', '0s');
-    if (badgeData.realmPill.reason) rp.title = badgeData.realmPill.reason;
+    if (badgeData.realmPill.reason) bindNativeGameTip(rp, badgeData.realmPill.reason);
 
     const realmFrame = document.createElement('span');
     realmFrame.className = 'qlth-pill-frame';

@@ -460,6 +460,35 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   100% { transform: translateY(-14px) scale(1.08); opacity: 0; }
 }
 
+@keyframes qlth-aurora-flow {
+  0% { background-position: 0% 50%; opacity: 0.52; }
+  50% { background-position: 100% 50%; opacity: 0.96; }
+  100% { background-position: 0% 50%; opacity: 0.52; }
+}
+
+@keyframes qlth-rune-pulse {
+  0%, 100% { opacity: 0.32; filter: brightness(0.95); }
+  45% { opacity: 0.98; filter: brightness(1.3); }
+  70% { opacity: 0.58; filter: brightness(1.05); }
+}
+
+@keyframes qlth-forge-glow {
+  0%, 100% { opacity: 0.44; transform: scaleY(0.96); }
+  50% { opacity: 0.96; transform: scaleY(1.08); }
+}
+
+@keyframes qlth-eclipse-orbit {
+  0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 0.5; }
+  50% { opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) rotate(-360deg); opacity: 0.5; }
+}
+
+@keyframes qlth-chrono-sweep {
+  0% { background-position: 0% 0%; opacity: 0.4; }
+  50% { background-position: 100% 100%; opacity: 0.9; }
+  100% { background-position: 0% 0%; opacity: 0.4; }
+}
+
 .qlth-main-badge-host {
   margin: 4px 0 6px;
 }
@@ -516,6 +545,8 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0.025em;
+  white-space: nowrap;
+  max-width: 100%;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.74);
   box-shadow:
     inset 0 0 10px -3px var(--qlth-glow, rgba(242, 202, 108, 0.45)),
@@ -694,6 +725,9 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 .qlth-pill-label {
   position: relative;
   z-index: 2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* =========================================================================
@@ -717,16 +751,16 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     linear-gradient(90deg, rgba(254, 240, 138, 0.7), transparent 20%, transparent 80%, rgba(254, 240, 138, 0.7)) bottom / 100% 1.5px no-repeat,
     linear-gradient(110deg, rgba(254, 240, 138, 0.22) 0%, transparent 46%, rgba(251, 191, 36, 0.26) 100%);
 }
-.qlth-badge-stack.is-anim .fx-imperial .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-imperial .qlth-pill-frame {
   animation: qlth-aura-breathe 3.4s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-imperial .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-imperial .qlth-pill-shine {
   display: block;
   width: 26%;
   background: linear-gradient(90deg, transparent 0%, rgba(254, 249, 195, 0.58) 50%, transparent 100%);
   animation: qlth-blade-slash 4.6s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-imperial .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-imperial .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 18% 72%, #fef9c3 0 1.4px, rgba(250, 204, 21, 0.75) 2.6px, transparent 5.2px),
@@ -762,10 +796,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   opacity: 0.56;
   transform: translate(-50%, -50%);
 }
-.qlth-badge-stack.is-anim .fx-vortex .qlth-pill-frame::before {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-vortex .qlth-pill-frame::before {
   animation: qlth-vortex-spin 6.5s linear var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-vortex .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-vortex .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 22% 30%, #ffffff 0 1.3px, rgba(56, 189, 248, 0.8) 2.5px, transparent 5px),
@@ -788,10 +822,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   background: linear-gradient(120deg, rgba(244, 114, 182, 0.34) 0%, rgba(250, 204, 21, 0.28) 32%, rgba(56, 189, 248, 0.34) 66%, rgba(192, 132, 252, 0.38) 100%);
   background-size: 240% 240%;
 }
-.qlth-badge-stack.is-anim .fx-relic .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-relic .qlth-pill-frame {
   animation: qlth-prism-sweep 4.4s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-relic .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-relic .qlth-pill-shine {
   display: block;
   width: 24%;
   background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.72) 50%, transparent 100%);
@@ -807,7 +841,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 16px -2px rgba(139, 92, 246, 0.66),
     0 2px 7px rgba(0, 0, 0, 0.46);
 }
-.qlth-badge-stack.is-anim .fx-starlight .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-starlight .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 14% 26%, #ffffff 0 1.5px, rgba(196, 181, 253, 0.85) 2.8px, transparent 5.6px),
@@ -817,7 +851,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   background-repeat: no-repeat;
   animation: qlth-star-twinkle 2.2s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-starlight .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-starlight .qlth-pill-shine {
   display: block;
   width: 20%;
   background: linear-gradient(90deg, transparent 0%, rgba(224, 242, 254, 0.62) 50%, transparent 100%);
@@ -833,7 +867,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 18px -1px rgba(225, 29, 72, 0.82),
     0 2px 8px rgba(0, 0, 0, 0.58);
 }
-.qlth-badge-stack.is-anim .fx-demon {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-demon {
   animation: qlth-demon-border 2.3s ease-in-out var(--qlth-delay, 0s) infinite;
 }
 .qlth-title-pill.fx-demon .qlth-pill-frame {
@@ -841,10 +875,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     linear-gradient(180deg, rgba(185, 28, 28, 0.55) 0%, transparent 38%),
     linear-gradient(0deg, rgba(147, 51, 234, 0.45) 0%, rgba(225, 29, 72, 0.22) 55%, transparent 100%);
 }
-.qlth-badge-stack.is-anim .fx-demon .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-demon .qlth-pill-frame {
   animation: qlth-demon-pulse 2.3s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-demon .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-demon .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(ellipse 2.2px 6px at 18% 12%, #ff2a55 0 48%, rgba(185, 28, 28, 0.85) 75%, transparent 100%),
@@ -864,17 +898,17 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 17px -1px rgba(220, 38, 38, 0.8),
     0 2px 7px rgba(0, 0, 0, 0.54);
 }
-.qlth-badge-stack.is-anim .fx-blood {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-blood {
   animation: qlth-demon-border 2.7s ease-in-out var(--qlth-delay, 0s) infinite;
 }
 .qlth-title-pill.fx-blood .qlth-pill-frame {
   background: linear-gradient(90deg, rgba(220, 38, 38, 0.44) 0%, transparent 38%, transparent 62%, rgba(220, 38, 38, 0.44) 100%);
   background-size: 200% 100%;
 }
-.qlth-badge-stack.is-anim .fx-blood .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-blood .qlth-pill-frame {
   animation: qlth-qi-drift 2.8s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-blood .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-blood .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(ellipse 2.2px 6.5px at 24% 8%, #ff3b3b 0 48%, rgba(185, 28, 28, 0.9) 76%, transparent 100%),
@@ -883,7 +917,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   background-repeat: no-repeat;
   animation: qlth-blood-drip 2.1s ease-in var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-blood .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-blood .qlth-pill-shine {
   display: block;
   width: 16%;
   background: linear-gradient(90deg, transparent 0%, rgba(254, 150, 150, 0.72) 50%, transparent 100%);
@@ -900,7 +934,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 24px -2px rgba(239, 68, 68, 0.72),
     0 2px 7px rgba(0, 0, 0, 0.5);
 }
-.qlth-badge-stack.is-anim .fx-flame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-flame {
   animation: qlth-fire-border 1.65s ease-in-out var(--qlth-delay, 0s) infinite;
 }
 .qlth-title-pill.fx-flame .qlth-pill-frame {
@@ -910,10 +944,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     radial-gradient(ellipse 28% 74% at 84% 105%, rgba(254, 240, 138, 0.6) 0%, rgba(239, 68, 68, 0.46) 48%, transparent 78%),
     linear-gradient(0deg, rgba(249, 115, 22, 0.46) 0%, transparent 66%);
 }
-.qlth-badge-stack.is-anim .fx-flame .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-flame .qlth-pill-frame {
   animation: qlth-fire-lick 1.4s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-flame .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-flame .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 14% 84%, #fef9c3 0 1.6px, rgba(251, 146, 60, 0.85) 3px, transparent 5.6px),
@@ -933,13 +967,13 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 15px -2px var(--qlth-glow, rgba(248, 113, 113, 0.68)),
     0 2px 7px rgba(0, 0, 0, 0.5);
 }
-.qlth-badge-stack.is-anim .fx-sword .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-sword .qlth-pill-shine {
   display: block;
   width: 22%;
   background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%);
   animation: qlth-blade-slash 3.0s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-sword .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-sword .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 24% 34%, #ffffff 0 1.3px, rgba(226, 232, 240, 0.75) 2.4px, transparent 4.8px),
@@ -958,13 +992,13 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 14px -2px rgba(234, 179, 8, 0.62),
     0 2px 7px rgba(0, 0, 0, 0.48);
 }
-.qlth-badge-stack.is-anim .fx-metal .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-metal .qlth-pill-shine {
   display: block;
   width: 24%;
   background: linear-gradient(90deg, transparent 0%, rgba(254, 249, 195, 0.85) 50%, transparent 100%);
   animation: qlth-blade-slash 3.6s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-metal .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-metal .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 22% 72%, #fef9c3 0 1.3px, rgba(250, 204, 21, 0.72) 2.4px, transparent 4.8px),
@@ -983,7 +1017,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     0 0 16px -2px rgba(234, 179, 8, 0.68),
     0 2px 7px rgba(0, 0, 0, 0.46);
 }
-.qlth-badge-stack.is-anim .fx-wealth .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-wealth .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 18% 78%, #fef9c3 0 1.5px, rgba(250, 204, 21, 0.8) 2.8px, transparent 5.4px),
@@ -992,7 +1026,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   background-repeat: no-repeat;
   animation: qlth-ember-rise 2.6s linear var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-wealth .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-wealth .qlth-pill-shine {
   display: block;
   width: 24%;
   background: linear-gradient(90deg, transparent 0%, rgba(254, 240, 138, 0.64) 50%, transparent 100%);
@@ -1011,10 +1045,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 .qlth-title-pill.fx-thunder .qlth-pill-frame {
   box-shadow: inset 0 0 0 1.5px rgba(224, 231, 255, 0.9), inset 0 0 16px rgba(56, 189, 248, 0.65);
 }
-.qlth-badge-stack.is-anim .fx-thunder .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-thunder .qlth-pill-frame {
   animation: qlth-thunder-arc 3.2s linear var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-thunder .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-thunder .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 28% 30%, #ffffff 0 1.4px, rgba(56, 189, 248, 0.9) 2.6px, transparent 5.2px),
@@ -1038,10 +1072,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
     radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.55) 0 2.5px, transparent 14px);
   background-size: 160% 160%, 140% 140%;
 }
-.qlth-badge-stack.is-anim .fx-frost .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-frost .qlth-pill-frame {
   animation: qlth-frost-drift 4.2s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-frost .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-frost .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 18% 12%, #ffffff 0 1.4px, rgba(186, 230, 253, 0.85) 2.6px, transparent 5px),
@@ -1062,10 +1096,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 .qlth-title-pill.fx-beast .qlth-pill-frame {
   background: radial-gradient(ellipse at 50% 100%, var(--qlth-glow, rgba(245, 158, 11, 0.48)) 0%, transparent 74%);
 }
-.qlth-badge-stack.is-anim .fx-beast .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-beast .qlth-pill-frame {
   animation: qlth-aura-breathe 2.6s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-beast .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-beast .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 22% 82%, #fef3c7 0 1.4px, var(--qlth-glow, rgba(245, 158, 11, 0.82)) 2.6px, transparent 5.2px),
@@ -1087,10 +1121,10 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   background: linear-gradient(90deg, transparent 0%, rgba(153, 246, 228, 0.36) 50%, transparent 100%);
   background-size: 220% 100%;
 }
-.qlth-badge-stack.is-anim .fx-jade .qlth-pill-frame {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-jade .qlth-pill-frame {
   animation: qlth-qi-drift 4.2s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-jade .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-jade .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(circle at 20% 80%, #ecfdf5 0 1.4px, rgba(52, 211, 153, 0.82) 2.6px, transparent 5.2px),
@@ -1112,7 +1146,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 .qlth-title-pill.fx-silk .qlth-pill-frame {
   background: linear-gradient(110deg, rgba(251, 207, 232, 0.3) 0%, transparent 48%, rgba(254, 215, 170, 0.3) 100%);
 }
-.qlth-badge-stack.is-anim .fx-silk .qlth-pill-spark {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-silk .qlth-pill-spark {
   opacity: 1;
   background-image:
     radial-gradient(ellipse 3.6px 2px at 18% 26%, #fdf2f8 0 60%, rgba(244, 114, 182, 0.72) 86%, transparent 100%),
@@ -1121,7 +1155,7 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   background-repeat: no-repeat;
   animation: qlth-petal-drift 3.2s ease-in-out var(--qlth-delay, 0s) infinite;
 }
-.qlth-badge-stack.is-anim .fx-silk .qlth-pill-shine {
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-silk .qlth-pill-shine {
   display: block;
   width: 26%;
   background: linear-gradient(90deg, transparent 0%, rgba(252, 231, 243, 0.56) 50%, transparent 100%);
@@ -1130,137 +1164,137 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 
 /* Ma Đạo Chí Tôn — đỏ rượu nho chuyển tím thẫm + viền hồng ruby sắc nét */
 .qlth-title-pill.is-demon_supreme {
-  background: linear-gradient(96deg, #3e081a 0%, #5c0c2b 52%, #4a125c 100%);
-  border-color: rgba(244, 63, 94, 0.85);
+  background: linear-gradient(100deg, #3b071e 0%, #700d38 48%, #581c87 100%);
+  border-color: #fb7185;
   color: #fff2f5;
   --qlth-icon: #fda4af;
-  --qlth-glow: rgba(244, 63, 94, 0.55);
+  --qlth-glow: rgba(244, 63, 94, 0.78);
 }
 
-/* Chính Đạo Chí Tôn — thanh lam thẫm + viền thiên thanh */
+/* Chính Đạo Chí Tôn — thanh lam lưu ly rực sáng + viền thiên thanh */
 .qlth-title-pill.is-righteous_supreme {
-  background: linear-gradient(96deg, #0d233a 0%, #143b5c 54%, #184f66 100%);
-  border-color: rgba(125, 211, 252, 0.72);
-  color: #f0f8ff;
-  --qlth-icon: #93d5fd;
-  --qlth-glow: rgba(56, 189, 248, 0.48);
+  background: linear-gradient(100deg, #082f49 0%, #0369a1 50%, #0e7490 100%);
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+  --qlth-icon: #bae6fd;
+  --qlth-glow: rgba(56, 189, 248, 0.78);
 }
 
-/* Nhân Gian Chí Tôn — sơn mài hổ phách trầm + viền kim cổ */
+/* Nhân Gian Chí Tôn — hoàng kim đế vương rực sáng */
 .qlth-title-pill.is-imperial_gold {
-  background: linear-gradient(96deg, #3b2408 0%, #613d0e 52%, #855718 100%);
-  border-color: rgba(242, 202, 108, 0.82);
-  color: #fff7e6;
-  --qlth-icon: #f7d682;
-  --qlth-glow: rgba(245, 196, 86, 0.55);
+  background: linear-gradient(100deg, #451a03 0%, #92400e 48%, #ca8a04 100%);
+  border-color: #fde047;
+  color: #fffbeb;
+  --qlth-icon: #fef08a;
+  --qlth-glow: rgba(250, 204, 21, 0.78);
 }
 
-/* Tiên Giới Chí Tôn — tử kim vương giả */
+/* Tiên Giới Chí Tôn — tử kim lưu ly vương giả */
 .qlth-title-pill.is-celestial_gold {
-  background: linear-gradient(96deg, #2b0f3f 0%, #52241f 52%, #7a4b15 100%);
-  border-color: rgba(245, 208, 118, 0.84);
-  color: #fff8ea;
-  --qlth-icon: #fde08d;
-  --qlth-glow: rgba(245, 208, 118, 0.58);
+  background: linear-gradient(100deg, #3b0764 0%, #7e22ce 42%, #b45309 100%);
+  border-color: #fde047;
+  color: #fffbeb;
+  --qlth-icon: #fef08a;
+  --qlth-glow: rgba(250, 204, 21, 0.76);
 }
 
-/* Thiên Hạ Cự Đầu / Hạng Bảng — hồng rượu trầm sang */
+/* Thiên Hạ Cự Đầu / Hạng Bảng — hồng ruby phát sáng */
 .qlth-title-pill.is-crimson_rank {
-  background: linear-gradient(96deg, #420c24 0%, #691439 54%, #7a1c44 100%);
-  border-color: rgba(244, 130, 174, 0.76);
-  color: #fff0f6;
-  --qlth-icon: #f9a8d4;
-  --qlth-glow: rgba(244, 114, 182, 0.5);
-}
-
-/* Ngọc Bảng / Hạng Trung — bích ngọc trầm */
-.qlth-title-pill.is-jade_rank {
-  background: linear-gradient(96deg, #0d2b28 0%, #14453f 54%, #1a5950 100%);
-  border-color: rgba(114, 214, 190, 0.68);
-  color: #ecfbf7;
-  --qlth-icon: #8ae8d2;
-  --qlth-glow: rgba(52, 211, 153, 0.44);
-}
-
-/* Tông Chủ / Gia Chủ / Tài Phú — vàng đồng cổ */
-.qlth-title-pill.is-sect_gold {
-  background: linear-gradient(96deg, #38230c 0%, #593914 54%, #754d1b 100%);
-  border-color: rgba(232, 188, 102, 0.76);
-  color: #fdf5e6;
-  --qlth-icon: #f2cf7e;
-  --qlth-glow: rgba(234, 179, 8, 0.46);
-}
-
-/* Bách Nghệ / Đan Khí Trận Phù — lục thanh trầm */
-.qlth-title-pill.is-craft_teal {
-  background: linear-gradient(96deg, #0f2c2e 0%, #16474a 54%, #1d5c5e 100%);
-  border-color: rgba(126, 212, 206, 0.66);
-  color: #eefbfa;
-  --qlth-icon: #94e6df;
-  --qlth-glow: rgba(45, 212, 191, 0.42);
-}
-
-/* Dị Hỏa / Xích Diễm — chu sa hỏa diễm trầm */
-.qlth-title-pill.is-flame_ruby {
-  background: linear-gradient(96deg, #47120e 0%, #701f13 54%, #8f3018 100%);
-  border-color: rgba(242, 152, 98, 0.78);
-  color: #fff5ee;
-  --qlth-icon: #fcb88b;
-  --qlth-glow: rgba(249, 115, 22, 0.54);
-}
-
-/* Luân Hồi / Thần Bảo / Kỳ Tài — tử tinh nhung trầm */
-.qlth-title-pill.is-starlight_violet {
-  background: linear-gradient(96deg, #24123f 0%, #3b1c66 54%, #4e2480 100%);
-  border-color: rgba(196, 162, 245, 0.72);
-  color: #f6f0ff;
-  --qlth-icon: #d8beff;
-  --qlth-glow: rgba(168, 85, 247, 0.48);
-}
-
-/* Thiên Linh Căn / Lãng Khách — lam đêm thủy mặc */
-.qlth-title-pill.is-azure_frost {
-  background: linear-gradient(96deg, #12233d 0%, #1b3860 54%, #244b7a 100%);
-  border-color: rgba(144, 192, 242, 0.68);
-  color: #eef6ff;
-  --qlth-icon: #a8d2fa;
-  --qlth-glow: rgba(96, 165, 250, 0.44);
-}
-
-/* Trưởng Lão / Ngự Linh — mặc ngọc cổ */
-.qlth-title-pill.is-ink_jade {
-  background: linear-gradient(96deg, #162624 0%, #213c38 54%, #2c4f49 100%);
-  border-color: rgba(140, 206, 184, 0.64);
-  color: #edf9f5;
-  --qlth-icon: #a3e3cd;
-  --qlth-glow: rgba(74, 222, 128, 0.38);
-}
-
-/* Sa Trường / Chiến Tướng — đồng hun chiến giáp */
-.qlth-title-pill.is-bronze_flame {
-  background: linear-gradient(96deg, #331b10 0%, #522c18 54%, #6b3b20 100%);
-  border-color: rgba(224, 166, 114, 0.7);
-  color: #fcf3ea;
-  --qlth-icon: #ebc196;
-  --qlth-glow: rgba(217, 119, 6, 0.42);
-}
-
-/* Độc Cô Cầu Bại / Sát Phạt — huyết chu trầm */
-.qlth-title-pill.is-blood_crimson {
-  background: linear-gradient(96deg, #380b10 0%, #5c131a 54%, #731921 100%);
-  border-color: rgba(235, 118, 128, 0.76);
+  background: linear-gradient(100deg, #4c0519 0%, #9f1239 50%, #be185d 100%);
+  border-color: #f9a8d4;
   color: #fff1f2;
-  --qlth-icon: #fca5a5;
-  --qlth-glow: rgba(239, 68, 68, 0.48);
+  --qlth-icon: #fbcfe8;
+  --qlth-glow: rgba(244, 63, 94, 0.74);
 }
 
-/* Tri Kỷ / Hồng Nhan — yên chi trầm */
+/* Ngọc Bảng / Hạng Trung — bích ngọc phỉ thúy rực rỡ */
+.qlth-title-pill.is-jade_rank {
+  background: linear-gradient(100deg, #042f2e 0%, #0f766e 50%, #059669 100%);
+  border-color: #5eead4;
+  color: #ecfdf5;
+  --qlth-icon: #99f6e4;
+  --qlth-glow: rgba(20, 184, 166, 0.72);
+}
+
+/* Tông Chủ / Gia Chủ / Tài Phú — hổ phách hoàng kim sáng */
+.qlth-title-pill.is-sect_gold {
+  background: linear-gradient(100deg, #422006 0%, #854d0e 50%, #b45309 100%);
+  border-color: #fcd34d;
+  color: #fefce8;
+  --qlth-icon: #fde68a;
+  --qlth-glow: rgba(245, 158, 11, 0.7);
+}
+
+/* Bách Nghệ / Đan Khí Trận Phù — lục thanh lưu ly */
+.qlth-title-pill.is-craft_teal {
+  background: linear-gradient(100deg, #083344 0%, #0e7490 50%, #0d9488 100%);
+  border-color: #67e8f9;
+  color: #ecfeff;
+  --qlth-icon: #a5f3fc;
+  --qlth-glow: rgba(34, 211, 238, 0.7);
+}
+
+/* Dị Hỏa / Xích Diễm — chu sa hỏa diễm bùng cháy */
+.qlth-title-pill.is-flame_ruby {
+  background: linear-gradient(100deg, #431407 0%, #9a3412 46%, #dc2626 100%);
+  border-color: #fdba74;
+  color: #fff7ed;
+  --qlth-icon: #fde047;
+  --qlth-glow: rgba(249, 115, 22, 0.84);
+}
+
+/* Luân Hồi / Thần Bảo / Kỳ Tài — tử tinh ngân hà sâu thẳm */
+.qlth-title-pill.is-starlight_violet {
+  background: linear-gradient(100deg, #1e1b4b 0%, #5b21b6 50%, #7e22ce 100%);
+  border-color: #d8b4fe;
+  color: #faf5ff;
+  --qlth-icon: #e9d5ff;
+  --qlth-glow: rgba(168, 85, 247, 0.78);
+}
+
+/* Thiên Linh Căn / Lãng Khách — hàn băng thiên lam sáng */
+.qlth-title-pill.is-azure_frost {
+  background: linear-gradient(100deg, #0f172a 0%, #1d4ed8 50%, #0284c7 100%);
+  border-color: #93c5fd;
+  color: #eff6ff;
+  --qlth-icon: #bae6fd;
+  --qlth-glow: rgba(96, 165, 250, 0.74);
+}
+
+/* Trưởng Lão / Ngự Linh — mặc ngọc cổ sáng thanh nhã */
+.qlth-title-pill.is-ink_jade {
+  background: linear-gradient(100deg, #064e3b 0%, #047857 52%, #0f766e 100%);
+  border-color: #6ee7b7;
+  color: #ecfdf5;
+  --qlth-icon: #a7f3d0;
+  --qlth-glow: rgba(52, 211, 153, 0.68);
+}
+
+/* Sa Trường / Chiến Tướng — đồng đỏ chiến giáp rực lửa */
+.qlth-title-pill.is-bronze_flame {
+  background: linear-gradient(100deg, #431407 0%, #7c2d12 52%, #b45309 100%);
+  border-color: #fdba74;
+  color: #fff7ed;
+  --qlth-icon: #fed7aa;
+  --qlth-glow: rgba(234, 88, 12, 0.72);
+}
+
+/* Độc Cô Cầu Bại / Sát Phạt — huyết chu sắc bén */
+.qlth-title-pill.is-blood_crimson {
+  background: linear-gradient(100deg, #450a0a 0%, #991b1b 52%, #be123c 100%);
+  border-color: #fca5a5;
+  color: #fff1f2;
+  --qlth-icon: #fecaca;
+  --qlth-glow: rgba(239, 68, 68, 0.8);
+}
+
+/* Tri Kỷ / Hồng Nhan — yên chi hoa đào ánh lụa */
 .qlth-title-pill.is-rose_silk {
-  background: linear-gradient(96deg, #40132a 0%, #631e41 54%, #7d2852 100%);
-  border-color: rgba(238, 152, 194, 0.72);
+  background: linear-gradient(100deg, #500724 0%, #9d174d 50%, #db2777 100%);
+  border-color: #f9a8d4;
   color: #fdf2f8;
-  --qlth-icon: #f7b8d8;
-  --qlth-glow: rgba(236, 72, 153, 0.44);
+  --qlth-icon: #fbcfe8;
+  --qlth-glow: rgba(236, 72, 153, 0.76);
 }
 
 .qlth-qcbh-center {
@@ -1370,8 +1404,8 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 
 .qlth-locked-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
   max-height: 360px;
   overflow-y: auto;
   padding-right: 4px;
@@ -1380,22 +1414,33 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
 .qlth-locked-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 7px 9px;
+  gap: 5px;
+  padding: 8px 10px;
   border-radius: 6px;
   border: 1px dashed var(--vien, rgba(120, 100, 75, 0.34));
   background: var(--nen-nhat, rgba(128, 128, 128, 0.06));
+  min-width: 0;
 }
 .qlth-locked-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 .qlth-title-pill.is-locked-preview {
-  opacity: 0.72;
-  filter: saturate(0.55);
+  opacity: 0.95;
+  filter: saturate(0.96);
   pointer-events: none;
+  font-size: calc(11.2px * var(--co-chu, 1));
+  padding: 3.5px 10px 3.5px 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.qlth-title-pill.is-locked-preview.frame-blade,
+.qlth-title-pill.is-locked-preview.frame-abyss {
+  padding: 3.5px 13px 3.5px 10px;
 }
 .qlth-locked-cond {
   font-size: 11.5px;
@@ -1408,6 +1453,397 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   padding: 10px 4px;
   font-style: italic;
 }
+
+/* =========================================================================
+   PHÂN CẤP 5 BẬC ĐỘ HIẾM (PHỔ THÔNG -> LINH PHẨM -> SỬ THI -> TRUYỀN THUYẾT -> CHÍ TÔN)
+   + 6 BẢNG MÀU & 3 DÒNG VFX ĐỘC BẢN CHO TOP 10 HUY HIỆU ĐỈNH CAO
+   ========================================================================= */
+@keyframes qlth-supreme-halo {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 14px -2px var(--qlth-glow, rgba(250, 204, 21, 0.72)),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      0 0 14px -1px var(--qlth-glow, rgba(250, 204, 21, 0.8)),
+      0 0 26px -3px var(--qlth-glow-2, rgba(168, 85, 247, 0.58)),
+      0 3px 9px rgba(0, 0, 0, 0.56);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 18px -1px var(--qlth-glow, rgba(250, 204, 21, 0.92)),
+      inset 0 1px 0 rgba(255, 255, 255, 0.82),
+      0 0 20px 1px var(--qlth-glow, rgba(250, 204, 21, 0.96)),
+      0 0 34px -1px var(--qlth-glow-2, rgba(168, 85, 247, 0.76)),
+      0 3px 11px rgba(0, 0, 0, 0.62);
+  }
+}
+
+/* Bậc 1: Phổ Thông — tối giản sạch gọn, tắt hạt & ánh quét để tôn bậc hiếm */
+.qlth-title-pill.rarity-1 {
+  border-width: 1px;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 4px rgba(0, 0, 0, 0.36);
+}
+.qlth-title-pill.rarity-1 .qlth-pill-spark,
+.qlth-title-pill.rarity-1 .qlth-pill-shine {
+  display: none !important;
+  opacity: 0 !important;
+}
+.qlth-title-pill.rarity-1 .qlth-pill-frame {
+  opacity: 0.3;
+  animation: none !important;
+}
+
+/* Bậc 2: Linh Phẩm — ánh kim nhẹ, không hạt nhiễu */
+.qlth-title-pill.rarity-2 {
+  border-width: 1px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 7px -3px var(--qlth-glow, rgba(148, 163, 184, 0.45)), 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+.qlth-title-pill.rarity-2 .qlth-pill-spark {
+  opacity: 0 !important;
+}
+
+/* Bậc 3: Sử Thi — hào quang vừa, hạt lấp lánh nhẹ */
+.qlth-title-pill.rarity-3 {
+  border-width: 1.2px;
+}
+
+/* Bậc 4: Truyền Thuyết — viền sáng 1.5px, hào quang đa tầng rõ rệt */
+.qlth-title-pill.rarity-4 {
+  border-width: 1.5px;
+  font-weight: 700;
+  text-shadow: 0 0 7px var(--qlth-glow, rgba(255, 224, 130, 0.55)), 0 1px 3px rgba(0, 0, 0, 0.82);
+}
+
+/* Bậc 5: Chí Tôn / Độc Tôn — đỉnh cao thị giác: viền kép phát sáng, hào quang thở đa tầng, chữ ánh kim nổi */
+.qlth-title-pill.rarity-5 {
+  border-width: 1.6px;
+  padding: 4.5px 13px 4.5px 10px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-shadow: 0 0 10px var(--qlth-glow, rgba(255, 232, 140, 0.78)), 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .qlth-title-pill.rarity-5 {
+  animation: qlth-supreme-halo 2.8s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+.qlth-title-pill.rarity-5 .qlth-pill-icon {
+  filter: drop-shadow(0 0 6px var(--qlth-glow, rgba(255, 238, 170, 0.92))) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78));
+}
+
+/* (Tất cả 24 dòng VFX đã dùng :is(.qlth-badge-stack, .qlth-locked-grid).is-anim đồng nhất) */
+
+/* 3 DÒNG VFX MỚI CHO CHÍ TÔN ĐỈNH CAO */
+/* 16. FX-CELESTIAL (Chính Đạo Minh Chủ): Bạch Kim Thiên Thanh Tiên Quang */
+.qlth-title-pill.is-celestial_righteous {
+  background: linear-gradient(100deg, #0b2942 0%, #164e63 44%, #1e3a8a 76%, #785a14 100%);
+  border-color: #bae6fd;
+  color: #f8fafc;
+  --qlth-icon: #fef08a;
+  --qlth-glow: rgba(56, 189, 248, 0.85);
+  --qlth-glow-2: rgba(250, 204, 21, 0.68);
+}
+.qlth-title-pill.frame-celestial {
+  border-radius: 5px 12px 5px 12px;
+}
+.qlth-title-pill.fx-celestial .qlth-pill-frame {
+  background:
+    linear-gradient(90deg, rgba(254, 249, 195, 0.95), transparent 22%, transparent 78%, rgba(186, 230, 253, 0.95)) top / 100% 1.8px no-repeat,
+    linear-gradient(90deg, rgba(186, 230, 253, 0.85), transparent 24%, transparent 76%, rgba(254, 249, 195, 0.85)) bottom / 100% 1.8px no-repeat,
+    linear-gradient(115deg, rgba(125, 211, 252, 0.28) 0%, transparent 48%, rgba(254, 240, 138, 0.26) 100%);
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-celestial .qlth-pill-shine {
+  display: block;
+  width: 28%;
+  background: linear-gradient(90deg, transparent 0%, rgba(224, 242, 254, 0.88) 46%, rgba(254, 249, 195, 0.78) 60%, transparent 100%);
+  animation: qlth-blade-slash 3.6s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-celestial .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle at 16% 28%, #ffffff 0 1.5px, rgba(125, 211, 252, 0.9) 2.8px, transparent 5.5px),
+    radial-gradient(circle at 52% 76%, #fef9c3 0 1.4px, rgba(250, 204, 21, 0.85) 2.6px, transparent 5.2px),
+    radial-gradient(circle at 86% 26%, #ffffff 0 1.5px, rgba(186, 230, 253, 0.9) 2.8px, transparent 5.5px);
+  background-repeat: no-repeat;
+  animation: qlth-star-twinkle 2.2s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+
+/* 17. FX-ABYSS (Ma Đạo Chí Tôn): Hắc Ám Ma Đế + Điện Ma Tím Huyết */
+.qlth-title-pill.is-abyss_sovereign {
+  background: linear-gradient(100deg, #0c0512 0%, #2e0638 46%, #580a25 84%, #1a030d 100%);
+  border-color: #d946ef;
+  color: #fdf4ff;
+  --qlth-icon: #f0abfc;
+  --qlth-glow: rgba(217, 70, 239, 0.88);
+  --qlth-glow-2: rgba(225, 29, 72, 0.78);
+}
+.qlth-title-pill.frame-abyss {
+  border-radius: 2px;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+  padding: 4.5px 15px 4.5px 12px;
+}
+.qlth-title-pill.fx-abyss .qlth-pill-frame {
+  background:
+    linear-gradient(180deg, rgba(217, 70, 239, 0.44) 0%, transparent 40%),
+    linear-gradient(0deg, rgba(225, 29, 72, 0.5) 0%, transparent 44%);
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-abyss .qlth-pill-frame {
+  animation: qlth-thunder-arc 2.6s linear var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-abyss .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(ellipse 2.4px 6.5px at 20% 10%, #f0abfc 0 46%, rgba(192, 38, 211, 0.9) 76%, transparent 100%),
+    radial-gradient(ellipse 2.2px 6px at 56% 14%, #ff2a55 0 48%, rgba(190, 18, 60, 0.9) 78%, transparent 100%),
+    radial-gradient(ellipse 2.4px 6.5px at 84% 8%, #e879f9 0 46%, rgba(162, 28, 175, 0.9) 76%, transparent 100%);
+  background-repeat: no-repeat;
+  animation: qlth-blood-drip 2.2s ease-in var(--qlth-delay, 0s) infinite;
+}
+
+/* 18. FX-ASCENSION (Tiên Giới Chí Tôn): Cửu Thiên Thất Sắc Lưu Quang */
+.qlth-title-pill.is-immortal_prism {
+  background: linear-gradient(110deg, #1e1b4b 0%, #4c1d95 34%, #831843 68%, #0e7490 100%);
+  border-color: #f9a8d4;
+  color: #ffffff;
+  --qlth-icon: #fde047;
+  --qlth-glow: rgba(244, 114, 182, 0.86);
+  --qlth-glow-2: rgba(56, 189, 248, 0.78);
+}
+.qlth-title-pill.fx-ascension .qlth-pill-frame {
+  background: linear-gradient(120deg, rgba(250, 204, 21, 0.42) 0%, rgba(244, 114, 182, 0.44) 30%, rgba(168, 85, 247, 0.42) 60%, rgba(56, 189, 248, 0.44) 100%);
+  background-size: 260% 260%;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-ascension .qlth-pill-frame {
+  animation: qlth-prism-sweep 3.2s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-ascension .qlth-pill-shine {
+  display: block;
+  width: 26%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.9) 50%, transparent 100%);
+  animation: qlth-blade-slash 3.4s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-ascension .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle at 18% 26%, #ffffff 0 1.6px, rgba(250, 204, 21, 0.9) 3px, transparent 5.6px),
+    radial-gradient(circle at 50% 76%, #ffffff 0 1.5px, rgba(244, 114, 182, 0.9) 2.8px, transparent 5.4px),
+    radial-gradient(circle at 82% 28%, #ffffff 0 1.6px, rgba(56, 189, 248, 0.9) 3px, transparent 5.6px);
+  background-repeat: no-repeat;
+  animation: qlth-star-twinkle 1.9s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+
+/* Phi Thăng Chi Tổ — Hồng Mông Luân Hồi Ngân Hà */
+.qlth-title-pill.is-ascension_vortex {
+  background: linear-gradient(105deg, #0b1636 0%, #1d2b64 46%, #4c1d95 100%);
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+  --qlth-icon: #a5f3fc;
+  --qlth-glow: rgba(56, 189, 248, 0.86);
+  --qlth-glow-2: rgba(168, 85, 247, 0.78);
+}
+
+/* Nhân Gian Chí Tôn — Chu Sa Long Diễm */
+.qlth-title-pill.is-dragon_crimson {
+  background: linear-gradient(98deg, #450a0a 0%, #991b1b 48%, #b45309 100%);
+  border-color: #fbbf24;
+  color: #fffbeb;
+  --qlth-icon: #fde047;
+  --qlth-glow: rgba(249, 115, 22, 0.88);
+  --qlth-glow-2: rgba(250, 204, 21, 0.72);
+}
+
+/* Thái Thượng Lão Tổ — Thái Cổ Thanh Ngọc Ấn */
+.qlth-title-pill.is-ancient_jade {
+  background: linear-gradient(98deg, #062822 0%, #0f4c42 52%, #1d6b58 100%);
+  border-color: #6ee7b7;
+  color: #ecfdf5;
+  --qlth-icon: #fde68a;
+  --qlth-glow: rgba(52, 211, 153, 0.76);
+  --qlth-glow-2: rgba(250, 204, 21, 0.48);
+}
+
+/* =========================================================================
+   8 BẢNG MÀU & 6 DÒNG VFX MỞ RỘNG (BÁCH NGHỆ / CHIẾN KỲ / THỜI KHÔNG / NHẬT THỰC)
+   ========================================================================= */
+.qlth-title-pill.is-alchemy_emerald {
+  background: linear-gradient(98deg, #052e16 0%, #065f46 50%, #0d9488 100%);
+  border-color: #5eead4;
+  color: #ecfdf5;
+  --qlth-icon: #a7f3d0;
+  --qlth-glow: rgba(16, 185, 129, 0.78);
+}
+.qlth-title-pill.is-forge_copper {
+  background: linear-gradient(98deg, #3b1506 0%, #7c2d12 52%, #b45309 100%);
+  border-color: #fdba74;
+  color: #fff7ed;
+  --qlth-icon: #fde68a;
+  --qlth-glow: rgba(249, 115, 22, 0.8);
+}
+.qlth-title-pill.is-array_indigo {
+  background: linear-gradient(98deg, #17153b 0%, #312e81 52%, #4338ca 100%);
+  border-color: #a5b4fc;
+  color: #eef2ff;
+  --qlth-icon: #c7d2fe;
+  --qlth-glow: rgba(129, 140, 248, 0.82);
+}
+.qlth-title-pill.is-talisman_amber {
+  background: linear-gradient(98deg, #422006 0%, #854d0e 52%, #ca8a04 100%);
+  border-color: #fde047;
+  color: #fefce8;
+  --qlth-icon: #fef08a;
+  --qlth-glow: rgba(250, 204, 21, 0.82);
+}
+.qlth-title-pill.is-war_banner {
+  background: linear-gradient(98deg, #450a0a 0%, #881337 52%, #be123c 100%);
+  border-color: #fda4af;
+  color: #fff1f2;
+  --qlth-icon: #fde047;
+  --qlth-glow: rgba(244, 63, 94, 0.82);
+}
+.qlth-title-pill.is-chrono_bronze {
+  background: linear-gradient(98deg, #271a0c 0%, #573b1d 50%, #785a32 100%);
+  border-color: #e7c697;
+  color: #fdf8f0;
+  --qlth-icon: #fcd34d;
+  --qlth-glow: rgba(217, 179, 114, 0.72);
+}
+.qlth-title-pill.is-aurora_teal {
+  background: linear-gradient(105deg, #06283d 0%, #0e7490 46%, #4f46e5 100%);
+  border-color: #67e8f9;
+  color: #ecfeff;
+  --qlth-icon: #a5f3fc;
+  --qlth-glow: rgba(34, 211, 238, 0.84);
+}
+.qlth-title-pill.is-eclipse_void {
+  background: linear-gradient(100deg, #090612 0%, #1e1035 50%, #4c0519 100%);
+  border-color: #c084fc;
+  color: #f8fafc;
+  --qlth-icon: #fb7185;
+  --qlth-glow: rgba(168, 85, 247, 0.82);
+}
+
+/* 19. FX-AURORA (Cực Quang Lưu Chuyển — Bách Nghệ Thông Thần / Danh Chấn Nhất Phương) */
+.qlth-title-pill.fx-aurora .qlth-pill-frame {
+  background: linear-gradient(115deg, rgba(45, 212, 191, 0.36) 0%, rgba(56, 189, 248, 0.38) 38%, rgba(168, 85, 247, 0.38) 72%, rgba(52, 211, 153, 0.34) 100%);
+  background-size: 240% 240%;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-aurora .qlth-pill-frame {
+  animation: qlth-aurora-flow 4.2s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-aurora .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle at 20% 30%, #ffffff 0 1.4px, rgba(103, 232, 249, 0.9) 2.6px, transparent 5.2px),
+    radial-gradient(circle at 76% 72%, #ecfeff 0 1.4px, rgba(192, 132, 252, 0.88) 2.6px, transparent 5.2px);
+  background-repeat: no-repeat;
+  animation: qlth-star-twinkle 2.4s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+
+/* 20. FX-RUNES (Phù Trận Linh Văn — Trận Thánh / Phù Thánh) */
+.qlth-title-pill.fx-runes .qlth-pill-frame {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(254, 240, 138, 0.24) 14px 16px),
+    linear-gradient(90deg, rgba(129, 140, 248, 0.26), transparent 45%, rgba(250, 204, 21, 0.26));
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-runes .qlth-pill-frame {
+  animation: qlth-rune-pulse 2.6s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-runes .qlth-pill-shine {
+  display: block;
+  width: 22%;
+  background: linear-gradient(90deg, transparent 0%, rgba(224, 231, 255, 0.72) 50%, transparent 100%);
+  animation: qlth-blade-slash 3.8s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+
+/* 21. FX-FORGE (Lò Rèn Thần Khí — Khí Thánh / Khí Đạo Tông Sư) */
+.qlth-title-pill.fx-forge .qlth-pill-frame {
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 108%, rgba(251, 146, 60, 0.56) 0%, transparent 76%),
+    linear-gradient(0deg, rgba(234, 88, 12, 0.34) 0%, transparent 58%);
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-forge .qlth-pill-frame {
+  animation: qlth-forge-glow 2.0s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-forge .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle at 24% 82%, #fef9c3 0 1.5px, rgba(251, 146, 60, 0.88) 2.8px, transparent 5.4px),
+    radial-gradient(circle at 72% 84%, #fed7aa 0 1.4px, rgba(239, 68, 68, 0.82) 2.6px, transparent 5px);
+  background-repeat: no-repeat;
+  animation: qlth-ember-rise 2.1s linear var(--qlth-delay, 0s) infinite;
+}
+
+/* 22. FX-ALCHEMY (Đan Hương Linh Khí — Đan Thánh / Đan Đạo Tông Sư) */
+.qlth-title-pill.fx-alchemy .qlth-pill-frame {
+  background:
+    radial-gradient(ellipse 55% 60% at 30% 100%, rgba(52, 211, 153, 0.44) 0%, transparent 74%),
+    radial-gradient(ellipse 50% 60% at 76% 100%, rgba(45, 212, 191, 0.4) 0%, transparent 74%);
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-alchemy .qlth-pill-frame {
+  animation: qlth-aura-breathe 2.8s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-alchemy .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle at 18% 82%, #ecfdf5 0 1.5px, rgba(52, 211, 153, 0.9) 2.8px, transparent 5.4px),
+    radial-gradient(circle at 54% 88%, #fef9c3 0 1.3px, rgba(16, 185, 129, 0.85) 2.5px, transparent 5px),
+    radial-gradient(circle at 84% 80%, #ccfbf1 0 1.5px, rgba(45, 212, 191, 0.9) 2.8px, transparent 5.4px);
+  background-repeat: no-repeat;
+  animation: qlth-qi-rise 2.3s linear var(--qlth-delay, 0s) infinite;
+}
+
+/* 23. FX-ECLIPSE (Nhật Thực Hư Không — Tuyệt Cảnh Cầu Sinh / Huyết Hải Ma Tôn / Bất Bại Chiến Thần) */
+.qlth-title-pill.fx-eclipse .qlth-pill-frame {
+  inset: -1px;
+  overflow: hidden;
+}
+.qlth-title-pill.fx-eclipse .qlth-pill-frame::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 220px;
+  background: conic-gradient(from 180deg, transparent 0deg, rgba(192, 132, 252, 0.56) 50deg, rgba(244, 63, 94, 0.62) 105deg, transparent 175deg, transparent 360deg);
+  transform: translate(-50%, -50%);
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-eclipse .qlth-pill-frame::before {
+  animation: qlth-eclipse-orbit 5.8s linear var(--qlth-delay, 0s) infinite;
+}
+
+/* 24. FX-CHRONO (Tuế Nguyệt Trường Lưu — Cổ Tu / Thiên Niên Lão Tổ / Tam Bách Hóa Thần) */
+.qlth-title-pill.fx-chrono .qlth-pill-frame {
+  background: linear-gradient(125deg, rgba(253, 224, 128, 0.34) 0%, transparent 44%, rgba(217, 179, 114, 0.36) 72%, transparent 100%);
+  background-size: 220% 220%;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-chrono .qlth-pill-frame {
+  animation: qlth-chrono-sweep 4.6s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+:is(.qlth-badge-stack, .qlth-locked-grid).is-anim .fx-chrono .qlth-pill-spark {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle at 22% 24%, #fef9c3 0 1.4px, rgba(217, 179, 114, 0.85) 2.6px, transparent 5px),
+    radial-gradient(circle at 78% 76%, #fde68a 0 1.4px, rgba(245, 158, 11, 0.82) 2.6px, transparent 5px);
+  background-repeat: no-repeat;
+  animation: qlth-star-twinkle 3.1s ease-in-out var(--qlth-delay, 0s) infinite;
+}
+
+/* Nhãn bậc độ hiếm trong kho 100 huy hiệu */
+.qlth-rarity-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+  flex: none;
+}
+.qlth-rarity-tag.is-rarity-1 { background: rgba(148, 163, 184, 0.16); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+.qlth-rarity-tag.is-rarity-2 { background: rgba(52, 211, 153, 0.14); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.36); }
+.qlth-rarity-tag.is-rarity-3 { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.42); }
+.qlth-rarity-tag.is-rarity-4 { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.48); }
+.qlth-rarity-tag.is-rarity-5 { background: linear-gradient(90deg, rgba(250, 204, 21, 0.26), rgba(236, 72, 153, 0.24)); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.65); box-shadow: 0 0 8px rgba(250, 204, 21, 0.28); }
+
+.qlth-locked-card.is-rarity-5 { border-color: rgba(250, 204, 21, 0.45); }
+.qlth-locked-card.is-rarity-4 { border-color: rgba(251, 146, 60, 0.36); }
 
 /* Dark-mode adaptive polish for badge toolbar & locked cards */
 html[data-qlth-theme="da_sac_muc"] .qlth-badge-search,
@@ -1435,6 +1871,18 @@ html[data-theme="dark"] .qlth-locked-card,
 body.dark .qlth-locked-card {
   background: rgba(18, 20, 30, 0.45);
   border-color: rgba(148, 163, 184, 0.24);
+}
+html[data-qlth-theme="da_sac_muc"] .qlth-locked-card.is-rarity-5,
+html[data-qlth-theme="huyen_ngoc"] .qlth-locked-card.is-rarity-5,
+html[data-qlth-theme="dracula"] .qlth-locked-card.is-rarity-5 {
+  border-color: rgba(250, 204, 21, 0.48);
+  background: linear-gradient(135deg, rgba(40, 28, 14, 0.36), rgba(18, 20, 30, 0.56));
+}
+html[data-qlth-theme="da_sac_muc"] .qlth-locked-card.is-rarity-4,
+html[data-qlth-theme="huyen_ngoc"] .qlth-locked-card.is-rarity-4,
+html[data-qlth-theme="dracula"] .qlth-locked-card.is-rarity-4 {
+  border-color: rgba(251, 146, 60, 0.36);
+  background: linear-gradient(135deg, rgba(40, 20, 18, 0.28), rgba(18, 20, 30, 0.52));
 }
 html[data-qlth-theme="da_sac_muc"] .qlth-locked-cond,
 html[data-qlth-theme="huyen_ngoc"] .qlth-locked-cond,

@@ -1028,7 +1028,8 @@ html .btn-danger:hover:not(:disabled) {
 .tmtq-root, .tmtq-card, .gtbn-root, .gtbn-card, .tdcs-root, .tdcs-card, .thts-root, .thts-card {
   color: ${ink} !important;
 }
-.kalv-card, .kalv-affix-item, .kalv-stat-box,
+/* Giữ nguyên màu viền & gradient phân bậc của .kalv-affix-item và .kalv-stat-box để Dark Mode vẫn rực rỡ hiệu ứng như Light Mode */
+.kalv-card,
 .tdbs-card, .tclc-card, .vkcn-card, .tmtq-card, .gtbn-card, .tdcs-card, .thts-card {
   background: ${surface} !important;
   background-image: none !important;
@@ -1055,9 +1056,6 @@ html .btn-danger:hover:not(:disabled) {
 .tdbs-era-title { color: ${greenPos} !important; }
 .tdbs-era.is-normal .tdbs-era-title { color: ${warnCol} !important; }
 .tdbs-era.is-drought .tdbs-era-title { color: ${errCol} !important; }
-.kalv-stat-num.tier-linh { color: ${greenPos} !important; }
-.kalv-stat-num.tier-dao { color: ${warnCol} !important; }
-.kalv-stat-num.tier-thai_co { color: ${p6} !important; }
 
 /* Vá bổ sung Dracula / Dark Mode cho Động Phủ Tùy Thân, nút dấu ?, Thiên Cơ gợi ý, hộp lỗi & dropdown select */
 .tddt-natal-slot,

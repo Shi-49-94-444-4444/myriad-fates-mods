@@ -23,7 +23,7 @@ export const MODULE_CATALOG = Object.freeze([
   { id: 'dong_phu_luan_hoi', name: 'Động Phủ Luân Hồi', desc: 'Động Phủ Luân Hồi tách riêng khỏi động phủ bản đồ & Tông chủ, đi theo nhân vật & giữ trọn đồ/sơn trang qua luân hồi.' },
   { id: 'thien_co', name: 'Thiên Cơ Lựa Chọn', desc: 'Xem trước kết quả lựa chọn, chú giải khi rê chuột và bảng % rơi đồ kèm ảnh khi săn quái.' },
   { id: 'chinh_sua', name: 'Thiên Đạo Chỉnh Sửa', desc: 'Chỉnh cảnh giới động (hỗ trợ cả Hồng Trần Tiên), chỉ số, thêm vật phẩm, tiện ích vốn tiệm & hàng tiệm.' },
-  { id: 'linh_van', name: 'Khắc Ấn Linh Vận', desc: '3 tầng Linh Ấn, Đạo Vận, Thái Cổ Ấn có thể cất vào Động Phủ Luân Hồi mang sang kiếp sau.' },
+  { id: 'linh_van', name: 'Khắc Ấn Linh Vận', desc: '10 bậc (Linh Ấn tới Hồng Mông, Chung Yên, Đạo Bảo, Chí Cao, Thiên Đạo Công Nhận) gồm 76 dòng khắc ấn kèm điển tích khi rê chuột cho công pháp, pháp khí, phương tiện & trữ vật.' },
 ]);
 
 export function normalizeModulePrefs(raw) {

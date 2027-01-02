@@ -627,25 +627,31 @@ html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) 
   position: relative;
   overflow: hidden !important;
   contain: layout style paint;
-  border-color: var(--sth-hl-b) !important;
+  border-color: transparent !important;
   box-shadow:
-    0 0 0 2px var(--sth-hl-b),
-    0 0 7px 0 var(--sth-hl-g2),
-    inset 0 0 6px var(--sth-hl-in);
+    0 0 8px 0 var(--sth-hl-glow),
+    inset 0 0 7px var(--sth-hl-in);
   z-index: 1;
 }
 
-/* Viền phát sáng tĩnh, tránh animation lặp trên ::before/::after khi cuộn Nhân vật và Túi đồ. */
+/* Viền gradient sắc nét 2.5px quanh 4 cạnh khớp đúng bảng màu 10 bậc Khắc Ấn */
 [data-ui="item_tile"][data-sth-tier]::before {
   content: "";
   position: absolute;
   inset: 0;
+  padding: 2.5px;
   border-radius: inherit;
+  background: var(--sth-hl-grad);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
   pointer-events: none;
-  opacity: 0.78;
-  box-shadow:
-    inset 0 0 0 1.5px var(--sth-hl-b2),
-    inset 0 0 8px 1px var(--sth-hl-g2);
+  z-index: 4;
 }
 
 [data-ui="item_tile"][data-sth-tier]:hover::after {
@@ -654,114 +660,106 @@ html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) 
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  z-index: 3;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--sth-hl-sheen, rgba(255, 255, 255, 0.45)) 50%,
+    var(--sth-hl-sheen, rgba(255, 255, 255, 0.48)) 50%,
     transparent 100%
   );
   animation: sth-sheen-glide 3.2s ease-in-out infinite;
 }
 
-/* Tạm dừng hiệu ứng lấp lánh của túi đồ phía sau khi đang mở hộp thoại mod (dùng class thay body:has để tránh chậm style recalc) */
-html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::before,
+/* Tạm dừng hiệu ứng lướt sáng khi đang mở hộp thoại mod */
 html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::after {
   animation-play-state: paused !important;
 }
 
-/* Hoàng phẩm (Luyện Khí) — Ngọc bích rực nâng từ #4f8a3c */
-[data-ui="item_tile"][data-sth-tier="g2"] {
-  --sth-hl-b: #16a34a;
-  --sth-hl-b2: #4ade80;
-  --sth-hl-g2: rgba(34, 197, 94, 0.78);
-  --sth-hl-in: rgba(34, 197, 94, 0.18);
-  --sth-hl-sheen: rgba(220, 252, 231, 0.56);
+/* 1. Linh Ấn (×1.25) — Phỉ thúy thanh linh */
+[data-ui="item_tile"][data-sth-tier="linh"] {
+  --sth-hl-grad: linear-gradient(135deg, #059669 0%, #34d399 50%, #10b981 100%);
+  --sth-hl-glow: rgba(16, 185, 129, 0.72);
+  --sth-hl-in: rgba(16, 185, 129, 0.2);
+  --sth-hl-sheen: rgba(209, 250, 229, 0.56);
 }
 
-/* Huyền phẩm (Trúc Cơ) — Lam băng nâng từ #4a68a6 */
-[data-ui="item_tile"][data-sth-tier="g3"] {
-  --sth-hl-b: #2563eb;
-  --sth-hl-b2: #60a5fa;
-  --sth-hl-g2: rgba(59, 130, 246, 0.8);
-  --sth-hl-in: rgba(59, 130, 246, 0.18);
-  --sth-hl-sheen: rgba(219, 234, 254, 0.58);
+/* 2. Huyền Văn (×1.5) — Thanh lam huyền khí */
+[data-ui="item_tile"][data-sth-tier="huyen"] {
+  --sth-hl-grad: linear-gradient(135deg, #1d4ed8 0%, #38bdf8 52%, #60a5fa 100%);
+  --sth-hl-glow: rgba(56, 189, 248, 0.76);
+  --sth-hl-in: rgba(59, 130, 246, 0.2);
+  --sth-hl-sheen: rgba(224, 242, 254, 0.58);
 }
 
-/* Địa phẩm (Kết Đan) — Tím lưu ly nâng từ #7a4ba3 */
-[data-ui="item_tile"][data-sth-tier="g4"] {
-  --sth-hl-b: #9333ea;
-  --sth-hl-b2: #c084fc;
-  --sth-hl-g2: rgba(168, 85, 247, 0.82);
-  --sth-hl-in: rgba(147, 51, 234, 0.18);
-  --sth-hl-sheen: rgba(243, 232, 255, 0.58);
+/* 3. Đạo Vận (×2) — Hổ phách kim quang */
+[data-ui="item_tile"][data-sth-tier="dao"] {
+  --sth-hl-grad: linear-gradient(135deg, #b45309 0%, #fbbf24 50%, #f59e0b 100%);
+  --sth-hl-glow: rgba(245, 158, 11, 0.8);
+  --sth-hl-in: rgba(245, 158, 11, 0.22);
+  --sth-hl-sheen: rgba(254, 243, 199, 0.62);
 }
 
-/* Thiên phẩm (Nguyên Anh) — Kim dương nâng từ #c9661a */
-[data-ui="item_tile"][data-sth-tier="g5"] {
-  --sth-hl-b: #d97706;
-  --sth-hl-b2: #fbbf24;
-  --sth-hl-g2: rgba(245, 158, 11, 0.86);
-  --sth-hl-in: rgba(217, 119, 6, 0.2);
-  --sth-hl-sheen: rgba(254, 249, 195, 0.62);
+/* 4. Thái Cổ (×2.5) — Chu sa cổ huyết tím */
+[data-ui="item_tile"][data-sth-tier="thai_co"] {
+  --sth-hl-grad: linear-gradient(135deg, #be123c 0%, #fb7185 48%, #9333ea 100%);
+  --sth-hl-glow: rgba(225, 29, 72, 0.82);
+  --sth-hl-in: rgba(190, 18, 60, 0.22);
+  --sth-hl-sheen: rgba(255, 228, 230, 0.62);
 }
 
-/* Tiên phẩm (Hóa Thần) — Hồng sen lưu quang nâng từ #c64a96 */
-[data-ui="item_tile"][data-sth-tier="g6"] {
-  --sth-hl-b: #db2777;
-  --sth-hl-b2: #f472b6;
-  --sth-hl-g2: rgba(236, 72, 153, 0.86);
-  --sth-hl-in: rgba(219, 39, 119, 0.2);
-  --sth-hl-sheen: rgba(252, 231, 243, 0.62);
+/* 5. Chí Cao (×3) — Tử hồng đế uy */
+[data-ui="item_tile"][data-sth-tier="chi_cao"] {
+  --sth-hl-grad: linear-gradient(135deg, #db2777 0%, #f472b6 48%, #9333ea 100%);
+  --sth-hl-glow: rgba(236, 72, 153, 0.85);
+  --sth-hl-in: rgba(219, 39, 119, 0.24);
+  --sth-hl-sheen: rgba(252, 231, 243, 0.65);
 }
 
-/* Thần phẩm — Chu sa ánh kim nâng từ #b52a24 */
-[data-ui="item_tile"][data-sth-tier="g7"] {
-  --sth-hl-b: #dc2626;
-  --sth-hl-b2: #f59e0b;
-  --sth-hl-g2: rgba(239, 68, 68, 0.88);
-  --sth-hl-in: rgba(220, 38, 38, 0.22);
-  --sth-hl-sheen: rgba(254, 240, 138, 0.65);
+/* 6. Thiên Đạo (×4) — Thiên kim sắc phong */
+[data-ui="item_tile"][data-sth-tier="thien_dao"] {
+  --sth-hl-grad: linear-gradient(135deg, #d97706 0%, #fef08a 42%, #a855f7 82%, #facc15 100%);
+  --sth-hl-glow: rgba(250, 204, 21, 0.88);
+  --sth-hl-in: rgba(250, 204, 21, 0.24);
+  --sth-hl-sheen: rgba(254, 249, 195, 0.7);
 }
 
-/* Nghịch Thiên — Tím ngân tinh vân nâng từ #8a4fc0 */
-[data-ui="item_tile"][data-sth-tier="g8"] {
-  --sth-hl-b: #7c3aed;
-  --sth-hl-b2: #e879f9;
-  --sth-hl-g2: rgba(192, 132, 252, 0.9);
-  --sth-hl-in: rgba(124, 58, 237, 0.22);
-  --sth-hl-sheen: rgba(250, 232, 255, 0.68);
+/* 7. Hỗn Độn (×5) — Hỗn độn tử lôi */
+[data-ui="item_tile"][data-sth-tier="hon_don"] {
+  --sth-hl-grad: linear-gradient(135deg, #6d28d9 0%, #c026d3 46%, #818cf8 78%, #d8b4fe 100%);
+  --sth-hl-glow: rgba(192, 38, 211, 0.88);
+  --sth-hl-in: rgba(124, 58, 237, 0.26);
+  --sth-hl-sheen: rgba(243, 232, 255, 0.7);
 }
 
-/* Mod 7: Thánh phẩm (vàng kim rực), Chí Bảo (xích hồng kim), Đạo Bảo (ngọc lam vô cực) */
-[data-ui="item_tile"][data-sth-tier="g9"] {
-  --sth-hl-b: #ca8a04;
-  --sth-hl-b2: #fde047;
-  --sth-hl-g2: rgba(234, 179, 8, 0.9);
-  --sth-hl-in: rgba(202, 138, 4, 0.22);
-  --sth-hl-sheen: rgba(254, 252, 232, 0.7);
+/* 8. Hồng Mông (×6) — Cực quang Hồng Mông tử khí */
+[data-ui="item_tile"][data-sth-tier="hong_mong"] {
+  --sth-hl-grad: linear-gradient(135deg, #0284c7 0%, #22d3ee 42%, #a855f7 78%, #67e8f9 100%);
+  --sth-hl-glow: rgba(34, 211, 238, 0.9);
+  --sth-hl-in: rgba(14, 165, 233, 0.26);
+  --sth-hl-sheen: rgba(207, 250, 254, 0.72);
 }
 
-[data-ui="item_tile"][data-sth-tier="g10"] {
-  --sth-hl-b: #e11d48;
-  --sth-hl-b2: #fda4af;
-  --sth-hl-g2: rgba(244, 63, 94, 0.9);
-  --sth-hl-in: rgba(225, 29, 72, 0.22);
-  --sth-hl-sheen: rgba(255, 228, 230, 0.7);
+/* 9. Chung Yên (×8) — Hạo kiếp hắc huyết phần thiên */
+[data-ui="item_tile"][data-sth-tier="chung_yen"] {
+  --sth-hl-grad: linear-gradient(135deg, #7f1d1d 0%, #ef4444 38%, #f97316 70%, #fca5a5 100%);
+  --sth-hl-glow: rgba(239, 68, 68, 0.92);
+  --sth-hl-in: rgba(220, 38, 38, 0.28);
+  --sth-hl-sheen: rgba(254, 226, 226, 0.72);
 }
 
-[data-ui="item_tile"][data-sth-tier="g11"] {
-  --sth-hl-b: #0d9488;
-  --sth-hl-b2: #5eead4;
-  --sth-hl-g2: rgba(20, 184, 166, 0.92);
-  --sth-hl-in: rgba(13, 148, 136, 0.24);
-  --sth-hl-sheen: rgba(204, 251, 241, 0.72);
+/* 10. Đạo Bảo (×10 — TỐI THƯỢNG) — Lưu ly thất sắc hoàng kim hào quang */
+[data-ui="item_tile"][data-sth-tier="dao_bao"] {
+  --sth-hl-grad: linear-gradient(135deg, #eab308 0%, #fef9c3 28%, #f472b6 56%, #38bdf8 82%, #facc15 100%);
+  --sth-hl-glow: rgba(250, 204, 21, 0.95);
+  --sth-hl-in: rgba(254, 240, 138, 0.3);
+  --sth-hl-sheen: rgba(255, 253, 240, 0.78);
+  box-shadow:
+    0 0 10px 1px rgba(250, 204, 21, 0.85),
+    0 0 16px 0 rgba(244, 114, 182, 0.45),
+    inset 0 0 9px rgba(254, 240, 138, 0.32);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-ui="item_tile"][data-sth-tier]::before {
-    animation: none;
-    opacity: 0.55;
-  }
   [data-ui="item_tile"][data-sth-tier]::after {
     display: none;
   }

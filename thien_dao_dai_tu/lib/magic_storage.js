@@ -312,7 +312,7 @@ export function installQuickDepositHelper(tt) {
       btn.type = 'button';
       btn.className = 'tddt-quick-deposit-btn';
       btn.textContent = 'Cất nhanh NL';
-      btn.title = 'Cất nhanh toàn bộ nguyên liệu, linh dược, yêu tài, yêu đan, trận văn và bộ phận khôi lỗi từ túi vào kho này (tự né đồ khóa & đồ đang đeo). Bật/tắt tại Tiện ích → Kho Thông Minh.';
+      btn.title = 'Cất nhanh toàn bộ nguyên liệu, linh dược, yêu tài, yêu đan, trận văn và bộ phận khôi lỗi từ túi vào kho này (tự né đồ khóa & đồ đang đeo). Bật/tắt tại Tiện ích → Linh Khố & Pháp Tắc Không Gian.';
       btn.style.cssText = 'margin-left:auto;margin-right:8px;padding:4px 11px;font-size:12px;font-weight:600;border-radius:4px;cursor:pointer;white-space:nowrap;border:1px solid #c4b5fd;background:linear-gradient(135deg,#6d28d9,#7c3aed);color:#ffffff;box-shadow:0 0 8px rgba(139,92,246,.45);';
       btn.onclick = (ev) => {
         ev.stopPropagation();
@@ -396,8 +396,8 @@ export function installMagicCraftStockHelper(tt) {
         else if (head) head.insertAdjacentElement('afterend', bar);
       }
       const nextText = pools.length > 0
-        ? `Túi Đồ Ma Pháp: Đang nối ${pools.length} kho (${totalKinds} loại vật phẩm) · Ưu tiên dùng túi trước, thiếu tự rút kho`
-        : 'Túi Đồ Ma Pháp: Đang bật (chưa có kho động phủ nào để liên kết)';
+        ? `Pháp Tắc Không Gian: Đang liên thông ${pools.length} kho (${totalKinds} loại vật phẩm) · Ưu tiên túi trước, thiếu tự rút kho`
+        : 'Pháp Tắc Không Gian: Đang bật (chưa có kho động phủ nào để liên thông)';
       if (bar.textContent !== nextText) bar.textContent = nextText;
 
       // 2. Gắn chip phụ "+Kho: N" cạnh tên nguyên liệu có tồn trong kho (chỉ đọc, không đụng số gốc của game)
@@ -424,7 +424,7 @@ export function installMagicCraftStockHelper(tt) {
               const chip = document.createElement('span');
               chip.className = 'tddt-magic-stock-chip';
               chip.textContent = label;
-              chip.title = `Có sẵn ${matchedQty} trong các Kho Động Phủ (Túi Đồ Ma Pháp sẽ tự rút nếu túi thiếu)`;
+              chip.title = `Có sẵn ${matchedQty} trong các Kho Động Phủ (Pháp Tắc Không Gian sẽ cách không rút nếu túi thiếu)`;
               el.append(chip);
             }
           } else if (curChip) {

@@ -31,6 +31,7 @@ import {
   computePlayerPrestige,
   computeNpcPrestige,
   scanExternalBadges,
+  getBadgeRarityMeta,
   createTitlePillElement,
   renderBadgeNode,
   getLockedBadgeCatalog,
@@ -551,7 +552,7 @@ function makeToggleRow(label, desc, checked, onChange) {
 
     mod.ui.addPanel({
       id: 'qlth_panel',
-      title: 'Tích hợp, Dark Mode & Backup',
+      title: 'Quản Lý Giao Diện, Tương Thích & Sao Lưu',
       mount(el) {
         return mountIntegratorUi(el, tt, 'dark');
       },
@@ -572,9 +573,10 @@ function makeToggleRow(label, desc, checked, onChange) {
             variant: 'underline',
             onChange: (id) => { activeTab = id; },
             tabs: [
-              { id: 'dark', title: 'Giao diện & Sơn Hà Đồ', mount: (b) => renderDarkTab(b) },
+              { id: 'dark', title: 'Giao Diện & Sơn Hà Đồ', mount: (b) => renderDarkTab(b) },
+              { id: 'compat', title: 'Tương Thích & Thứ Tự', mount: (b) => renderCompatTab(b) },
               { id: 'badges', title: 'Huy Hiệu Lưu Quang', mount: (b) => renderBadgesTab(b) },
-              { id: 'shield', title: 'Lỗi & Backup', mount: (b) => renderShieldTab(b) },
+              { id: 'shield', title: 'Nhật Ký & Sao Lưu', mount: (b) => renderShieldTab(b) },
             ],
           }),
         );
@@ -637,12 +639,12 @@ function makeToggleRow(label, desc, checked, onChange) {
         httCard.className = 'qlth-card';
         const hh = document.createElement('div');
         hh.className = 'qlth-section-h';
-        hh.textContent = `Lớp phủ tương thích tạm thời: Hồng Trần Tiên ${TARGET_HTT_VERSION} trên Game ${TARGET_GAME_VERSION}`;
+        hh.textContent = `Lớp phủ tương thích tạm thời · Hồng Trần Tiên ${TARGET_HTT_VERSION}`;
         httCard.append(
           hh,
           makeToggleRow(
-            `Bật lớp phủ tạm thời cho Hồng Trần Tiên ${TARGET_HTT_VERSION} (${TARGET_GAME_VERSION})`,
-            'Đợi tác giả Hồng Trần Tiên cập nhật: 101/103 hash vẫn khớp trên 0.3.7e, lớp phủ chỉ ánh xạ 2 hàm giữ nguyên tham số (branchShopView & startStatusTurn). Tự động ngủ đông khi Hồng Trần Tiên hoặc Game lên bản mới. Lưu ý: Quản Lý & Tích Hợp Mod cần nằm TRÊN Hồng Trần Tiên trong danh sách Mod.',
+            `Cho phép Hồng Trần Tiên ${TARGET_HTT_VERSION} chạy trên Game ${TARGET_GAME_VERSION}`,
+            'Dùng tạm trong lúc chờ tác giả Hồng Trần Tiên cập nhật. Tự động tắt khi Hồng Trần Tiên hoặc Game lên bản mới. Cần đặt Quản Lý & Tích Hợp Mod nằm trên Hồng Trần Tiên trong danh sách Mod.',
             prefs.httCompat037e !== false,
             async (on) => {
               setPref({ httCompat037e: on });
@@ -657,7 +659,7 @@ function makeToggleRow(label, desc, checked, onChange) {
                   renderBar();
                 }
               } catch {}
-              ttApi.ui?.toast?.(on ? 'Đã bật lớp phủ Hồng Trần Tiên 0.3.7e — hãy Tải lại game để kích hoạt!' : 'Đã tắt lớp phủ Hồng Trần Tiên 0.3.7e — hãy Tải lại game.');
+              ttApi.ui?.toast?.(on ? 'Đã bật lớp phủ Hồng Trần Tiên 0.3.7e — hãy tải lại game!' : 'Đã tắt lớp phủ Hồng Trần Tiên 0.3.7e — hãy tải lại game.');
               render();
             },
           ),
@@ -667,19 +669,19 @@ function makeToggleRow(label, desc, checked, onChange) {
         const stLine = document.createElement('div');
         if (stInfo.state === 'active') {
           stLine.className = 'qlth-ok-line';
-          stLine.textContent = `Đang hoạt động: đã đỡ nạp Hồng Trần Tiên ${TARGET_HTT_VERSION} trên Game ${TARGET_GAME_VERSION} (ánh xạ ${stInfo.mappedCount} hook: ${stInfo.mappedKeys.join(', ') || 'sẵn sàng'}).`;
+          stLine.textContent = `Đang hoạt động: Hồng Trần Tiên ${TARGET_HTT_VERSION} đã nạp đầy đủ trên Game ${TARGET_GAME_VERSION}.`;
         } else if (stInfo.state === 'order_needed') {
           stLine.className = 'qlth-warn-line';
-          stLine.textContent = 'Hồng Trần Tiên đang nằm TRÊN Quản Lý & Tích Hợp Mod nên chưa kịp đón đầu boot(). Bấm nút bên dưới để tự đưa lên trên rồi tải lại game.';
+          stLine.textContent = 'Hồng Trần Tiên đang nằm trên Quản Lý & Tích Hợp Mod nên lớp phủ chưa kịp kích hoạt. Bấm nút bên dưới để tự đổi vị trí rồi tải lại game.';
         } else if (stInfo.state === 'disabled') {
           stLine.className = 'qlth-sub';
           stLine.textContent = 'Trạng thái: Đang tắt.';
         } else if (stInfo.state === 'not_needed') {
           stLine.className = 'qlth-ok-line';
-          stLine.textContent = `Trạng thái: Tự động ngủ đông (Game ${stInfo.gameVersion || '?'} / Hồng Trần Tiên ${stInfo.httVersion || 'đã cập nhật'} — không còn cần lớp phủ).`;
+          stLine.textContent = `Trạng thái: Đã tự tắt (Game ${stInfo.gameVersion || '?'} / Hồng Trần Tiên ${stInfo.httVersion || 'đã cập nhật'} — không còn cần lớp phủ).`;
         } else {
           stLine.className = 'qlth-sub';
-          stLine.textContent = 'Trạng thái: Sẵn sàng đón đầu khi Hồng Trần Tiên 7.11.17 nạp (nếu vừa bật, hãy bấm Tự sắp xếp & Tải lại game).';
+          stLine.textContent = 'Trạng thái: Sẵn sàng hỗ trợ Hồng Trần Tiên 7.11.17 (nếu vừa bật, hãy bấm Tự sắp xếp thứ tự mod rồi tải lại game).';
         }
         httCard.append(stLine);
 
@@ -770,7 +772,7 @@ function makeToggleRow(label, desc, checked, onChange) {
 
         let reloadBtn = null;
         ordBtns.append(
-          makeNativeBtn('Tự sắp xếp mod chuẩn (1-Click)', async () => {
+          makeNativeBtn('Tự sắp xếp thứ tự mod', async () => {
             try {
               const stored = await readAllStoredMods();
               const res = autoSortInstalledMods(ttApi, stored);
@@ -812,7 +814,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         card.append(
           h1,
           makeToggleRow('Hiển thị huy hiệu lưu quang trên Nhân vật chính & thẻ NPC', 'Tự động xét 100 điều kiện thật của game (Xếp hạng bản đồ, Đệ Nhất Ma Tu/Chính Đạo, Tông Chủ, Bách Nghệ, Linh Căn, Dị Hỏa, Chiến Tích, Luân Hồi...) và hiển thị 2 danh hiệu đỉnh nhất (hoặc 2 danh hiệu bạn ghim).', prefs.enablePrestigeBadges, (on) => { setPref({ enablePrestigeBadges: on }); render(); }),
-          makeToggleRow('Hiệu ứng ánh sáng chuyển động nhẹ', 'Tắt nếu muốn giữ khung tĩnh tối giản hoặc tiết kiệm tối đa GPU.', prefs.animatePrestigeBadges, (on) => { setPref({ animatePrestigeBadges: on }); render(); }),
+          makeToggleRow('Hiệu ứng ánh sáng chuyển động nhẹ', 'Tắt để giữ khung tĩnh, nhẹ máy hơn.', prefs.animatePrestigeBadges, (on) => { setPref({ animatePrestigeBadges: on }); render(); }),
         );
 
         const prevWrap = document.createElement('div');
@@ -958,15 +960,19 @@ function makeToggleRow(label, desc, checked, onChange) {
               listHost.append(sub);
 
               const grid = document.createElement('div');
-              grid.className = 'qlth-locked-grid';
+              grid.className = `qlth-locked-grid${prefs.badgeAnim ? ' is-anim' : ''}`;
               matched.forEach((b, idx) => {
+                const rarity = getBadgeRarityMeta(b);
                 const row = document.createElement('div');
-                row.className = 'qlth-locked-card';
+                row.className = `qlth-locked-card is-${rarity.cls}`;
                 const head = document.createElement('div');
                 head.className = 'qlth-locked-card-head';
                 const pill = createTitlePillElement(b, { index: idx });
                 pill.classList.add('is-locked-preview');
-                head.append(pill);
+                const rTag = document.createElement('span');
+                rTag.className = `qlth-rarity-tag is-${rarity.cls}`;
+                rTag.textContent = rarity.label;
+                head.append(pill, rTag);
                 const cond = document.createElement('div');
                 cond.className = 'qlth-locked-cond';
                 cond.textContent = b.reason || 'Đạt điều kiện ẩn trong quá trình tu luyện.';
@@ -1025,7 +1031,7 @@ function makeToggleRow(label, desc, checked, onChange) {
         vktStatus.className = 'qlth-sub';
         const refreshDirStatus = async () => {
           if (onElectron) {
-            vktStatus.textContent = 'App Desktop (Electron) khóa API ghi ngầm trực tiếp ra ổ đĩa ngoài (showDirectoryPicker), nên khi bật công tắc trên, mod sẽ tự sao lưu ngầm vào bộ nhớ trong máy (khôi phục 1 chạm ở mục dưới, không bao giờ bật popup Save As). Khi cần cất tệp .vkt ra thư mục /saves, bấm "Tải tệp lưu chuẩn game (.vkt)" bên dưới.';
+            vktStatus.textContent = 'Bản ứng dụng máy tính không cho tự ghi thẳng ra thư mục ngoài, nên khi bật công tắc trên, mod sẽ tự sao lưu ngầm trong máy (khôi phục ngay ở mục dưới). Khi cần cất tệp .vkt ra thư mục /saves, bấm "Tải tệp lưu chuẩn game (.vkt)" bên dưới.';
             return;
           }
           const h = await getLinkedSavesDirHandle();
@@ -1108,7 +1114,7 @@ function makeToggleRow(label, desc, checked, onChange) {
             ttApi.ui?.toast?.(r.msg);
             render();
           }, { kind: 'primary' }),
-          makeNativeBtn('Tải tệp Backup (.json)', () => {
+          makeNativeBtn('Tải bản sao lưu (.json)', () => {
             const r = downloadBackupFile();
             ttApi.ui?.toast?.(r.msg);
           }),
@@ -1183,13 +1189,13 @@ function makeToggleRow(label, desc, checked, onChange) {
         eh.className = 'qlth-section-h';
         eh.textContent = `Nhật ký bắt lỗi trực tiếp (${capturedErrors.length})`;
         errCard.append(eh);
-        errCard.append(makeNativeBtn('Tải log phiên (.json)', () => {
+        errCard.append(makeNativeBtn('Tải nhật ký lỗi (.json)', () => {
           void downloadSessionLog().then((r) => ttApi.ui?.toast?.(r.msg));
         }, { kind: 'primary' }));
         if (!capturedErrors.length) {
           const ok = document.createElement('div');
           ok.className = 'qlth-ok-line';
-          ok.textContent = 'Chưa ghi nhận lỗi runtime nào trong phiên chơi này.';
+          ok.textContent = 'Chưa ghi nhận lỗi nào trong phiên chơi này.';
           errCard.append(ok);
         } else {
           for (const er of capturedErrors.slice(0, 12)) {

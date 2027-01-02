@@ -626,15 +626,10 @@
 
 /* =========================================================================
    ẢNH BÌA ĐỘNG PHỦ LUÂN HỒI (Thích ứng cả Dark Mode & Light Mode)
+   Chỉ áp dụng lên khung nền Động Phủ chính ([style*="dong_phu.webp"]),
+   không đè lên thanh tiêu đề .ui-modal-header.co-tranh của Kho đồ / Sơn trang
+   để tránh bị nhân tối thành dải đen khi bật Dark Mode.
    ========================================================================= */
-html.tddt-portable-cave-open .ui-modal-header.co-tranh,
-html.tddt-portable-cave-open .ui-modal-header[style*="url("] {
-  background-image:
-    linear-gradient(180deg, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.72) 0%, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.84) 100%),
-    var(--tddt-portable-banner) !important;
-  background-size: cover !important;
-  background-position: center center !important;
-}
 html.tddt-portable-cave-open [style*="dong_phu.webp"] {
   background-image:
     linear-gradient(180deg, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.68) 0%, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.76) 48%, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.82) 100%),
