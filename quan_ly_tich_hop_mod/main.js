@@ -645,7 +645,7 @@ function makeToggleRow(label, desc, checked, onChange) {
           makeToggleRow(
             `Cho phép Hồng Trần Tiên ${TARGET_HTT_VERSION} chạy trên Game ${TARGET_GAME_VERSION}`,
             'Dùng tạm trong lúc chờ tác giả Hồng Trần Tiên cập nhật. Tự động tắt khi Hồng Trần Tiên hoặc Game lên bản mới. Cần đặt Quản Lý & Tích Hợp Mod nằm trên Hồng Trần Tiên trong danh sách Mod.',
-            prefs.httCompat037e !== false,
+            Boolean(prefs.httCompat037e),
             async (on) => {
               setPref({ httCompat037e: on });
               try {

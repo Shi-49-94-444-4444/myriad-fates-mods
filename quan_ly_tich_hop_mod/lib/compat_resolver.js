@@ -19,7 +19,7 @@ export const DEFAULT_QLTH_PREFS = Object.freeze({
   stabilizeDocHanh: true,
   enablePrestigeBadges: true,
   animatePrestigeBadges: true,
-  httCompat037e: true,
+  httCompat037e: false,
   pinnedBadgeIds: [],
 });
 
@@ -133,9 +133,12 @@ export function classifyModOrderTier(mod) {
   const id = String(mod?.id || '').trim();
   const hay = `${id} ${mod?.name || ''}`;
   if (id === 'quan_ly_tich_hop_mod' || /quan.?ly.?tich.?hop/i.test(hay)) {
-    // Khi bật lớp phủ tạm thời cho Hồng Trần Tiên 7.11.17 trên 0.3.7e, QLTH cần đứng TRÊN Hồng Trần Tiên (tier 68 < 70) để đón đầu boot()
+    // Chỉ đưa QLTH lên trên Hồng Trần Tiên (tier 68) khi bật lớp phủ VÀ bản Hồng Trần Tiên đang cài đúng 7.11.17
     const gv = String(globalThis?.tuTien?.gameVersion || '');
-    if (loadQlthPrefs().httCompat037e && (!gv || gv === '0.3.7e')) return 68;
+    const modsArr = Array.isArray(globalThis?.tuTienMods) ? globalThis.tuTienMods : [];
+    const httMod = modsArr.find((m) => m && m.id === 'hong_tran_tien');
+    const httNeedsShim = !httMod || String(httMod.version || '') === '7.11.17';
+    if (loadQlthPrefs().httCompat037e && httNeedsShim && (!gv || gv === '0.3.7e')) return 68;
     return 100;
   }
   if (id === 'thien_dao_dai_tu' || /thien.?dao.?dai.?tu/i.test(hay)) return 90;

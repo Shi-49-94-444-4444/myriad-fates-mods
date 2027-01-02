@@ -12,7 +12,7 @@ Gom các tiện ích chơi game vào 1 gói duy nhất, có thể bật/tắt t�
 - **Sổ Thương Hội & Gian Thương**: Tra giá (bộ đệm O(1)), tuyến buôn, đổi tiệm nhanh trong thành, 4 chế độ giá bán, dọn kho 1-click và công tắc **Giữ đồ đột phá** khi bán nhanh.
 - **Vạn Kiếp Cẩm Nang & Đồ Giám**: Tính tỉ lệ đột phá, gợi ý đồ theo đúng cảnh giới hiện tại và tra nguồn rơi/bán của mọi vật phẩm (kể cả vật phẩm từ mod ngoài).
 - **Thiên Cơ Lựa Chọn**: Xem trước kết quả lựa chọn sự kiện và tỉ lệ rơi đồ của quái.
-- **Khắc Ấn Linh Vận**: Trang bị, công pháp mới có tỉ lệ mang thêm dòng thuộc tính đặc biệt.
+- **Khắc Ấn Linh Vận**: 106 dòng thuộc 10 bậc (*Linh Ấn → Đạo Bảo*) với icon SVG riêng, viền gradient phát sáng theo bậc và bộ lọc Khắc Ấn ngay trong túi/tiệm; tỉ lệ tự scale theo phẩm cấp đồ (hỗ trợ cả *Thánh phẩm+* từ Hồng Trần Tiên), đối thủ & yêu thú cũng mang ấn và thắng trận sẽ rơi đúng ấn địch cầm.
 - **Thiên Đạo Chỉnh Sửa**: Tùy chỉnh nhanh tốc độ, túi/kho, tiệm, cảnh giới (tự nhận cảnh giới động từ mod ngoài), vật phẩm và NPC.
 
 ## 2. Quản Lý & Tích Hợp Mod (`quan_ly_tich_hop_mod` · `v1.0.30`)
@@ -22,7 +22,7 @@ Gom các tiện ích chơi game vào 1 gói duy nhất, có thể bật/tắt t�
 - **Cập nhật & sắp xếp mod**: Kiểm tra cập nhật hàng loạt cho các mod cài từ link và tự sắp xếp thứ tự nạp chuẩn để hạn chế đè nhau.
 - **Dark Mode thông minh**: Hỗ trợ Sáng gốc, Dạ Sắc Mực Đêm, Huyền Ngọc Tối và **Dracula** — nâng tương phản chữ/phẩm chất đồ quý và giữ nguyên màu bản đồ Sơn Hà Đồ.
 - **Sao lưu `.vkt` & Xuất/Nhập cấu hình `.json`**: Liên kết thư mục gốc game 1 lần để tự xuất `.vkt` (xoay vòng giữ 15 bản gần nhất), kèm nút xuất/nhập toàn bộ cài đặt mod ra 1 tệp `.json` nhẹ.
-- **Vá xung đột & Huy hiệu**: Giữ giao diện gọn khi dùng chung với QCBH / Đồng Tu / Độc Hành, kèm huy hiệu cảnh giới cho Main & NPC và nhật ký bắt lỗi trực tiếp.
+- **Vá xung đột & 100 Huy hiệu**: Giữ giao diện gọn khi dùng chung với QCBH / Đồng Tu / Độc Hành, bộ 100 huy hiệu danh hiệu cho Main & NPC có icon SVG riêng, hiệu ứng lưu quang & tooltip chuẩn game, kèm nhật ký bắt lỗi trực tiếp.
 
 ## Cách cài
 
