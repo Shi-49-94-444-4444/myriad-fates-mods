@@ -708,6 +708,46 @@ function makeToggleRow(label, desc, checked, onChange) {
         }
         box.append(httCard);
 
+        // Thẻ Tiện ích & Tự động cập nhật (mô tả rõ bật/tắt kiểu Quỷ Cốc Dịch Dung)
+        const qolCard = document.createElement('div');
+        qolCard.className = 'qlth-card';
+        const qh = document.createElement('div');
+        qh.className = 'qlth-section-h';
+        qh.textContent = 'Cập nhật tự động & Tiện ích thao tác';
+        qolCard.append(
+          qh,
+          makeToggleRow(
+            'Tự cập nhật khi mở game',
+            'Tự tải & cài bản mới cho các mod cài từ link lúc khởi động (tự sao lưu save trước). Tắt thì chỉ kiểm tra thủ công.',
+            isAutoUpdateEnabled(),
+            (on) => {
+              setAutoUpdateEnabled(on);
+              renderBar();
+              ttApi.ui?.toast?.(on ? 'Đã bật tự cập nhật mod khi mở game.' : 'Đã tắt tự cập nhật mod khi mở game.');
+              render();
+            },
+          ),
+          makeToggleRow(
+            'Nhắc khi có bản mới',
+            'Hiện thông báo nhẹ lúc mở game nếu có mod cài từ link đã ra bản mới (kể cả khi tắt Tự cập nhật).',
+            prefs.updateReminder !== false,
+            (on) => {
+              setPref({ updateReminder: on });
+              render();
+            },
+          ),
+          makeToggleRow(
+            'Chuột phải để lùi lại / đóng bảng',
+            'Bấm chuột phải để đóng bảng/hộp thoại đang mở như phím Esc. Mặc định tắt để không trùng nếu bạn đang bật bên Quỷ Cốc Dịch Dung.',
+            Boolean(prefs.rightClickBack),
+            (on) => {
+              setPref({ rightClickBack: on });
+              render();
+            },
+          ),
+        );
+        box.append(qolCard);
+
         const ordCard = document.createElement('div');
         ordCard.className = 'qlth-card';
         const ohRow = document.createElement('div');
@@ -1508,20 +1548,66 @@ function makeToggleRow(label, desc, checked, onChange) {
     tt.subscribe?.(() => onTick(false));
     onTick(true);
 
-    // Tự động cập nhật chạy ngầm 1 lần mỗi phiên nếu đang bật
-    if (isAutoUpdateEnabled() && typeof sessionStorage !== 'undefined') {
+    // Chuột phải để đóng bảng/hộp thoại như phím Esc (khi bật công tắc rightClickBack)
+    if (typeof window !== 'undefined' && !window.__qlthRightClickBackBound) {
+      window.__qlthRightClickBackBound = true;
+      window.addEventListener('contextmenu', (ev) => {
+        if (!prefs.rightClickBack) return;
+        const t = ev.target;
+        if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+        const hasOverlay = Boolean(document.querySelector('.ui-filter-pop, .ui-modal-backdrop, .ui-modal, .kmsl-backdrop'));
+        if (!hasOverlay) return;
+        ev.preventDefault();
+        const esc = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true });
+        window.dispatchEvent(esc);
+        document.dispatchEvent(esc);
+      }, true);
+    }
+
+    // Vá lỗi game gốc: khi đang mở thẻ xem vật phẩm (.bnv-the-noi) mà chuyển tab trong bảng Nhân vật,
+    // phần tử neo bị gỡ khỏi DOM khiến thẻ nhảy lên góc (0, 0) -> tự gọi nút đóng của React để đóng gọn
+    if (typeof window !== 'undefined' && !window.__qlthAutoCloseItemPopoverBound) {
+      window.__qlthAutoCloseItemPopoverBound = true;
+      document.addEventListener('click', (ev) => {
+        const t = ev.target;
+        if (!(t instanceof Element)) return;
+        if (t.closest('.bnv-the-noi')) return;
+        const tabBtn = t.closest('[role="tab"], .bnv-tabs button, .ui-tabs button, .bnv-nav button, .bnv-tab');
+        if (!tabBtn) return;
+        const closeBtn = document.querySelector('.bnv-the-noi .bnv-the-noi-dong');
+        if (closeBtn instanceof HTMLElement) {
+          try { closeBtn.click(); } catch {}
+        }
+      }, true);
+    }
+
+    // Tự động kiểm tra / cập nhật chạy ngầm 1 lần mỗi phiên
+    if ((isAutoUpdateEnabled() || prefs.updateReminder !== false) && typeof sessionStorage !== 'undefined') {
       const sk = getSessionAutoKey();
       if (!sessionStorage.getItem(sk)) {
         sessionStorage.setItem(sk, '1');
         setTimeout(async () => {
           try {
             const urlMods = await readUrlInstalledMods();
+            if (!urlMods.length) return;
             const chk = await checkUrlModsForUpdates(urlMods);
             if (!chk.outdated.length) return;
-            createLocalSaveBackup('Tự động trước khi cập nhật');
-            let cnt = 0;
-            for (const it of chk.outdated) { await installUpdatedModRecord(it); cnt += 1; }
-            if (cnt > 0) tt.ui?.toast?.(`Đã tự cập nhật ${cnt} mod — tải lại game để áp dụng.`);
+            if (isAutoUpdateEnabled()) {
+              createLocalSaveBackup('Tự động trước khi cập nhật');
+              let cnt = 0;
+              for (const it of chk.outdated) {
+                try { await installUpdatedModRecord(it); cnt += 1; } catch {}
+              }
+              if (cnt > 0) {
+                tt.ui?.toast?.(`Đã tự cập nhật ${cnt} mod — tải lại game để áp dụng.`);
+              } else if (prefs.updateReminder !== false) {
+                const names = chk.outdated.map((x) => x.name || x.id).slice(0, 3).join(', ');
+                tt.ui?.toast?.(`Có ${chk.outdated.length} mod có bản mới (${names}) — mở mục Mod để cập nhật.`);
+              }
+            } else if (prefs.updateReminder !== false) {
+              const names = chk.outdated.map((x) => x.name || x.id).slice(0, 3).join(', ');
+              tt.ui?.toast?.(`Có ${chk.outdated.length} mod có bản mới (${names}) — mở mục Mod để cập nhật.`);
+            }
           } catch {}
         }, 3500);
       }

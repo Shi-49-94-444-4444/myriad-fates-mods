@@ -835,3 +835,59 @@ html:not([data-qlth-theme="da_sac_muc"]):not([data-qlth-theme="huyen_ngoc"]):not
   border-color: #c084fc !important;
   box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.45);
 }
+
+/* Gỡ Khắc Ấn an toàn */
+.kalv-safe-uninstall {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(127, 29, 29, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kalv-safe-title {
+  font-weight: 700;
+  color: #fca5a5;
+  font-size: calc(13px * var(--co-chu, 1));
+}
+.kalv-safe-desc {
+  font-size: calc(12px * var(--co-chu, 1));
+  opacity: 0.88;
+  line-height: 1.45;
+}
+.kalv-safe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.kalv-danger-btn {
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: rgba(185, 28, 28, 0.25);
+  color: #fecaca;
+  font-size: calc(12px * var(--co-chu, 1));
+  cursor: pointer;
+}
+.kalv-danger-btn:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.42);
+  border-color: #f87171;
+}
+.kalv-danger-btn.is-confirm {
+  background: rgba(220, 38, 38, 0.65);
+  border-color: #fca5a5;
+  color: #fff;
+  font-weight: 700;
+}
+.kalv-danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.kalv-safe-status {
+  font-size: calc(12px * var(--co-chu, 1));
+  color: #86efac;
+  line-height: 1.4;
+}

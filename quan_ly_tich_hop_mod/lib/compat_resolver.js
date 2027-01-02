@@ -20,6 +20,8 @@ export const DEFAULT_QLTH_PREFS = Object.freeze({
   enablePrestigeBadges: true,
   animatePrestigeBadges: true,
   httCompat037e: false,
+  updateReminder: true,
+  rightClickBack: false,
   pinnedBadgeIds: [],
 });
 
@@ -69,6 +71,8 @@ export function syncQlthPrefsFromModOptions(modOptions) {
     ['enable_prestige_badges', 'enablePrestigeBadges', 'boolean'],
     ['animate_prestige_badges', 'animatePrestigeBadges', 'boolean'],
     ['htt_compat_037e', 'httCompat037e', 'boolean'],
+    ['update_reminder', 'updateReminder', 'boolean'],
+    ['right_click_back', 'rightClickBack', 'boolean'],
     ['fix_qcbh_avatar', 'fixQcbhAvatar', 'boolean'],
     ['block_qcbh_portraits', 'blockQcbhPortraits', 'boolean'],
     ['disable_qcbh_blur', 'disableQcbhBlur', 'boolean'],

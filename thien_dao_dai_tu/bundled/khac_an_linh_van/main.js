@@ -376,6 +376,103 @@ function countOwnedByTier(tt) {
   return counts;
 }
 
+const REVERT_SKIP_KEYS = new Set(['itemVariants', 'lichSu', 'nhatKy', 'log', 'logs']);
+
+function countOwnVariants(tt) {
+  const iv = tt.state?.()?.run?.itemVariants;
+  if (!iv || typeof iv !== 'object') return 0;
+  let n = 0;
+  for (const rec of Object.values(iv)) {
+    if (isOwnVariantMod(rec?.mod) && typeof rec?.base === 'string' && rec.base) n += 1;
+  }
+  return n;
+}
+
+function revertAllSealsToBase(tt) {
+  const run = tt.state?.()?.run;
+  if (!run?.itemVariants || typeof run.itemVariants !== 'object') {
+    return { ok: true, revertedItems: 0, cleanedVariants: 0 };
+  }
+  const variantToBase = new Map();
+  for (const [vid, rec] of Object.entries(run.itemVariants)) {
+    if (isOwnVariantMod(rec?.mod) && typeof rec?.base === 'string' && rec.base) {
+      variantToBase.set(vid, rec.base);
+    }
+  }
+  if (variantToBase.size === 0) {
+    return { ok: true, revertedItems: 0, cleanedVariants: 0 };
+  }
+
+  let revertedItems = 0;
+  const seen = new WeakSet();
+
+  const walk = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i += 1) {
+        const v = node[i];
+        if (typeof v === 'string' && variantToBase.has(v)) {
+          node[i] = variantToBase.get(v);
+          revertedItems += 1;
+        } else if (v && typeof v === 'object') {
+          walk(v);
+        }
+      }
+      return;
+    }
+    const keys = Object.keys(node);
+    for (const k of keys) {
+      if (!variantToBase.has(k)) continue;
+      const base = variantToBase.get(k);
+      const val = node[k];
+      if (typeof val === 'number') {
+        if (typeof node[base] === 'number') node[base] += val;
+        else if (node[base] === undefined) node[base] = val;
+        revertedItems += val > 0 ? val : 1;
+      } else {
+        if (node[base] === undefined) node[base] = val;
+        revertedItems += 1;
+      }
+      delete node[k];
+    }
+    for (const k of Object.keys(node)) {
+      if (REVERT_SKIP_KEYS.has(k)) continue;
+      const v = node[k];
+      if (typeof v === 'string' && variantToBase.has(v)) {
+        node[k] = variantToBase.get(v);
+        revertedItems += 1;
+      } else if (v && typeof v === 'object') {
+        walk(v);
+      }
+    }
+  };
+
+  walk(run);
+
+  for (const vid of variantToBase.keys()) {
+    delete run.itemVariants[vid];
+    try {
+      tt.content?.items?.delete?.(vid);
+    } catch {}
+  }
+
+  liveCfg = {
+    ...liveCfg,
+    applyLoot: false,
+    applyCraft: false,
+    applyShop: false,
+    applyEnemy: false,
+  };
+  saveLiveConfig(liveCfg);
+
+  try {
+    tt.events?.emit?.('state:changed');
+  } catch {}
+
+  return { ok: true, revertedItems, cleanedVariants: variantToBase.size };
+}
+
 const KIND_LABELS = {
   all: 'Tất cả',
   gear: 'Công pháp & Pháp khí',
@@ -391,6 +488,8 @@ function mountPanel(el, tt) {
 
   let activeKindFilter = 'all';
   let activeTierFilter = 'all';
+  let confirmRevert = false;
+  let lastRevertMsg = '';
 
   // Tooltip điển tích / lore thủy mặc chuẩn game khi rê chuột vào từng dòng hoặc từng bậc Linh Vận
   let tipEl = null;
@@ -578,6 +677,64 @@ function mountPanel(el, tt) {
         },
       }),
     );
+
+    // Nút gỡ Khắc Ấn an toàn 2 bước (trả toàn bộ đồ về bản gốc trước khi tắt mod)
+    const ownVarCount = countOwnVariants(tt);
+    const safeBox = document.createElement('div');
+    safeBox.className = 'kalv-safe-uninstall';
+    const safeTitle = document.createElement('div');
+    safeTitle.className = 'kalv-safe-title';
+    safeTitle.textContent = 'Gỡ Khắc Ấn an toàn (trước khi tắt mod)';
+    const safeDesc = document.createElement('div');
+    safeDesc.className = 'kalv-safe-desc';
+    safeDesc.textContent = 'Đổi toàn bộ đồ mang Khắc Ấn trong túi, trang bị, kinh mạch và động phủ về bản gốc rồi tạm tắt khắc mới. Lưu game xong tắt mod sẽ không mất đồ.';
+    const safeActions = document.createElement('div');
+    safeActions.className = 'kalv-safe-actions';
+    if (!confirmRevert) {
+      const revBtn = document.createElement('button');
+      revBtn.type = 'button';
+      revBtn.className = 'kalv-danger-btn';
+      revBtn.disabled = ownVarCount === 0;
+      revBtn.textContent = ownVarCount > 0
+        ? `Trả toàn bộ đồ Khắc Ấn về bản gốc (${ownVarCount} biến thể)`
+        : 'Hiện không có đồ Khắc Ấn nào cần trả';
+      revBtn.addEventListener('click', () => {
+        confirmRevert = true;
+        draw();
+      });
+      safeActions.append(revBtn);
+    } else {
+      const yesBtn = document.createElement('button');
+      yesBtn.type = 'button';
+      yesBtn.className = 'kalv-danger-btn is-confirm';
+      yesBtn.textContent = `Xác nhận trả ${ownVarCount} biến thể về đồ gốc?`;
+      yesBtn.addEventListener('click', () => {
+        const res = revertAllSealsToBase(tt);
+        confirmRevert = false;
+        lastRevertMsg = `Đã trả ${res.revertedItems} món (${res.cleanedVariants} biến thể) về đồ gốc và tạm tắt khắc mới. Hãy Lưu game trước khi tắt mod.`;
+        try {
+          tt.ui?.toast?.(lastRevertMsg);
+        } catch {}
+        draw();
+      });
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'kalv-filter-btn';
+      cancelBtn.textContent = 'Hủy';
+      cancelBtn.addEventListener('click', () => {
+        confirmRevert = false;
+        draw();
+      });
+      safeActions.append(yesBtn, cancelBtn);
+    }
+    safeBox.append(safeTitle, safeDesc, safeActions);
+    if (lastRevertMsg) {
+      const statusEl = document.createElement('div');
+      statusEl.className = 'kalv-safe-status';
+      statusEl.textContent = lastRevertMsg;
+      safeBox.append(statusEl);
+    }
+    cfgCard.append(safeBox);
     root.append(cfgCard);
 
     // Kho 76 dòng Linh Vận · 10 bậc có lọc nhóm & lọc bậc + tooltip điển tích khi rê chuột
@@ -831,10 +988,12 @@ function installItemCardSealEnhancer(tt) {
       };
     }
 
-    // Nhận diện trực tiếp theo hậu tố "· <Tên Bậc>" (tier.suffix đã có sẵn '· ') hoặc dòng [Bậc · Tên Ấn]
+    // Chỉ nhận diện theo hậu tố "· <Tên Bậc>" (kể cả legacy) ở cuối tên hoặc dòng [Bậc · Tên Ấn] trong mô tả
+    // Tuyệt đối không dùng includes(tier.label) kẻo nhận nhầm vật phẩm gốc như "Huyền Văn Phấn", "Thiên Đạo Đan"...
     let matchedTier = null;
     for (const tier of TIERS_BY_SUFFIX_LEN) {
-      if (rawTitle.includes(tier.suffix) || rawTitle.includes(tier.label)) {
+      const suffixes = [tier.suffix, ...(tier.legacyLabels || []).map((l) => `· ${l}`)];
+      if (suffixes.some((sf) => rawTitle.endsWith(sf))) {
         matchedTier = tier;
         break;
       }
