@@ -65,7 +65,7 @@ const EFFECT_META_KEYS = new Set([
   // Các khóa kỹ thuật nội bộ / điều kiện / trùng lặp với summary của game 0.3.7c -> ẩn khỏi dòng gợi ý
   'flag', 'unflag', 'node_flag', 'noi_flag', 'meta_flag', 'not_flag', 'not_node_flag', 'not_noi_flag',
   'ghi_nam', 'repeat_choices', 'set_var', 'var', 'dem_gan', 'bat_buoc', 'time', 'pick_one', 'weight', 'id',
-  'all', 'any', 'not', 'co_bien', 'khong_bien', 'ngau_nhien', 'cach_nam', 'ngay', 'nam', 'thang', 'so', 'bac', 'tddt_leave_portable_cave',
+  'all', 'any', 'not', 'co_bien', 'khong_bien', 'ngau_nhien', 'cach_nam', 'ngay', 'nam', 'thang', 'so', 'bac', 'nhan', 'tddt_leave_portable_cave',
 ]);
 
 const HANDLED_EFFECT_KEYS = new Set([
@@ -78,8 +78,8 @@ const HANDLED_EFFECT_KEYS = new Set([
   'ghi_thu', 'fail_chain', 'tam_ma', 'chi_so', 'thuong_the', 'injury', 'tho_nguyen',
   'burn_lifespan', 'truy_na', 'wanted', 'mat_do', 'goto', 'scene', 'start_chain',
   'advance_chain', 'qua_cua', 'seed_karma',
-  // Game summary đã hiển thị sẵn số liệu sạch cho các khóa này (tránh hiện trùng dạng thô bac=+4 / npc=...)
-  'linh_thach', 'npc_relation',
+  // Game summary đã hiển thị sẵn số liệu đã quy đổi theo cảnh giới cho các khóa này (tránh hiện trùng dạng thô như Tu vi -40 · Tu vi: -4)
+  'linh_thach', 'npc_relation', 'tu_vi', 'stage_cultivation', 'dao_tam', 'danh_vong', 'nghiep', 'cong_hien', 'khi_van', 'time',
 ]);
 
 const HALL_LABEL = {
@@ -401,30 +401,103 @@ function resolveIdName(tt, raw) {
   return s;
 }
 
+const RAW_CODE_RE = /^[a-z0-9]+(?:[._][a-z0-9]+)+$/i;
+const EFFECT_VALUE_LABELS = {
+  dang_theo: 'ý cảnh đang theo',
+  ta: 'Phe ta',
+  dich: 'Phe địch',
+  ngau_nhien: 'Ngẫu nhiên',
+  thang: 'Thắng',
+  thua: 'Thua',
+  cao: 'Cao',
+  vua: 'Vừa',
+  thap: 'Thấp',
+  cave: 'Động phủ',
+  manor: 'Thế gia',
+  sect: 'Tông môn',
+  linh_mach: 'Linh mạch',
+  tong_mon: 'Tông môn',
+  the_gia: 'Thế gia',
+  dong_phu: 'Động phủ',
+  tinh_anh: 'Tinh anh',
+  boss: 'Thủ lĩnh',
+};
+
+function sanitizeDisplayVal(str) {
+  const s = String(str || '').trim();
+  if (!s) return '';
+  if (s.includes('{') && s.includes('}')) return '';
+  if (EFFECT_VALUE_LABELS[s]) return EFFECT_VALUE_LABELS[s];
+  if (RAW_CODE_RE.test(s) || s.includes('_')) return '';
+  return s;
+}
+
 function formatEffectValue(value, tt = null) {
   if (value === undefined || value === null || value === '') return '';
   if (typeof value === 'number') return Number.isFinite(value) ? (value > 0 ? `+${value}` : String(value)) : '';
   if (typeof value === 'boolean') return value ? 'Bật' : 'Tắt';
-  if (typeof value === 'string') return resolveIdName(tt, value);
+  if (typeof value === 'string') return sanitizeDisplayVal(resolveIdName(tt, value));
   if (Array.isArray(value)) return value.slice(0, 3).map((x) => formatEffectValue(x, tt)).filter(Boolean).join(', ');
   if (typeof value === 'object') {
-    const entries = Object.entries(value)
-      .slice(0, 4)
-      .map(([k, v]) => `${k}=${formatEffectValue(v, tt)}`)
-      .filter((x) => x && !x.endsWith('='));
-    return entries.join(', ');
+    const named = sanitizeDisplayVal(value.ten || value.name || '');
+    const resolvedTarget = !named && typeof (value.id || value.npc || value.item || value.faction) === 'string'
+      ? sanitizeDisplayVal(resolveIdName(tt, value.id || value.npc || value.item || value.faction))
+      : '';
+    const numRaw = value.delta ?? value.so ?? value.amount ?? value.val ?? value.value;
+    const numStr = typeof numRaw === 'number' && Number.isFinite(numRaw)
+      ? (numRaw > 0 ? `+${numRaw}` : String(numRaw))
+      : '';
+    const labelPart = named || resolvedTarget;
+    if (labelPart && numStr) return `${labelPart} ${numStr}`;
+    return labelPart || numStr || '';
   }
-  return String(value);
+  return '';
 }
 
+const ITEM_KIND_LABELS = {
+  dan_duoc: 'Đan dược',
+  phu_luc: 'Phù lục',
+  phap_khi: 'Pháp khí',
+  cong_phap: 'Công pháp',
+  nguyen_lieu: 'Nguyên liệu',
+  duoc_lieu: 'Dược liệu',
+  linh_duoc: 'Linh dược',
+  khoang_thach: 'Khoáng thạch',
+  yeu_dan: 'Yêu đan',
+  dac_san: 'Đặc sản',
+  khoi_loi: 'Khôi lỗi',
+  tran_ban: 'Trận bàn',
+  tui_tru_vat: 'Túi trữ vật',
+  phuong_tien: 'Phương tiện',
+  linh_thu: 'Linh thú',
+  hat_giong: 'Hạt giống',
+  bi_tich: 'Bí tịch',
+  bao_vat: 'Bảo vật',
+  tap_vat: 'Tạp vật',
+};
+
 function describeUnknownEffect(key, value, tt = null) {
+  if (key === 'ban_loai') {
+    if (value && typeof value === 'object') {
+      const rawTypes = Array.isArray(value.loai) ? value.loai : (value.loai ? [value.loai] : []);
+      const typeNames = rawTypes
+        .map((t) => ITEM_KIND_LABELS[t] || sanitizeDisplayVal(t))
+        .filter(Boolean);
+      const notes = [];
+      if (typeof value.giu === 'number' && value.giu > 0) notes.push(`giữ lại ${value.giu}`);
+      if (typeof value.he_so === 'number' && value.he_so > 0) notes.push(`giá ×${value.he_so}`);
+      const head = typeNames.length ? `Bán ${typeNames.join(', ')}` : 'Bán vật phẩm theo loại';
+      return notes.length ? `${head} (${notes.join(' · ')})` : head;
+    }
+    return 'Bán vật phẩm theo loại';
+  }
   if (key === 'vao_bi_canh') {
     const khuon = typeof value === 'object' ? (value?.khuon || value?.id) : (typeof value === 'string' ? value : '');
     const bcTen = khuon ? (tt?.content?.biCanh?.get?.(khuon)?.ten || tt?.content?.realms?.get?.(khuon)?.ten || '') : '';
     return bcTen ? `Vào bí cảnh: ${bcTen}` : 'Vào bí cảnh';
   }
   if (key === 'chon_chuc_duong' && typeof value === 'string') {
-    return `Nhận chức: ${HALL_LABEL[value] || value}`;
+    return `Nhận chức: ${HALL_LABEL[value] || sanitizeDisplayVal(value) || 'Đường chủ'}`;
   }
   // Chỉ hiển thị các khóa đã được Việt hóa chuẩn trong EFFECT_LABELS; ẩn hoàn toàn khóa nội bộ chưa định danh (không bao giờ in chuỗi thô snake_case!)
   const label = EFFECT_LABELS[key];
@@ -437,6 +510,9 @@ function describeUnknownEffect(key, value, tt = null) {
   } else if (key === 'lap_the_luc_ta' && typeof value === 'string') {
     const ROUTE_LABEL = { cave: 'tại động phủ', manor: 'lập thế gia', sect: 'lập tông môn', linh_mach: 'trên linh mạch' };
     val = ROUTE_LABEL[value] || val;
+  } else if (key === 'y_canh_tay' && typeof value === 'string') {
+    if (value === 'dang_theo') val = 'ý cảnh đang theo';
+    else val = sanitizeDisplayVal(tt?.content?.yCanh?.get?.(value)?.ten || '') || val;
   }
   return val ? `${label}: ${val}` : label;
 }

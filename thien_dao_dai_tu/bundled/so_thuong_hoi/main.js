@@ -10,6 +10,7 @@ import {
   startBagScan,
   inspectCityShops,
   searchAllShops,
+  peekSingleItemPrice,
   inspectSingleItemPrice,
   resolvePeakSellPrice,
   inspectCurrentPlaceMarket,
@@ -165,8 +166,60 @@ function mountTopHudNavButton({ id, order, label, tip, iconSvg, isPrimary = fals
   }
 }
 
+const SINGLE_BUY_KINDS = new Set([
+  'cong_phap', 'phap_khi', 'tru_vat', 'dung_cu',
+  'phuong_tien', 'di_hoa', 'don_phuong', 'lenh_bai',
+]);
+
 __subModQueue.push({
   id: MOD_ID,
+  boot(tt, mod) {
+    // Gỡ trần mua tối đa 99 món/lần (Pci = 99) cho vật phẩm xếp chồng (linh dược, nguyên liệu, đan dược, phù lục, đặc sản...)
+    // vẫn tôn trọng tồn kho, linh thạch/cống hiến hiện có, vật phẩm mua lẻ 1 món & hạn mức rút kho tông môn.
+    try {
+      mod.patch('core/encounter/shop/view', 'offerView', (goc) => (ctx, choice, view) => {
+        const res = goc(ctx, choice, view);
+        try {
+          if (!res || res.lockedReason || res.maxQty !== 99) return res;
+          if (res.treasuryStones) return res; // Giữ nguyên giới hạn rút kho tông môn để không vượt phạt
+          const item = ctx?.content?.items?.get?.(res.itemId);
+          if (!item || SINGLE_BUY_KINDS.has(item.loai)) return res;
+          const perBuy = Math.max(1, Number(res.perBuy) || 1);
+          const stockPacks = Math.floor((Number(res.stock) || 0) / perBuy);
+          if (stockPacks <= 99) return res;
+
+          const nv = ctx?.run?.nhanVat;
+          const wallet = res.currency === 'cong_hien'
+            ? (Number(nv?.congHien) || 0)
+            : (Number(nv?.linhThach) || 0);
+          const unitPrice = Number(res.unitPrice) || 0;
+          if (unitPrice <= 0 || wallet <= 0) return res;
+
+          const hardCap = Math.min(stockPacks, Math.floor(wallet / unitPrice), 99999);
+          if (hardCap <= 99) return res;
+
+          const quoteFn = tt.core?.['core/encounter/shop/trade']?.shopBuyQuote;
+          let best = hardCap;
+          if (typeof quoteFn === 'function') {
+            if (quoteFn(ctx, res.index, best) > wallet) {
+              let lo = 99;
+              let hi = hardCap;
+              while (lo < hi) {
+                const mid = Math.ceil((lo + hi) / 2);
+                if (quoteFn(ctx, res.index, mid) <= wallet) lo = mid;
+                else hi = mid - 1;
+              }
+              best = lo;
+            }
+          }
+          if (best > res.maxQty) {
+            return { ...res, maxQty: best };
+          }
+        } catch {}
+        return res;
+      }, { expect: '24acb0b0' });
+    } catch {}
+  },
   ready(tt, mod) {
     if (typeof window !== 'undefined') {
       window.__tddtResolveBestSellPrice = (ttApi, itemId) => resolvePeakSellPrice(ttApi || tt, itemId);
@@ -613,7 +666,6 @@ __subModQueue.push({
                 }
 
                 const hide =
-                  !matchesSealFilter(sealTier) ||
                   (activeQuickFilter === 'discount' && !info.isDiscount) ||
                   (activeQuickFilter === 'good_sell' && !info.isGoodSell) ||
                   (activeQuickFilter === 'elite' && !info.isElite) ||
@@ -661,10 +713,11 @@ __subModQueue.push({
             const sig = `${tileCount}|${firstId}|${lastId}|${xepSig}|${bagCount}|${sealKey}`;
             if (force || sig !== lastBagSig) {
               lastBagSig = sig;
+              const filterActive = Boolean(getSealFilterKey());
               let slotItems = null;
               for (let i = 0; i < tileCount; i++) {
                 const tile = tiles[i];
-                let itemId = readTileItemId(tile);
+                let itemId = !force && tile.dataset.sthCachedId ? tile.dataset.sthCachedId : readTileItemId(tile);
                 if (!itemId) {
                   if (!slotItems) {
                     slotItems = [];
@@ -683,16 +736,23 @@ __subModQueue.push({
                   if (tile.dataset.kalvFilterHide) delete tile.dataset.kalvFilterHide;
                   continue;
                 }
-                const sealTier = getSealTierId(tt, itemId);
-                if (tile.dataset.sthCachedId !== itemId || force) {
-                  tile.dataset.sthCachedId = itemId;
-                  if (sealTier) tile.dataset.sthTier = sealTier;
-                  else if (tile.dataset.sthTier) delete tile.dataset.sthTier;
-                }
-                if (matchesSealFilter(sealTier)) {
-                  if (tile.dataset.kalvFilterHide) delete tile.dataset.kalvFilterHide;
+                let sealTier;
+                if (tile.dataset.sthCachedId === itemId && !force) {
+                  sealTier = tile.dataset.sthTier || '';
                 } else {
-                  tile.dataset.kalvFilterHide = '1';
+                  sealTier = getSealTierId(tt, itemId);
+                  tile.dataset.sthCachedId = itemId;
+                  if (sealTier) {
+                    if (tile.dataset.sthTier !== sealTier) tile.dataset.sthTier = sealTier;
+                  } else if (tile.dataset.sthTier) {
+                    delete tile.dataset.sthTier;
+                  }
+                }
+                const shouldHide = filterActive && !matchesSealFilter(sealTier);
+                if (shouldHide) {
+                  if (tile.dataset.kalvFilterHide !== '1') tile.dataset.kalvFilterHide = '1';
+                } else if (tile.dataset.kalvFilterHide) {
+                  delete tile.dataset.kalvFilterHide;
                 }
               }
             }
@@ -740,7 +800,11 @@ __subModQueue.push({
     }
 
     // 3. Khung Vào Thành / Trấn (placeInfo): gạch đầu dòng rõ mũi tên lên (bán lời) / xuống (mua rẻ, ép giá)
-    if (typeof window !== 'undefined') window.__tddtOpenThuongHoi = openMarketModal;
+    if (typeof window !== 'undefined') {
+      window.__tddtOpenThuongHoi = openMarketModal;
+      window.__tddtHubMounts = window.__tddtHubMounts || {};
+      window.__tddtHubMounts.thuong_hoi = (el, defaultTab = 'routes') => mountMain(el, tt, { defaultTab });
+    }
     mod.ui.addSlot('placeInfo', {
       id: 'thuong_hoi_place',
       title: 'Thương Hội · Giá vùng & Tiệm tại đây',
@@ -853,12 +917,69 @@ __subModQueue.push({
       },
     });
 
-    // 4. Tooltip vật phẩm: ghi nhận đồ hiếm / top phẩm cấp (O(1)) + tách gạch đầu dòng giá vùng cho đúng món đang rê chuột
+    // 4. Tooltip vật phẩm: hiện tức thì Khắc Ấn & Đồ quý (<0.1ms), tra giá vùng bất đồng bộ để không bao giờ giật/kẹt khi rê chuột nhanh
+    const appendPriceRows = (list, info) => {
+      if (!info) return;
+      if (info.isLocalPeak) {
+        list.append(makeBulletRow({ dir: 'up', tone: 'up', label: 'Tại đây:', text: `bán giá đỉnh ${info.localSell} LT (nên bán ở đây)` }));
+      } else if (info.localBuyProfit >= 15) {
+        list.append(makeBulletRow({ dir: 'down', tone: 'down', label: 'Tại đây:', text: `bán lỗ ${info.localSell} LT · mua lời +${info.localBuyProfit} LT nếu chở đi` }));
+      } else if (info.localSell > 0 && info.extra >= 15) {
+        list.append(makeBulletRow({ dir: 'down', tone: 'down', label: 'Tại đây:', text: `bán thấp ${info.localSell} LT (kém đỉnh −${info.extra} LT)` }));
+      }
+
+      if (!info.isLocalPeak) {
+        const lockTag = !info.bestCityUnlocked ? 'chưa mở' : info.bestCitySeaBlock ? 'qua biển' : '';
+        const fundsPart = info.bestShopFunds > 0 ? ` · vốn ${fmtLt(info.bestShopFunds)} LT` : '';
+        list.append(makeBulletRow({
+          dir: 'up',
+          tone: 'up',
+          label: 'Bán cao nhất:',
+          text: `${info.bestCityName} — ${fmtLt(info.bestPrice)} LT${info.extra > 0 ? ` (+${fmtLt(info.extra)} LT)` : ''}${fundsPart}`,
+          tag: lockTag,
+        }));
+      }
+
+      if (!info.isLocalPeak && !info.bestCityReachable && info.openCityName) {
+        const openFundsPart = info.openShopFunds > 0 ? ` · vốn ${fmtLt(info.openShopFunds)} LT` : '';
+        list.append(makeBulletRow({
+          dir: 'up',
+          tone: 'open',
+          label: 'Đã mở cao nhất:',
+          text: `${info.openCityName} — ${fmtLt(info.openPrice)} LT${info.openExtra > 0 ? ` (+${fmtLt(info.openExtra)} LT)` : ''}${openFundsPart}`,
+        }));
+      }
+
+      if (info.tribeCityName && info.tribePrice > info.bestPrice) {
+        const tribeFundsPart = info.tribeShopFunds > 0 ? ` · vốn ${fmtLt(info.tribeShopFunds)} LT` : '';
+        list.append(makeBulletRow({
+          dir: 'up',
+          tone: 'tribe',
+          label: 'Bán yêu tộc:',
+          text: `${info.tribeCityName} — ${fmtLt(info.tribePrice)} LT${info.tribeExtra > 0 ? ` (+${fmtLt(info.tribeExtra)} LT)` : ''}${tribeFundsPart}`,
+          tag: info.tribeUnlocked ? '' : 'chưa mở',
+        }));
+      }
+
+      if (info.bestBuyCityName && info.bestBuyProfit >= 15) {
+        const buyTag = !info.bestBuyUnlocked ? 'chưa mở' : info.bestBuySeaBlock ? 'qua biển' : '';
+        list.append(makeBulletRow({
+          dir: 'down',
+          tone: 'down',
+          label: 'Mua rẻ nhất:',
+          text: `${info.bestBuyCityName} — ${info.bestBuyPrice} LT (lời +${info.bestBuyProfit} LT)`,
+          tag: buyTag,
+        }));
+      }
+    };
+
     mod.ui.addSlot('itemTooltip', {
       id: 'thuong_hoi_item_tip',
       mount(el, ttApi, itemId) {
-        const info = inspectSingleItemPrice(ttApi, itemId);
+        let cancelled = false;
+        let asyncTimer = 0;
         const run = ttApi.state?.()?.run;
+        const peek = peekSingleItemPrice(ttApi, itemId);
 
         let prestigeRes = null;
         if (sharedUi.tileHighlights !== false) {
@@ -883,133 +1004,57 @@ __subModQueue.push({
           } catch {}
         }
 
-        // Gắn huy hiệu Khắc Ấn gọn chuẩn React-safe qua chính slot itemTooltip (chỉ hiện trên tooltip hover, không lặp trên thẻ chi tiết)
         const inCard = Boolean(el.closest('.ui-the-vat, .bnv-tt'));
         const sealRow = !inCard ? createHoverSealRow(ttApi, itemId) : null;
-
-        if (!info && !prestigeRes && !sealRow) {
-          if (el.parentElement) el.parentElement.hidden = true;
-          return;
-        }
-        if (el.parentElement) el.parentElement.hidden = false;
-        const list = document.createElement('div');
-        list.className = 'sth-tip-list sth-tip-line';
-
-        if (sealRow) {
-          list.append(sealRow);
-        }
-
         const filteredReasons = prestigeRes?.reasons?.length
           ? (sealRow ? prestigeRes.reasons.filter((r) => r !== 'Đã khắc Linh Vận đặc biệt') : prestigeRes.reasons)
           : [];
+
+        const list = document.createElement('div');
+        list.className = 'sth-tip-list sth-tip-line';
+        if (sealRow) list.append(sealRow);
         if (filteredReasons.length) {
-          list.append(
-            makeBulletRow({
-              dir: 'star',
-              tone: prestigeRes.meta?.tone || 'gold',
-              label: `Đồ quý (${prestigeRes.meta?.short || 'Hiếm'}):`,
-              text: filteredReasons.join(' · '),
-            }),
-          );
+          list.append(makeBulletRow({
+            dir: 'star',
+            tone: prestigeRes.meta?.tone || 'gold',
+            label: `Đồ quý (${prestigeRes.meta?.short || 'Hiếm'}):`,
+            text: filteredReasons.join(' · '),
+          }));
         }
 
-        if (info) {
-          // Dòng 1: Đánh giá tại vị trí đang đứng (xanh ▲ bán giá đỉnh, đỏ ▼ bán thấp / mua lời)
-          if (info.isLocalPeak) {
-            list.append(
-              makeBulletRow({
-                dir: 'up',
-                tone: 'up',
-                label: 'Tại đây:',
-                text: `bán giá đỉnh ${info.localSell} LT (nên bán ở đây)`,
-              }),
-            );
-          } else if (info.localBuyProfit >= 15) {
-            list.append(
-              makeBulletRow({
-                dir: 'down',
-                tone: 'down',
-                label: 'Tại đây:',
-                text: `bán lỗ ${info.localSell} LT · mua lời +${info.localBuyProfit} LT nếu chở đi`,
-              }),
-            );
-          } else if (info.localSell > 0 && info.extra >= 15) {
-            list.append(
-              makeBulletRow({
-                dir: 'down',
-                tone: 'down',
-                label: 'Tại đây:',
-                text: `bán thấp ${info.localSell} LT (kém đỉnh −${info.extra} LT)`,
-              }),
-            );
+        if (peek.hit) {
+          appendPriceRows(list, peek.value);
+          if (!list.childNodes.length) {
+            if (el.parentElement) el.parentElement.hidden = true;
+            return;
           }
-
-          // Dòng 2: Nơi bán cao nhất (Nhân tộc, có đủ vốn mua) — mũi tên xanh lên ▲
-          if (!info.isLocalPeak) {
-            const lockTag = !info.bestCityUnlocked
-              ? 'chưa mở'
-              : info.bestCitySeaBlock
-                ? 'qua biển'
-                : '';
-            const fundsPart = info.bestShopFunds > 0 ? ` · vốn ${fmtLt(info.bestShopFunds)} LT` : '';
-            list.append(
-              makeBulletRow({
-                dir: 'up',
-                tone: 'up',
-                label: 'Bán cao nhất:',
-                text: `${info.bestCityName} — ${fmtLt(info.bestPrice)} LT${info.extra > 0 ? ` (+${fmtLt(info.extra)} LT)` : ''}${fundsPart}`,
-                tag: lockTag,
-              }),
-            );
-          }
-
-          // Dòng 3: Nơi đã mở cao nhất (khi điểm đỉnh bị khóa) — mũi tên ngọc lên ▲
-          if (!info.isLocalPeak && !info.bestCityReachable && info.openCityName) {
-            const openFundsPart = info.openShopFunds > 0 ? ` · vốn ${fmtLt(info.openShopFunds)} LT` : '';
-            list.append(
-              makeBulletRow({
-                dir: 'up',
-                tone: 'open',
-                label: 'Đã mở cao nhất:',
-                text: `${info.openCityName} — ${fmtLt(info.openPrice)} LT${info.openExtra > 0 ? ` (+${fmtLt(info.openExtra)} LT)` : ''}${openFundsPart}`,
-              }),
-            );
-          }
-
-          // Dòng 4: Yêu tộc thu cao hơn — mũi tên tím lên ▲
-          if (info.tribeCityName && info.tribePrice > info.bestPrice) {
-            const tribeFundsPart = info.tribeShopFunds > 0 ? ` · vốn ${fmtLt(info.tribeShopFunds)} LT` : '';
-            list.append(
-              makeBulletRow({
-                dir: 'up',
-                tone: 'tribe',
-                label: 'Bán yêu tộc:',
-                text: `${info.tribeCityName} — ${fmtLt(info.tribePrice)} LT${info.tribeExtra > 0 ? ` (+${fmtLt(info.tribeExtra)} LT)` : ''}${tribeFundsPart}`,
-                tag: info.tribeUnlocked ? '' : 'chưa mở',
-              }),
-            );
-          }
-
-          // Dòng 5: Nơi mua rẻ nhất (nếu có tiệm cố định bán lời >= 15 LT) — mũi tên đỏ xuống ▼
-          if (info.bestBuyCityName && info.bestBuyProfit >= 15) {
-            const buyTag = !info.bestBuyUnlocked
-              ? 'chưa mở'
-              : info.bestBuySeaBlock
-                ? 'qua biển'
-                : '';
-            list.append(
-              makeBulletRow({
-                dir: 'down',
-                tone: 'down',
-                label: 'Mua rẻ nhất:',
-                text: `${info.bestBuyCityName} — ${info.bestBuyPrice} LT (lời +${info.bestBuyProfit} LT)`,
-                tag: buyTag,
-              }),
-            );
-          }
+          if (el.parentElement) el.parentElement.hidden = false;
+          el.append(list);
+          return;
         }
 
-        el.append(list);
+        // Chưa có trong cache -> hiện ngay Khắc Ấn / Đồ quý để không chặn hover, rồi điền giá vùng sau 45ms nếu chuột vẫn dừng trên món này
+        if (list.childNodes.length) {
+          if (el.parentElement) el.parentElement.hidden = false;
+          el.append(list);
+        } else if (el.parentElement) {
+          el.parentElement.hidden = true;
+        }
+
+        asyncTimer = setTimeout(() => {
+          asyncTimer = 0;
+          if (cancelled || !el.isConnected) return;
+          const info = inspectSingleItemPrice(ttApi, itemId);
+          if (cancelled || !el.isConnected || !info) return;
+          appendPriceRows(list, info);
+          if (!list.isConnected) el.append(list);
+          if (el.parentElement) el.parentElement.hidden = false;
+        }, 45);
+
+        return () => {
+          cancelled = true;
+          if (asyncTimer) clearTimeout(asyncTimer);
+        };
       },
     });
   },
@@ -1417,25 +1462,101 @@ function makeTravelBtn(tt, slot, label, disabledReason = '') {
     }
   };
 
+  const doShowOnMap = () => {
+    try {
+      if (typeof tt?.ui?.showOnMap === 'function') {
+        tt.ui.showOnMap(slot);
+        tt.ui.toast(`Đã chỉ vị trí ${destName} trên bản đồ — bạn có thể tự dùng phù hoặc đi tới.`);
+        return;
+      }
+      tt.ui.toast(`Không mở được chỉ đường tới ${destName}.`);
+    } catch (e) {
+      tt.ui.toast(`Chưa thể chỉ đường: ${e?.message || e}`);
+    }
+  };
+
+  const findTeleportOption = () => {
+    try {
+      const tp = tt?.core?.['world/teleport'];
+      const st = tt?.state?.();
+      const bag = st?.run?.nhanVat?.tuiDo;
+      if (!tp || !bag || !tt?.content?.items) return { reachable: null, totalInBag: 0, blockReason: null };
+      const list = typeof tp.teleportTalismansInBag === 'function'
+        ? tp.teleportTalismansInBag(bag, tt.content.items)
+        : [];
+      if (!Array.isArray(list) || !list.length) return { reachable: null, totalInBag: 0, blockReason: null };
+      let firstReason = null;
+      for (const item of list) {
+        const reason = tt.game.read((ctx) =>
+          typeof tp.destinationBlocked === 'function'
+            ? tp.destinationBlocked(ctx, slot, { kind: 'talisman', item: item.id }, ctx.run.viTri)
+            : null,
+        );
+        if (!reason) return { reachable: item, totalInBag: list.length, blockReason: null };
+        if (!firstReason) firstReason = reason;
+      }
+      return { reachable: null, totalInBag: list.length, blockReason: firstReason };
+    } catch {
+      return { reachable: null, totalInBag: 0, blockReason: null };
+    }
+  };
+
+  const doTeleport = (talisman) => {
+    try {
+      const tp = tt?.core?.['world/teleport'];
+      if (!tp?.teleportTo) {
+        tt.ui.toast('Bản game hiện tại chưa hỗ trợ dịch chuyển trực tiếp.');
+        return;
+      }
+      tt.game.act((ctx) => tp.teleportTo(ctx, slot, { source: { kind: 'talisman', item: talisman.id } }));
+      tt.ui.toast(`Đã dùng ${talisman.ten} truyền tống tới ${destName}!`);
+    } catch (e) {
+      tt.ui.toast(`Chưa thể dùng phù: ${e?.message || e}`);
+    }
+  };
+
   btn.onclick = (ev) => {
     ev.stopPropagation();
     if (btn.disabled) return;
-    // Cảnh báo xác nhận khi chuyến đi tốn từ 6 tháng trở lên để tránh lỡ tay bay mấy năm thọ nguyên
-    if (years >= 0.5 && typeof tt?.ui?.kit?.modal === 'function') {
+    const tpInfo = findTeleportOption();
+    // Mở hộp chọn cách di chuyển (Chỉ đường / Dùng phù / Đi bộ) khi đi xa (>= 3 tháng) hoặc khi đang có phù truyền tống trong túi
+    if ((years >= 0.25 || tpInfo.reachable) && typeof tt?.ui?.kit?.modal === 'function') {
+      const buttons = [{ text: 'Ở lại', kind: 'flat' }];
+      if (typeof tt?.ui?.showOnMap === 'function') {
+        buttons.push({ text: 'Chỉ đường', kind: 'flat', onClick: () => doShowOnMap() });
+      }
+      if (tpInfo.reachable) {
+        buttons.push({
+          text: `Dùng ${tpInfo.reachable.ten} (×${tpInfo.reachable.count})`,
+          kind: 'primary',
+          onClick: () => doTeleport(tpInfo.reachable),
+        });
+      }
+      buttons.push({
+        text: compactTime ? `Đi bộ (${compactTime})` : 'Khởi hành',
+        kind: tpInfo.reachable ? 'flat' : 'primary',
+        onClick: () => doTravel(),
+      });
+
       tt.ui.kit.modal({
-        title: 'Xác nhận đi xa',
+        title: years >= 0.5 ? 'Xác nhận đi xa' : 'Chọn cách di chuyển',
         size: 'sm',
         closeOnBackdrop: true,
         mount(el) {
           const p = document.createElement('div');
           p.className = 'sth-confirm-body';
-          p.textContent = `Đi tới ${destName}${dist ? ` (${fmtLt(dist)} dặm)` : ''} sẽ tốn ${fullTime} tuổi thọ. Bạn có muốn khởi hành ngay không?`;
+          p.textContent = `Đi bộ tới ${destName}${dist ? ` (${fmtLt(dist)} dặm)` : ''} sẽ tốn ${fullTime || 'ít'} tuổi thọ. Bạn có thể bấm Chỉ đường để tự dùng phù / trận, hoặc chọn đi ngay bên dưới.`;
           el.append(p);
+          if (!tpInfo.reachable && tpInfo.totalInBag > 0 && tpInfo.blockReason) {
+            const note = document.createElement('div');
+            note.className = 'sth-muted';
+            note.style.marginTop = '6px';
+            note.style.fontSize = '0.9em';
+            note.textContent = `Phù truyền tống trong túi chưa dùng thẳng được: ${tpInfo.blockReason}.`;
+            el.append(note);
+          }
         },
-        buttons: [
-          { text: 'Ở lại', kind: 'flat' },
-          { text: 'Khởi hành', kind: 'primary', onClick: () => doTravel() },
-        ],
+        buttons,
       });
       return;
     }

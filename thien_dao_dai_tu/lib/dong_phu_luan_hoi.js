@@ -401,6 +401,8 @@ export function isPortableSessionActive(run, meta = null) {
 
 function isRealMapCaveAt(run, slot) {
   if (!run || !slot) return false;
+  // Đang đứng trong Phủ Thế Gia / Tông Môn / sub-place (vd: Phủ YAMI I) -> luôn là động phủ gốc của game
+  if (run.subPlace) return true;
   const nc = run.noiChon?.[slot];
   return Boolean(nc && nc.chuNhan === 'nguoi_choi' && nc.dongPhu);
 }
@@ -421,13 +423,13 @@ export function isOrphanedPortableActive(run, meta = null) {
   if (!meta?.shiLuanHoiCave?.founded) return false;
   if (!isCaveActiveState(run.active)) return false;
   if (isRealMapCaveAt(run, run.viTri)) return false;
-  // Khi đã khai mở Động Phủ Luân Hồi, đang ở trong ev.dong_phu (chưa done) mà địa danh hiện tại KHÔNG có động phủ bản đồ
-  // -> chắc chắn là phiên Động Phủ Luân Hồi bị rớt sau khi tắt/mở lại game!
+  // Chỉ coi là phiên Động Phủ Luân Hồi bị rớt (sau reload/tắt ngang) khi THỰC SỰ có dấu vết activeSession khớp slot & seed!
+  // Nếu không có activeSession (đang tự mở động phủ gốc của Phủ Thế Gia / Tông Môn / sự kiện game) -> tuyệt đối trả về false!
   const sess = meta.shiLuanHoiCave.activeSession || loadPortableSessionBackup();
   if (sess && sess.slot === run.viTri && (!sess.seed || !run.seed || sess.seed === run.seed)) {
     return true;
   }
-  return true;
+  return false;
 }
 
 function hasVisibleEncounterOrCaveUi() {
@@ -764,6 +766,31 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
     patchNativeCaveEncounter(tt?.content, tt, getEnabled);
   } catch {}
 
+  // Hỗ trợ nhấn ESC để thoát Động Phủ Luân Hồi (chỉ chạy khi không có hộp thoại/modal khác đè bên trên)
+  if (typeof window !== 'undefined' && !window.__tddtDongPhuEscBound) {
+    window.__tddtDongPhuEscBound = true;
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || ev.defaultPrevented || !isOn()) return;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return;
+      const run = tt?.state?.()?.run;
+      if (!isPortableSessionActive(run)) return;
+      // Nếu đang mở modal/túi/kho/sơn trang/chợ đè phía trên thì nhường ESC cho lớp trên tắt trước
+      if (document.querySelector('.ui-modal, .ui-dialog, [role="dialog"], .ui-filter-pop, .ui-trade, .bnv, .tddt-modal, .qlth-modal, .mod-man')) return;
+      const buttons = document.querySelectorAll('button');
+      for (const btn of buttons) {
+        if (btn.disabled || btn.offsetParent === null) continue;
+        const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+        if (/^Lui ra\b/i.test(txt) || /^\d+\.\s*Lui ra\b/i.test(txt)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          btn.click();
+          return;
+        }
+      }
+    });
+  }
+
   // 1. Màn hình nơi chốn -> trỏ sang `noi.dong_phu` (Động Phủ gốc) chỉ khi đang mở phiên Động Phủ Tùy Thân
   const getCavePlaceDef = (env) => {
     const map = env?.content?.noiChon || env?.content?.places || tt?.content?.noiChon || tt?.content?.places;
@@ -945,7 +972,20 @@ export function installPortableCavePatches(mod, tt, getEnabled) {
     console.warn('[Thiên Đạo Đại Tu] patch abandonCaveDwelling:', e);
   }
 
-  // 4. Khi đang mở Động Phủ Luân Hồi -> dùng hook chính thức `mod.modify('placeActivities')` của 0.3.7d
+  // 4a. Patch `yearsClosed` để ô Di tích/địa điểm đang đóng không bị return sớm trước hook `mod.modify('placeActivities')`
+  // khi mở Động Phủ Luân Hồi (vừa tránh lỗi "Việc này không còn", vừa tránh đè hàm `placeActivities` với mod khác như Hồng Trần Tiên).
+  try {
+    mod.patch('core/world/places', 'yearsClosed', (orig) => function patchedYearsClosed(env, run, slotId) {
+      if (isOn() && portableSession.active && slotId && slotId === portableSession.slot) {
+        return 0;
+      }
+      return orig.call(this, env, run, slotId);
+    }, { expect: '1273f351' });
+  } catch (e) {
+    console.warn('[Thiên Đạo Đại Tu] patch yearsClosed:', e);
+  }
+
+  // 4b. Dự phòng: dùng thêm hook chính thức `mod.modify('placeActivities')` của 0.3.7d+
   // KHÔNG gọi `tt.state()` của pha boot (tránh lỗi "tuTien.state chỉ có từ pha ready"), kiểm trực tiếp `portableSession`!
   try {
     if (typeof mod.modify === 'function') {

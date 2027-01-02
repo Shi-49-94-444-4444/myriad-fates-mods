@@ -128,8 +128,8 @@ export function getPrestigeIndex(tt) {
     const grade = getGradeNum(it);
     // Chỉ xếp top cho đồ từ Hoàng phẩm (Luyện Khí, bậc 2) đến Thiên phẩm (bậc 5); bậc >= 6 đã mặc định là trân phẩm!
     if (grade < 2 || grade > 5) continue;
-    // Bỏ qua biến thể hạng Hạ/Trung khi tính bảng gốc
-    if (String(it.id).includes('::')) continue;
+    // Bỏ qua biến thể hạng Hạ/Trung & biến thể mod khi tính bảng gốc
+    if (String(it.id).includes('~') || String(it.id).includes('::')) continue;
     const key = `${grade}|${it.loai}`;
     let arr = buckets.get(key);
     if (!arr) { arr = []; buckets.set(key, arr); }

@@ -321,15 +321,12 @@ __subModQueue.push({
       });
     };
 
-    mountTopHudNavButton({
-      id: 'thien_dao_tien_ich',
-      order: 30,
-      label: 'Tiện ích',
-      tip: 'Cài đặt tiện ích và bật/tắt mô-đun',
-      iconSvg: ICON_SLIDERS_SVG,
-      onClick: () => openTienIchModal('tien_ich', true),
-    });
-    if (typeof window !== 'undefined') window.__tddtOpenTienIch = (tabId = 'tien_ich') => openTienIchModal(tabId, false);
+    // Nút Tiện ích được mở qua Hub overlay (Mô-đun đã tách sang nav riêng)
+    if (typeof window !== 'undefined') {
+      window.__tddtOpenTienIch = (tabId = 'tien_ich') => openTienIchModal(tabId, false);
+      window.__tddtHubMounts = window.__tddtHubMounts || {};
+      window.__tddtHubMounts.tien_ich = (el) => renderTabTienIch(el, tt);
+    }
 
     mod.ui.addPanel({
       id: 'chinh_sua',
@@ -860,17 +857,182 @@ function renderTabTienIch(box, tt) {
     const rm = cfg.lootQualMult || 1;
     const tbl = document.createElement('table');
     tbl.className = 'tdcs-preview-table';
-    const pct = (v) => `${Math.min(100, Math.round(v * 1000) / 10)}%`;
-    const rows = [
-      ['Đồ Địa phẩm', pct(base.RARE_DROP_CHANCE[3]), pct(base.RARE_DROP_CHANCE[3] * rm)],
-      ['Đồ Thiên phẩm', pct(base.RARE_DROP_CHANCE[4]), pct(base.RARE_DROP_CHANCE[4] * rm)],
-      ['Đồ Tiên phẩm', pct(base.RARE_DROP_CHANCE[5]), pct(base.RARE_DROP_CHANCE[5] * rm)],
-      ['Đồ ngon từ Boss', pct(base.LOOT_JACKPOT_CHANCE.boss), pct(Math.min(0.95, base.LOOT_JACKPOT_CHANCE.boss * rm))],
-      ['Trứng thú (Tinh anh)', pct(base.EGG_DROP_CHANCE.tinh_anh), pct(Math.min(0.95, base.EGG_DROP_CHANCE.tinh_anh * rm))],
+    const pct = (v, cap = 1) => {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) return '—';
+      return `${Math.min(cap * 100, Math.round(Math.min(cap, n) * 1000) / 10)}%`;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    const rareArr = Array.isArray(base?.RARE_DROP_CHANCE) ? base.RARE_DROP_CHANCE : [];
+    const jp = base?.LOOT_JACKPOT_CHANCE || {};
+    const eh = base?.ENEMY_HIGH_ITEM || {};
+    const bp = base?.BEAST_PART_DROP || {};
+    const eg = base?.EGG_DROP_CHANCE || {};
+
+    const groups = [
+      {
+        title: 'Phẩm cấp đồ rơi (Game gốc)',
+        rows: [
+          ['Đồ Địa phẩm', pct(rareArr[3]), pct((rareArr[3] || 0) * rm)],
+          ['Đồ Thiên phẩm', pct(rareArr[4]), pct((rareArr[4] || 0) * rm)],
+          ['Đồ Tiên phẩm', pct(rareArr[5]), pct((rareArr[5] || 0) * rm)],
+          ['Đồ Thần phẩm', pct(rareArr[6]), pct((rareArr[6] || 0) * rm)],
+          ['Đồ Thánh phẩm', pct(rareArr[7]), pct((rareArr[7] || 0) * rm)],
+        ],
+      },
+      {
+        title: 'Đồ ngon, Đồ hạng Thượng, Yêu tài & Trứng thú (Game gốc)',
+        rows: [
+          ['Đồ ngon từ Địch thường', pct(jp.thuong), pct((jp.thuong || 0) * rm, 0.95)],
+          ['Đồ ngon từ Tinh anh', pct(jp.tinh_anh), pct((jp.tinh_anh || 0) * rm, 0.95)],
+          ['Đồ ngon từ Boss', pct(jp.boss), pct((jp.boss || 0) * rm, 0.95)],
+          ['Nhảy thêm 1 bậc phẩm chất', pct(base?.LOOT_JACKPOT_UP_CHANCE), pct((base?.LOOT_JACKPOT_UP_CHANCE || 0) * rm, 0.9)],
+          ['Tinh anh mang đồ hạng Thượng', pct(eh.elite), pct((eh.elite || 0) * rm)],
+          ['Boss mang đồ hạng Thượng', pct(eh.boss), pct((eh.boss || 0) * rm)],
+          ['Yêu tài (Yêu thú thường)', pct(bp.thuong), pct((bp.thuong || 0) * rm)],
+          ['Yêu tài (Yêu thú Tinh anh)', pct(bp.tinh_anh), pct((bp.tinh_anh || 0) * rm)],
+          ['Trứng thú (Thường)', pct(eg.thuong), pct((eg.thuong || 0) * rm, 0.95)],
+          ['Trứng thú (Tinh anh)', pct(eg.tinh_anh), pct((eg.tinh_anh || 0) * rm, 0.95)],
+          ['Trứng thú (Boss)', pct(eg.boss), pct((eg.boss || 0) * rm, 0.95)],
+          ['Trứng Thần thú', pct(eg.than_thu), pct((eg.than_thu || 0) * rm, 0.95)],
+        ],
+      },
     ];
+
+    // Nhóm 3: Các mod khác (kiểm tra sống động & ràng buộc an toàn khi tắt mod hoặc mod lỗi)
+    const modRows = [];
+    try {
+      const kalvSnap = typeof window !== 'undefined' ? window.__kalvRuntime?.getSnapshot?.() : null;
+      if (kalvSnap && kalvSnap.active) {
+        const kr = Math.max(0, Math.min(100, Number(kalvSnap.rate) || 0));
+        const enemyKr = kalvSnap.applyEnemy ? Math.min(65, Math.round(kr * 0.8)) : 0;
+        modRows.push([
+          'Khắc Ấn · Đồ rơi & Kệ tiệm',
+          '25%',
+          `${kr}% · ${kalvSnap.applyShop ? 'Kệ tiệm: Bật' : 'Kệ tiệm: Tắt'}`,
+        ]);
+        modRows.push([
+          'Khắc Ấn · Đối thủ mang ấn',
+          '20%',
+          kalvSnap.applyEnemy ? `${enemyKr}% (tỉ lệ rớt đồng bộ)` : 'Đang tắt',
+        ]);
+      } else {
+        modRows.push(['Khắc Ấn Linh Vận', '—', 'Đã tắt hoặc không hoạt động']);
+      }
+    } catch {
+      modRows.push(['Khắc Ấn Linh Vận', '—', 'Lỗi tải (tự bỏ qua an toàn)']);
+    }
+
+    try {
+      const OWN_IDS = new Set(['thien_dao_dai_tu', 'quan_ly_tich_hop_mod', 'thien_dao_chinh_sua', 'khac_an_linh_van']);
+      const loadedMods = Array.isArray(tt?.mods) ? tt.mods : [];
+      const contentExternal = [];
+      const helperExternal = [];
+      const brokenExternal = [];
+      const seenIds = new Set();
+
+      // Quét nội dung thực tế (vật phẩm, kẻ địch, sự kiện, bảng rơi) để phân biệt Mod mở rộng nội dung với Mod hỗ trợ giao diện
+      const contentKeysSample = [];
+      try {
+        for (const mapName of ['items', 'enemies', 'encounters', 'lootTables']) {
+          const mp = tt?.content?.[mapName];
+          if (mp && typeof mp.keys === 'function') {
+            for (const k of mp.keys()) contentKeysSample.push(String(k));
+          }
+        }
+      } catch {}
+      const HELPER_MOD_RE = /(cat|assistant|meo|pathfinder|chi_duong|cam_nang|guide|atlas|hoa_do|son_ha|map|hud|ui|theme|tooltip|helper|wiki|codex|viewer)/i;
+      const isContentExpansionMod = (m, mid, mName) => {
+        if (Array.isArray(m?.overrides) && m.overrides.length > 0) return true;
+        if (m?.contentKeys) return true;
+        const slug = mid.toLowerCase().replace(/[^a-z0-9_]/g, '');
+        if (slug.length >= 3) {
+          const dotToken = `.${slug}.`;
+          const prefixToken = `${slug}_`;
+          const slashToken = `${slug}:`;
+          for (const key of contentKeysSample) {
+            const lk = key.toLowerCase();
+            if (lk.includes(dotToken) || lk.includes(prefixToken) || lk.includes(slashToken)) return true;
+          }
+        }
+        // Fallback nếu mod mở rộng không đặt tiền tố trùng ID (như Hồng Trần Tiên): loại trừ mod hỗ trợ giao diện rõ ràng
+        if (HELPER_MOD_RE.test(`${mid} ${mName}`)) return false;
+        // Nếu nằm trong run.mods của save (chỉ ghi mod tác động quy tắc/nội dung)
+        const runModsArr = Array.isArray(run?.mods) ? run.mods : [];
+        if (runModsArr.some((x) => String(typeof x === 'string' ? x : x?.id || '').trim() === mid)) return true;
+        return false;
+      };
+
+      for (const m of loadedMods) {
+        const mid = String(m?.id || m?.info?.id || '').trim();
+        if (!mid || OWN_IDS.has(mid) || seenIds.has(mid)) continue;
+        seenIds.add(mid);
+        const mName = String(m?.name || m?.info?.name || mid);
+        const isErr = Boolean(m?.error || m?.failed || m?.status === 'error');
+        const isOff = m?.enabled === false || m?.disabled === true;
+        if (isErr || isOff) {
+          brokenExternal.push({ id: mid, name: mName, reason: isErr ? 'Mod lỗi' : 'Đã tắt' });
+        } else if (isContentExpansionMod(m, mid, mName)) {
+          contentExternal.push({ id: mid, name: mName });
+        } else {
+          helperExternal.push({ id: mid, name: mName });
+        }
+      }
+
+      // Kiểm tra thêm mod mở rộng từng dùng trong save hiện tại nhưng giờ đã tắt
+      const runMods = Array.isArray(run?.mods) ? run.mods : [];
+      for (const rmId of runMods) {
+        const mid = String(typeof rmId === 'string' ? rmId : rmId?.id || '').trim();
+        if (!mid || OWN_IDS.has(mid) || seenIds.has(mid)) continue;
+        seenIds.add(mid);
+        brokenExternal.push({ id: mid, name: mid, reason: 'Đã tắt' });
+      }
+
+      for (const ext of contentExternal) {
+        modRows.push([
+          `Mod mở rộng · ${ext.name}`,
+          'Theo bảng gốc',
+          `Hưởng ×${rm} (tối đa 100%)`,
+        ]);
+      }
+      if (helperExternal.length) {
+        modRows.push([
+          `Mod hỗ trợ / giao diện (${helperExternal.length} mod)`,
+          '—',
+          'Không thêm bảng rơi đồ (không áp dụng)',
+        ]);
+      }
+      for (const brk of brokenExternal) {
+        modRows.push([
+          `Mod ngoài · ${brk.name}`,
+          '—',
+          `${brk.reason} (tự bỏ qua an toàn)`,
+        ]);
+      }
+      if (!contentExternal.length && !helperExternal.length && !brokenExternal.length) {
+        modRows.push(['Mod mở rộng ngoài', '—', 'Không phát hiện mod ngoài đang bật']);
+      }
+    } catch {
+      modRows.push(['Mod mở rộng ngoài', '—', 'Tự bỏ qua an toàn']);
+    }
+
+    groups.push({
+      title: 'Tỉ lệ Mod đang bật (tự động bỏ qua nếu tắt / lỗi)',
+      rows: modRows,
+    });
+
+    const bodyHtml = groups
+      .map(
+        (g) =>
+          `<tr class="tdcs-preview-group"><td colspan="3"><strong>${esc(g.title)}</strong></td></tr>` +
+          g.rows.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td><strong>${esc(c)}</strong></td></tr>`).join(''),
+      )
+      .join('');
+
     tbl.innerHTML =
-      '<thead><tr><th>Loại đồ</th><th>Mặc định</th><th>Đang chọn (×' + rm + ')</th></tr></thead><tbody>' +
-      rows.map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td><strong>${c}</strong></td></tr>`).join('') +
+      '<thead><tr><th>Loại đồ / Nguồn</th><th>Mặc định</th><th>Đang chọn (×' + rm + ')</th></tr></thead><tbody>' +
+      bodyHtml +
       '</tbody>';
     const tblWrap = document.createElement('div');
     tblWrap.className = 'tdcs-table-wrap';

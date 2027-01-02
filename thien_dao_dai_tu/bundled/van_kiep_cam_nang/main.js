@@ -216,15 +216,19 @@ __subModQueue.push({
       openHandbookModal(tabId, articleId, false);
     };
 
-    mountTopHudNavButton({
-      id: 'van_kiep_cam_nang',
-      order: 20,
-      label: 'Cẩm nang',
-      tip: 'Cẩm nang, Đồ Giám và tính %',
-      iconSvg: ICON_BOOK_SVG,
-      onClick: () => openHandbookModal(null, null, true),
-    });
-    if (typeof window !== 'undefined') window.__tddtOpenCamNang = (tabId = null, articleId = null) => openHandbookModal(tabId, articleId, false);
+    // Nút Cẩm nang được mở qua Hub overlay (tách riêng Kiếp này & Tính toán)
+    if (typeof window !== 'undefined') {
+      window.__tddtOpenCamNang = (tabId = null, articleId = null) => openHandbookModal(tabId, articleId, false);
+      window.__tddtHubMounts = window.__tddtHubMounts || {};
+      window.__tddtHubMounts.cam_nang = (el) => {
+        renderKiepNay(el, tt);
+        return () => {};
+      };
+      window.__tddtHubMounts.tinh_toan = (el) => {
+        renderTinhPct(el, tt);
+        return () => {};
+      };
+    }
 
     mod.ui.addPanel({
       id: 'cam_nang',

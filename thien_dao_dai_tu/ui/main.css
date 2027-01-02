@@ -439,9 +439,9 @@
   z-index: 96 !important;
 }
 
-/* Giữ kích thước modal ổn định cố định tuyệt đối giữa tất cả tab của Vạn Kiếp Cẩm Nang (Kiếp này / Đồ Giám / Tính %) và các modal lớn */
-.hud-khung.ui-modal.mod-kit-modal:has(.vkcn-root),
-.hud-khung.ui-modal.mod-kit-modal:has(.tddt-root):not(:has(.tdcs-root)):not(:has(.sth-root)):not(:has(.tddt-compact-modal)) {
+/* Giữ kích thước modal ổn định cố định tuyệt đối cho các modal độc lập (không đè lên Hub .tddt-hub-shell) */
+.hud-khung.ui-modal.mod-kit-modal:has(.vkcn-root):not(:has(.tddt-hub-shell)),
+.hud-khung.ui-modal.mod-kit-modal:has(.tddt-root):not(:has(.tddt-hub-shell)):not(:has(.tdcs-root)):not(:has(.sth-root)):not(:has(.tddt-compact-modal)) {
   width: min(940px, 94vw) !important;
   max-width: min(940px, 94vw) !important;
   height: min(680px, 84dvh) !important;
@@ -453,8 +453,8 @@
   box-sizing: border-box;
 }
 
-.hud-khung.ui-modal.mod-kit-modal:has(.vkcn-root) .ui-modal-body,
-.hud-khung.ui-modal.mod-kit-modal:has(.tddt-root):not(:has(.tdcs-root)):not(:has(.sth-root)):not(:has(.tddt-compact-modal)) .ui-modal-body {
+.hud-khung.ui-modal.mod-kit-modal:has(.vkcn-root):not(:has(.tddt-hub-shell)) .ui-modal-body,
+.hud-khung.ui-modal.mod-kit-modal:has(.tddt-root):not(:has(.tddt-hub-shell)):not(:has(.tdcs-root)):not(:has(.sth-root)):not(:has(.tddt-compact-modal)) .ui-modal-body {
   flex: 1 1 auto !important;
   overflow-y: auto !important;
   scrollbar-gutter: stable !important;
@@ -475,8 +475,8 @@
   overflow-y: auto;
 }
 
-.ui-modal.mod-kit-modal:has(.tdcs-root),
-.ui-modal.mod-kit-modal:has(.sth-root) {
+.ui-modal.mod-kit-modal:has(.tdcs-root):not(:has(.tddt-hub-shell)),
+.ui-modal.mod-kit-modal:has(.sth-root):not(:has(.tddt-hub-shell)) {
   min-height: min(600px, 78dvh);
 }
 
@@ -846,8 +846,494 @@ html.tddt-portable-cave-open [style*="dong_phu.webp"] {
   border-radius: 3px;
   font-size: 11px;
   font-weight: 700;
-  border: 1px solid rgba(139, 92, 246, 0.55);
-  background: rgba(139, 92, 246, 0.2);
-  color: #a78bfa;
+  border: 1px solid rgba(109, 40, 217, 0.45);
+  background: rgba(109, 40, 217, 0.12);
+  color: #5b21b6;
   white-space: nowrap;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-magic-stock-chip {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: rgba(139, 92, 246, 0.22);
+  color: #c4b5fd;
+}
+
+/* =========================================================================
+   HUB OVERLAY THIÊN ĐẠO ĐẠI TU — CỠ ~70% MÀN HÌNH + CUỘN MƯỢT + TRANH THỦY MẶC FULL-BLEED
+   ========================================================================= */
+:root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell) {
+  width: min(74vw, 1340px) !important;
+  max-width: 94vw !important;
+  min-width: min(74vw, 1340px) !important;
+  height: min(78vh, 820px) !important;
+  min-height: min(78vh, 820px) !important;
+  max-height: calc(100dvh - 32px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  position: relative !important;
+  isolation: isolate !important;
+  background: var(--giay, var(--ui-paper, #f0e9d6)) !important;
+  box-sizing: border-box !important;
+}
+:root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--tddt-hub-bg, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.62;
+  pointer-events: none;
+  transition: background-image 0.22s ease;
+}
+:root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--ui-paper-rgb, 240, 233, 214), 0.50) 0%,
+    rgba(var(--ui-paper-rgb, 240, 233, 214), 0.28) 46%,
+    rgba(var(--ui-paper-rgb, 240, 233, 214), 0.52) 100%
+  ) !important;
+  opacity: 1 !important;
+  pointer-events: none;
+}
+:root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell) > .ui-modal-header {
+  position: relative !important;
+  z-index: 2 !important;
+  flex: 0 0 auto !important;
+  background: transparent !important;
+}
+.tddt-hub-header-health {
+  margin-left: auto;
+  margin-right: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(21, 128, 61, 0.34);
+  background: rgba(var(--ui-paper-rgb, 240, 233, 214), 0.78);
+  color: var(--luc, #15803d);
+  font-size: calc(11px * var(--co-chu, 1));
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.tddt-hub-header-health.is-warn {
+  border-color: rgba(185, 28, 28, 0.4);
+  color: var(--do, #b91c1c);
+}
+:root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell) > .ui-modal-body {
+  position: relative !important;
+  z-index: 1 !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 8px 0 0 !important;
+  scrollbar-gutter: auto !important;
+}
+:root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell) > .ui-modal-body > * {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.tddt-hub-shell {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 14px;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  align-items: stretch;
+}
+@media (max-width: 780px) {
+  :root:root .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell) {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    min-width: 0 !important;
+  }
+  .tddt-hub-shell {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+.tddt-hub-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 8px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.18)));
+  background: rgba(var(--ui-paper-rgb, 240, 233, 214), 0.78);
+  backdrop-filter: blur(5px);
+  box-sizing: border-box;
+}
+.tddt-hub-char {
+  padding: 4px 8px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--ui-line, rgba(43, 43, 43, 0.16));
+  flex-shrink: 0;
+}
+.tddt-hub-char-name {
+  font-weight: 700;
+  font-size: calc(13.8px * var(--co-chu, 1));
+  color: var(--son-tram, #8b2e24);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tddt-hub-char-sub {
+  font-size: calc(11.2px * var(--co-chu, 1));
+  opacity: 0.82;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tddt-hub-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+}
+:root:root .tddt-hub-sidebar .tddt-hub-nav-item {
+  appearance: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 7px 10px !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: inherit !important;
+  font: inherit !important;
+  font-size: calc(12.4px * var(--co-chu, 1)) !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+:root:root .tddt-hub-sidebar .tddt-hub-nav-item:hover {
+  background: rgba(139, 46, 36, 0.11) !important;
+  border-color: transparent !important;
+}
+:root:root .tddt-hub-sidebar .tddt-hub-nav-item.is-active {
+  background: linear-gradient(135deg, #8b2e24, #6e2018) !important;
+  border-color: #a13a2e !important;
+  color: #fffdf8 !important;
+  box-shadow: 0 2px 6px rgba(110, 32, 24, 0.28) !important;
+}
+.tddt-hub-nav-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+.tddt-hub-nav-item.is-active .tddt-hub-nav-ico {
+  opacity: 1;
+}
+.tddt-hub-nav-ico svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+.tddt-hub-nav-lbl {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tddt-hub-nav-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(109, 40, 217, 0.16);
+  color: #6d28d9;
+  font-variant-numeric: tabular-nums;
+}
+.tddt-hub-nav-item.is-active .tddt-hub-nav-pill {
+  background: rgba(254, 240, 138, 0.24);
+  color: #fef08a;
+}
+.tddt-hub-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: 2px 8px 16px 2px;
+  box-sizing: border-box;
+}
+.tddt-hub-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.18)));
+  background: rgba(var(--ui-paper-rgb, 240, 233, 214), 0.78);
+  backdrop-filter: blur(4px);
+  flex-shrink: 0;
+}
+.tddt-hub-page-title {
+  font-size: calc(15.5px * var(--co-chu, 1));
+  font-weight: 800;
+  color: var(--son-tram, var(--ui-accent, #7a1f1a));
+  line-height: 1.25;
+}
+.tddt-hub-page-sub {
+  font-size: calc(11.8px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #4b4439);
+  line-height: 1.38;
+}
+.tddt-hub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 0 auto;
+}
+.tddt-hub-body .kalv-relic-list,
+.tddt-hub-body .kalv-affix-list {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+/* Tăng độ tương phản nền & chữ cho mọi thẻ nội dung trong Hub trên tranh thủy mặc (Light Mode) */
+.tddt-hub-body .kalv-card,
+.tddt-hub-body .kalv-relic-stat,
+.tddt-hub-body .kalv-relic-rule,
+.tddt-hub-body .kalv-relic-card,
+.tddt-hub-body .kalv-affix-item,
+.tddt-hub-body .vkcn-card,
+.tddt-hub-body .vkcn-section,
+.tddt-hub-body .sth-card,
+.tddt-hub-body .tdcs-card,
+.tddt-hub-body .tdcs-section,
+.tddt-hub-body .tclc-card,
+.tddt-hub-cave-card {
+  background: rgba(247, 242, 230, 0.88);
+  color: #1f1a14;
+  border-color: rgba(43, 37, 29, 0.24);
+  backdrop-filter: blur(4px);
+}
+.tddt-hub-body .kalv-relic-card.is-locked {
+  opacity: 0.96;
+  background: rgba(242, 236, 223, 0.88);
+}
+.tddt-hub-body .kalv-relic-desc,
+.tddt-hub-body .kalv-relic-rule,
+.tddt-hub-body .kalv-relic-body,
+.tddt-hub-body .kalv-relic-stat span,
+.tddt-hub-body .kalv-affix-desc,
+.tddt-hub-body .hud-phu {
+  opacity: 1;
+  color: #362f25;
+}
+.tddt-hub-body .kalv-relic-name {
+  color: #1a1510;
+}
+.tddt-hub-body .kalv-relic-tag {
+  background: rgba(255, 252, 244, 0.92);
+  color: #2f281f;
+  border-color: rgba(43, 37, 29, 0.28);
+}
+.tddt-hub-cave-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.24));
+}
+.tddt-hub-cave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Dark Mode cho Hub Overlay + Tranh thủy mặc nền tối (đảm bảo chữ rõ nét mọi mục) */
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell)::before {
+  opacity: 0.56;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .hud-khung.ui-modal.mod-kit-modal:has(.tddt-hub-shell)::after {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 16, 26, 0.62) 0%,
+    rgba(14, 16, 26, 0.42) 46%,
+    rgba(14, 16, 26, 0.66) 100%
+  ) !important;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-sidebar,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-page-head,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-cave-card,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-card,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-stat,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-rule,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-card,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-affix-item,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .vkcn-card,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .vkcn-section,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .sth-card,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .tdcs-card,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .tdcs-section,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .tclc-card {
+  background: rgba(18, 20, 30, 0.86);
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-card.is-locked {
+  background: rgba(16, 18, 27, 0.84);
+  opacity: 0.94;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-name {
+  color: #f8fafc;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-desc,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-rule,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-body,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-stat span,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-affix-desc,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .hud-phu {
+  color: #cbd5e1;
+  opacity: 1;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-body .kalv-relic-tag {
+  background: rgba(30, 34, 48, 0.92);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.34);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-char-name,
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-page-title {
+  color: #fde047;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-page-sub {
+  color: #cbd5e1;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-sidebar .tddt-hub-nav-item:hover {
+  background: rgba(167, 139, 250, 0.16) !important;
+  border-color: transparent !important;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-sidebar .tddt-hub-nav-item.is-active {
+  background: linear-gradient(135deg, #6d28d9, #4c1d95) !important;
+  border-color: #a78bfa !important;
+  color: #fffdf8 !important;
+  box-shadow: 0 2px 12px rgba(109, 40, 217, 0.42) !important;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-nav-pill {
+  background: rgba(167, 139, 250, 0.22);
+  color: #ddd6fe;
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-header-health {
+  color: #4ade80;
+  background: rgba(18, 22, 34, 0.82);
+  border-color: rgba(74, 222, 128, 0.36);
+}
+:is(html[data-qlth-theme="da_sac_muc"], html[data-qlth-theme="huyen_ngoc"], html[data-qlth-theme="dracula"], html[data-theme="dark"], html.da-sac) .tddt-hub-header-health.is-warn {
+  color: #fca5a5;
+  background: rgba(34, 14, 18, 0.82);
+  border-color: rgba(248, 113, 113, 0.38);
+}
+
+/* Nút tròn overlay nổi bên phải màn hình — Thiên Đạo Đại Tu */
+.tddt-hub-fab {
+  position: fixed;
+  right: 14px;
+  top: 64vh;
+  z-index: 16;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(196, 181, 253, 0.8);
+  background:
+    radial-gradient(circle at 32% 28%, rgba(56, 189, 248, 0.44) 0%, rgba(124, 58, 237, 0.72) 44%, rgba(22, 10, 44, 0.96) 82%, #090414 100%);
+  box-shadow:
+    0 4px 14px rgba(10, 4, 24, 0.52),
+    0 0 12px rgba(139, 92, 246, 0.5),
+    0 0 4px rgba(56, 189, 248, 0.45),
+    inset 0 1px 4px rgba(254, 240, 138, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.tddt-hub-fab:hover {
+  transform: scale(1.08);
+  border-color: #fef08a;
+  box-shadow:
+    0 6px 18px rgba(10, 4, 24, 0.62),
+    0 0 18px rgba(167, 139, 250, 0.76),
+    0 0 8px rgba(56, 189, 248, 0.6),
+    inset 0 1px 6px rgba(254, 240, 138, 0.55);
+}
+.tddt-hub-fab:active {
+  transform: scale(0.96);
+}
+.tddt-hub-fab.is-open {
+  border-color: #fde047;
+  box-shadow:
+    0 0 0 2px rgba(250, 204, 21, 0.48),
+    0 0 18px rgba(167, 139, 250, 0.8);
+}
+.tddt-hub-fab svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(254, 240, 138, 0.55));
+}
+.tddt-hub-fab-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border: 1.5px solid #fef3c7;
+  color: #fffdf8;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.tddt-hub-fab-badge[hidden] {
+  display: none !important;
 }

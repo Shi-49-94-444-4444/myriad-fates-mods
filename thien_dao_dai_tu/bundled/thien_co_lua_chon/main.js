@@ -460,6 +460,11 @@ __subModQueue.push({
     };
     if (typeof window !== 'undefined') {
       window.__tddtOpenThienCo = () => openSettingsModal();
+      window.__tddtHubMounts = window.__tddtHubMounts || {};
+      window.__tddtHubMounts.thien_co = (el) => {
+        mountSettings(el, tt);
+        return () => {};
+      };
     }
 
     mod.ui.addSlot('characterTab', {

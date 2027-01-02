@@ -14,7 +14,7 @@ export const TIERS = {
     color: '#10b981',
     weight: 34,
     priceMult: 1.25,
-    lore: 'Linh khí thiên địa sơ tụ thành ấn, mang lại một tia gia trì thanh thuần cho pháp vật.',
+    lore: 'Linh khí sơn lâm sơ tụ thành ấn trên nền ngọc bích thanh u; tuy chỉ là một tia gia trì sơ khai nhưng thuần tịnh như sương sớm, giúp pháp vật thông linh dưỡng mạch.',
   },
   huyen: {
     id: 'huyen',
@@ -23,16 +23,16 @@ export const TIERS = {
     color: '#3b82f6',
     weight: 23,
     priceMult: 1.5,
-    lore: 'Huyền văn cổ xưa khắc sâu vào khí mạch, linh tính hiển lộ rõ rệt theo từng đường kinh lạc.',
+    lore: 'Huyền văn cổ xưa khắc sâu vào khí mạch như sao trời in bóng mặt hồ đêm; từng đường phù lục lam ngân lưu chuyển, khiến linh tính pháp vật hiển lộ rõ rệt theo kinh lạc.',
   },
   dao: {
     id: 'dao',
     label: 'Đạo Vận',
     suffix: '· Đạo Vận',
-    color: '#f59e0b',
+    color: '#06b6d4',
     weight: 16,
     priceMult: 2,
-    lore: 'Ẩn chứa một luồng Đại Đạo chân ý, kẻ hữu duyên nắm giữ liền cảm ứng thiên cơ.',
+    lore: 'Âm dương tuần hoàn, thanh quang tụ thành Thái Cực đạo đồ giữa biển mây; ẩn chứa một luồng Đại Đạo chân ý, kẻ hữu duyên nắm giữ liền cảm ứng thiên cơ.',
   },
   thai_co: {
     id: 'thai_co',
@@ -42,7 +42,7 @@ export const TIERS = {
     color: '#e11d48',
     weight: 10,
     priceMult: 2.5,
-    lore: 'Di vận từ thuở Thái Cổ Man Hoang, khí tức cổ lão uy nghiêm trấn nhiếp quần hùng.',
+    lore: 'Di vận từ thuở Thái Cổ Man Hoang nơi cổ bi rạn nứt giữa sương mù huyết sắc; khí tức cổ lão uy nghiêm như tiếng gầm cự thú, trấn nhiếp quần hùng.',
   },
   chi_cao: {
     id: 'chi_cao',
@@ -52,7 +52,7 @@ export const TIERS = {
     color: '#d946ef',
     weight: 6,
     priceMult: 3,
-    lore: 'Ghi khắc một góc Chí Cao Pháp Tắc, siêu thoát tam giới lục đạo, độc tôn vạn pháp.',
+    lore: 'Tử quang ngút trời, tiên cung lơ lửng trên chín tầng mây; ghi khắc một góc Chí Cao Pháp Tắc, siêu thoát tam giới lục đạo, độc tôn vạn pháp.',
   },
   thien_dao: {
     id: 'thien_dao',
@@ -62,27 +62,27 @@ export const TIERS = {
     color: '#eab308',
     weight: 4.5,
     priceMult: 4,
-    lore: 'Được Thiên Đạo chứng giám giáng chỉ sắc phong, tinh hoa nhật nguyệt hội tụ, khắc ấn vĩnh hằng.',
+    lore: 'Kim quang thiên chiếu phá mây giáng chỉ, nhật nguyệt đồng huy chứng giám giữa khung trời vạn trượng; tinh hoa trời đất hội tụ, khắc ấn vĩnh hằng.',
   },
   hon_don: {
     id: 'hon_don',
     label: 'Hỗn Độn',
     suffix: '· Hỗn Độn',
     legacyLabels: ['Hỗn Độn Ấn'],
-    color: '#8b5cf6',
+    color: '#7c3aed',
     weight: 3,
     priceMult: 5,
-    lore: 'Hỗn độn sơ phân, thanh trọc chưa định, vạn pháp quy về một mối nguyên thủy.',
+    lore: 'Hỗn độn sơ phân, thanh trọc chưa định, tinh vân tím thẫm xoáy tròn giữa hư vô thái sơ; vạn pháp từ đây sinh ra rồi lại quy về một mối nguyên thủy.',
   },
   hong_mong: {
     id: 'hong_mong',
     label: 'Hồng Mông',
     suffix: '· Hồng Mông',
     legacyLabels: ['Hồng Mông Ấn'],
-    color: '#06b6d4',
+    color: '#3b0764',
     weight: 2,
     priceMult: 6,
-    lore: 'Thiên địa sơ khai, Hồng Mông tử khí đông lai, nuôi dưỡng linh căn và vạn vật hữu linh.',
+    lore: 'Thiên địa sơ khai, Hồng Mông tử khí đông lai vắt ngang cửu thiên như sông ngân bất tận; khí vận sơ nguyên nuôi dưỡng linh căn và vạn vật hữu linh.',
   },
   chung_yen: {
     id: 'chung_yen',
@@ -92,7 +92,7 @@ export const TIERS = {
     color: '#ef4444',
     weight: 1,
     priceMult: 8,
-    lore: 'Ngưng tụ dư uy hạo kiếp chung yên, phá diệt vạn cổ kỷ nguyên, lấy sát chứng đạo.',
+    lore: 'Thiên khung rạn vỡ giữa màn nhật thực đỏ rực, tro tàn kỷ nguyên rơi xuống như mưa lửa; ngưng tụ dư uy hạo kiếp chung yên, phá diệt vạn cổ, lấy sát chứng đạo.',
   },
   dao_bao: {
     id: 'dao_bao',
@@ -102,7 +102,7 @@ export const TIERS = {
     color: '#facc15',
     weight: 0.5,
     priceMult: 10,
-    lore: 'Cực cảnh tối thượng của vạn vật hữu linh — Đạo Bảo thành hình, nhật nguyệt cộng hưởng, chư thiên cúi đầu.',
+    lore: 'Cực cảnh tối thượng của vạn vật hữu linh — hoa sen vàng nở giữa ánh đạo kim huyền, Đạo Bảo thành hình, nhật nguyệt cộng hưởng, chư thiên cúi đầu.',
   },
 };
 
@@ -1353,22 +1353,67 @@ export function resolveAffixKind(baseItem) {
   return null;
 }
 
+const STRING_GRADE_MAP = {
+  pham: 1,
+  hoang: 2,
+  huyen: 3,
+  dia: 4,
+  thien: 5,
+  tien: 6,
+  than: 7,
+  nghich_thien: 8,
+  thanh: 8,
+  chan_tien: 10,
+  tien_vuong: 11,
+  tien_de: 12,
+  hong_tran: 12,
+};
+
+export function normalizeItemGrade(phamCap) {
+  if (typeof phamCap === 'number' && Number.isFinite(phamCap)) return phamCap;
+  if (typeof phamCap === 'string') {
+    const trimmed = phamCap.trim().toLowerCase();
+    if (STRING_GRADE_MAP[trimmed]) return STRING_GRADE_MAP[trimmed];
+    const asNum = Number(trimmed);
+    if (Number.isFinite(asNum)) return asNum;
+  }
+  return NaN;
+}
+
+export function isUniqueSacredItem(baseItem) {
+  if (!baseItem || typeof baseItem !== 'object') return false;
+  if (normalizeItemGrade(baseItem.pham_cap) === 8) return true;
+  const tags = [
+    ...(Array.isArray(baseItem.tag) ? baseItem.tag : []),
+    ...(Array.isArray(baseItem.tags) ? baseItem.tags : []),
+  ];
+  return tags.includes('di_bao') || Boolean(baseItem.doc_nhat);
+}
+
 /**
- * Xác định bậc phẩm đồ ở runtime (1..8) — phủ cả 7 phẩm gốc game 0.3.7e lẫn phẩm mở rộng của mod Hồng Trần Tiên (pham_cap >= 9).
- * 1: Phàm, 2: Hoàng, 3: Huyền, 4: Địa, 5: Thiên, 6: Tiên, 7: Thần, 8: Siêu Thần / Hồng Trần phẩm (>= 9)
+ * Xác định bậc phẩm đồ ở runtime (1..8, 10..12) — phủ cả 8 phẩm game 0.3.7e (tới Nghịch Thiên)
+ * lẫn 3 phẩm mở rộng của mod Hồng Trần Tiên (Chân Tiên 10, Tiên Vương 11, Tiên Đế 12).
  */
 export function resolveItemGradeRank(baseItem) {
   if (!baseItem) return 3;
-  const pc = Number(baseItem.pham_cap);
+  const pc = normalizeItemGrade(baseItem.pham_cap);
   if (Number.isFinite(pc) && pc >= 1) {
-    if (pc >= 9) return 8;
-    if (pc === 8) return 7;
-    return Math.max(1, Math.min(7, Math.round(pc)));
+    const rounded = Math.round(pc);
+    if (rounded >= 12) return 12;
+    if (rounded === 11) return 11;
+    if (rounded === 10) return 10;
+    if (rounded >= 8) return 8;
+    return Math.max(1, rounded);
   }
   // Fallback cho vật phẩm không khai báo pham_cap (tọa kỵ, túi trữ vật, vật phẩm tùy biến) dựa theo cảnh giới hoặc giá
   const cg = Number(baseItem.canh_gioi);
   if (Number.isFinite(cg) && cg >= 0) {
-    return Math.max(1, Math.min(8, Math.round(cg) + 2));
+    const r = Math.round(cg);
+    if (r >= 10) return 12;
+    if (r === 9) return 11;
+    if (r === 8) return 10;
+    if (r === 7) return 8;
+    return Math.max(1, Math.min(7, r + 2));
   }
   const gia = Number(baseItem.gia) || 0;
   if (gia >= 12000) return 7;
@@ -1381,7 +1426,7 @@ export function resolveItemGradeRank(baseItem) {
 }
 
 /**
- * Ánh xạ cảnh giới kẻ địch (unit.realm) sang bậc phẩm tương ứng để khóa trần bậc ấn công bằng.
+ * Ánh xạ cảnh giới kẻ địch (unit.realm) sang bậc phẩm tương ứng (phủ cả cảnh giới Hồng Trần Tiên).
  */
 export function resolveEnemyGradeRank(realm) {
   const r = Number(realm);
@@ -1392,48 +1437,184 @@ export function resolveEnemyGradeRank(realm) {
   if (r === 4) return 5;
   if (r === 5) return 6;
   if (r === 6) return 7;
-  return 8;
+  if (r === 7) return 8;
+  if (r === 8) return 10;
+  if (r === 9) return 11;
+  return 12;
 }
 
 /**
- * Trọng số 10 bậc Khắc Ấn theo Phẩm Cấp Đồ (1..8):
- * - Đồ phẩm thấp (Phàm/Hoàng) có trần chặt, không bao giờ rớt ấn tối thượng.
- * - Đồ càng phẩm cao (Thiên -> Tiên -> Thần -> Hồng Trần Tiên >= 9), mở dần bậc tối thượng & giảm mạnh trọng số ấn thấp.
+ * Trọng số 10 bậc Khắc Ấn theo Phẩm Cấp Đồ (tổng mỗi hàng = 100%):
+ * - 1..7: Phàm -> Thần (game gốc 0.3.7e)
+ * - 8: Nghịch Thiên (bỏ hẳn Linh/Huyền)
+ * - 10..12: Chân Tiên -> Tiên Vương -> Tiên Đế (mod Hồng Trần Tiên, đẩy dần trọng tâm lên Hồng Mông / Chung Yên / Đạo Bảo)
  */
 export const GRADE_TIER_WEIGHTS = {
-  1: { linh: 70, huyen: 25, dao: 5 },
-  2: { linh: 56, huyen: 31, dao: 11, thai_co: 2 },
-  3: { linh: 36, huyen: 32, dao: 20, thai_co: 10, chi_cao: 2 },
-  4: { linh: 20, huyen: 26, dao: 25, thai_co: 17, chi_cao: 9, thien_dao: 3 },
-  5: { linh: 8, huyen: 16, dao: 23, thai_co: 22, chi_cao: 16, thien_dao: 10, hon_don: 4, hong_mong: 1 },
-  6: { linh: 3, huyen: 8, dao: 15, thai_co: 20, chi_cao: 19, thien_dao: 15, hon_don: 11, hong_mong: 6.5, chung_yen: 2, dao_bao: 0.5 },
-  7: { linh: 1, huyen: 4, dao: 10, thai_co: 15, chi_cao: 18, thien_dao: 17, hon_don: 15, hong_mong: 11, chung_yen: 6.5, dao_bao: 2.5 },
-  8: { huyen: 2, dao: 6, thai_co: 11, chi_cao: 16, thien_dao: 18, hon_don: 17, hong_mong: 14, chung_yen: 10.5, dao_bao: 5.5 },
+  1:  { linh: 70, huyen: 25, dao: 5 },
+  2:  { linh: 56, huyen: 31, dao: 11, thai_co: 2 },
+  3:  { linh: 36, huyen: 32, dao: 20, thai_co: 10, chi_cao: 2 },
+  4:  { linh: 20, huyen: 26, dao: 25, thai_co: 17, chi_cao: 9, thien_dao: 3 },
+  5:  { linh: 8,  huyen: 16, dao: 23, thai_co: 22, chi_cao: 16, thien_dao: 10, hon_don: 4, hong_mong: 1 },
+  6:  { linh: 3,  huyen: 8,  dao: 15, thai_co: 20, chi_cao: 19, thien_dao: 15, hon_don: 11, hong_mong: 6.5, chung_yen: 2, dao_bao: 0.5 },
+  7:  { linh: 1,  huyen: 4,  dao: 10, thai_co: 15, chi_cao: 18, thien_dao: 17, hon_don: 15, hong_mong: 11, chung_yen: 6.5, dao_bao: 2.5 },
+  8:  { dao: 4,   thai_co: 10, chi_cao: 16, thien_dao: 20, hon_don: 19, hong_mong: 15, chung_yen: 10.5, dao_bao: 5.5 },
+  10: { thai_co: 4, chi_cao: 11, thien_dao: 18, hon_don: 22, hong_mong: 20, chung_yen: 16, dao_bao: 9 },
+  11: { chi_cao: 4, thien_dao: 12, hon_don: 21, hong_mong: 24, chung_yen: 23, dao_bao: 16 },
+  12: { thien_dao: 5, hon_don: 15, hong_mong: 24, chung_yen: 28, dao_bao: 28 },
 };
 
 /**
- * Hệ số chiến đấu khi đối thủ / yêu thú mang Khắc Ấn trong trận.
- * Công thức công bằng theo đúng hệ số gốc của từng bậc ấn: phần tăng thêm = (priceMult - 1) / 3.
- * - Công: ×(1 + bonus)   (vd: Linh Ấn ×1.08 → Đạo Bảo ×4.00)
- * - Thủ (hệ số sát thương địch phải nhận): 1 / (1 + bonus)  (giảm 7% → 75% sát thương nhận)
- * - Hộ thuẫn khai trận: bonus × Khí huyết tối đa (8% → 300%)
+ * Hệ số chiến đấu toàn diện khi đối thủ / yêu thú mang Khắc Ấn trong trận (áp lên toàn bộ chỉ số thật của unit trong core/combat/setup):
+ * - hpMult:          Khí huyết tối đa (khiHuyetToiDa) — +20% → trần +500%
+ * - powerMult:       Pháp lực, Thể lực & Uy chiêu (spellPower/bodyPower/chieu.uy) — +15% → +330%
+ * - spiritMult:      Linh lực / Chân nguyên tối đa (linhLucToiDa) — +15% → +300%
+ * - spiritRegen:     Hồi linh lực mỗi lượt (linhLucMoiLuot) — +10% → +140%
+ * - guardAdd:        Hộ thể (hoThe, cộng thẳng, khóa trần 0.80 tránh đánh về 0) — +2% → +28%
+ * - speedMult:       Tốc độ (toc) — +3% → +30%
+ * - senseAdd:        Ẩn tức / Thần thức trong trận (anTuc) — +3 → +40
+ * - takenMult:       Giảm sát thương nhận trực tiếp (beforeDamage, trần −30%) — −3% → −30%
+ * - shieldPct:       Hộ thuẫn khai trận (% trên Khí huyết tối đa ĐÃ SCALE) — 6% → 34% HP
+ * - effectResistAdd: Kháng hiệu ứng / khống chế (effectResist, tối đa 85%) — +3% → +36%
+ * - dmgMult:         Hệ số sát thương dự phòng nếu unit xuất hiện giữa trận (không đi qua buildEnemies)
  */
+const COMBAT_SEAL_SCALE_RAW = {
+  linh:      { hpMult: 1.20, powerMult: 1.15, spiritMult: 1.15, spiritRegen: 1.10, guardAdd: 0.02, speedMult: 1.03, senseAdd: 3,  takenMult: 0.97, shieldPct: 0.06, effectResistAdd: 0.03 },
+  huyen:     { hpMult: 1.45, powerMult: 1.35, spiritMult: 1.35, spiritRegen: 1.20, guardAdd: 0.04, speedMult: 1.06, senseAdd: 6,  takenMult: 0.94, shieldPct: 0.09, effectResistAdd: 0.06 },
+  dao:       { hpMult: 1.75, powerMult: 1.60, spiritMult: 1.55, spiritRegen: 1.30, guardAdd: 0.07, speedMult: 1.09, senseAdd: 10, takenMult: 0.91, shieldPct: 0.12, effectResistAdd: 0.09 },
+  thai_co:   { hpMult: 2.15, powerMult: 1.90, spiritMult: 1.80, spiritRegen: 1.42, guardAdd: 0.10, speedMult: 1.12, senseAdd: 14, takenMult: 0.88, shieldPct: 0.15, effectResistAdd: 0.12 },
+  chi_cao:   { hpMult: 2.65, powerMult: 2.25, spiritMult: 2.10, spiritRegen: 1.55, guardAdd: 0.13, speedMult: 1.15, senseAdd: 18, takenMult: 0.85, shieldPct: 0.18, effectResistAdd: 0.16 },
+  thien_dao: { hpMult: 3.25, powerMult: 2.65, spiritMult: 2.40, spiritRegen: 1.70, guardAdd: 0.16, speedMult: 1.18, senseAdd: 22, takenMult: 0.82, shieldPct: 0.21, effectResistAdd: 0.20 },
+  hon_don:   { hpMult: 3.90, powerMult: 3.05, spiritMult: 2.75, spiritRegen: 1.85, guardAdd: 0.19, speedMult: 1.21, senseAdd: 26, takenMult: 0.79, shieldPct: 0.24, effectResistAdd: 0.24 },
+  hong_mong: { hpMult: 4.55, powerMult: 3.45, spiritMult: 3.10, spiritRegen: 2.00, guardAdd: 0.22, speedMult: 1.24, senseAdd: 30, takenMult: 0.76, shieldPct: 0.27, effectResistAdd: 0.28 },
+  chung_yen: { hpMult: 5.25, powerMult: 3.85, spiritMult: 3.50, spiritRegen: 2.20, guardAdd: 0.25, speedMult: 1.27, senseAdd: 35, takenMult: 0.73, shieldPct: 0.30, effectResistAdd: 0.32 },
+  dao_bao:   { hpMult: 6.00, powerMult: 4.30, spiritMult: 4.00, spiritRegen: 2.40, guardAdd: 0.28, speedMult: 1.30, senseAdd: 40, takenMult: 0.70, shieldPct: 0.34, effectResistAdd: 0.36 },
+};
+
 export const COMBAT_SEAL_SCALE = Object.fromEntries(
   Object.values(TIERS).map((t) => {
-    const bonus = Math.max(0, (Number(t.priceMult) - 1) / 3);
-    const dmgMult = Number((1 + bonus).toFixed(2));
-    const takenMult = Number((1 / (1 + bonus)).toFixed(2));
-    const shieldPct = Number(bonus.toFixed(2));
-    return [t.id, { dmgMult, takenMult, shieldPct }];
-  })
+    const base = COMBAT_SEAL_SCALE_RAW[t.id] || COMBAT_SEAL_SCALE_RAW.linh;
+    return [t.id, { ...base, dmgMult: base.powerMult }];
+  }),
 );
 
+const WEAPON_TAG_MAP = {
+  kiem: 'kiem',
+  dao: 'dao',
+  blade: 'dao',
+  trong_binh: 'trong_binh',
+  heavy_weapon: 'trong_binh',
+  am_khi: 'am_khi',
+  hidden_weapon: 'am_khi',
+  am_sat: 'am_khi',
+};
+
+// Toàn bộ tag lưu phái không dùng binh khí đã đối chiếu 100% với content-L-Q4ygFn.json (0.3.7e) + fallback cho mod ngoài
+const NON_WEAPON_SCHOOL_TAGS = new Set([
+  'ngu_linh',
+  'khoi_loi',
+  'ngu_thu',
+  'dan',
+  'nho',
+  'tran',
+  'phu',
+  'the',
+  'phat',
+  'co',
+  'doc',
+  'ma',
+  'hop_hoan',
+  'huyet',
+  'curse',
+  'linh_cam',
+  'am',
+  'quy',
+  'thi',
+  'trung_quy',
+  'hoa_phap',
+  'chi_luyen',
+  'dan_tu',
+  'nho_tu',
+  'tran_tu',
+  'phu_tu',
+  'the_tu',
+]);
+
 /**
- * Chọn ngẫu nhiên một Linh Vận theo loại vật phẩm, phẩm cấp đồ (scale động ở runtime) hoặc khóa đúng ấn đối thủ cầm.
+ * Kiểm tra dòng Khắc Ấn có hợp logic với binh khí / lưu phái của vật phẩm không
+ * (tránh đồ Khôi Lỗi Sư / Đan / Trận / Phù / Nho / Cổ / Thể / Ngự Thú ra dòng Kiếm Đạo, hay Kiếm ra dòng Bá Đao / Ám Khí).
+ */
+export function isAffixCompatibleWithItem(affix, item) {
+  if (!affix || !item || typeof item !== 'object') return true;
+  const vku = affix.biDong?.vu_khi_uy;
+  const affixWeapons = vku && typeof vku === 'object'
+    ? Object.keys(vku).filter((k) => Number(vku[k]) > 0)
+    : [];
+  if (!affixWeapons.length) return true;
+
+  const itemWeapons = new Set();
+  if (typeof item.vu_khi === 'string' && WEAPON_TAG_MAP[item.vu_khi]) {
+    itemWeapons.add(WEAPON_TAG_MAP[item.vu_khi]);
+  }
+  const tags = [
+    ...(Array.isArray(item.tag) ? item.tag : []),
+    ...(Array.isArray(item.tags) ? item.tags : []),
+  ];
+  for (const rawTag of tags) {
+    const t = String(rawTag || '').toLowerCase();
+    if (WEAPON_TAG_MAP[t]) itemWeapons.add(WEAPON_TAG_MAP[t]);
+  }
+  const baseVku = item.bi_dong?.vu_khi_uy;
+  if (baseVku && typeof baseVku === 'object') {
+    for (const [k, v] of Object.entries(baseVku)) {
+      if (WEAPON_TAG_MAP[k] && Number(v) > 0) itemWeapons.add(WEAPON_TAG_MAP[k]);
+    }
+  }
+
+  // Nếu vật phẩm có binh khí rõ ràng -> chỉ nhận dòng cộng đúng binh khí đó
+  if (itemWeapons.size > 0) {
+    return affixWeapons.some((w) => itemWeapons.has(w));
+  }
+
+  // Các tag vai trò / thuộc tính chung (không phải lưu phái chuyên biệt) để nhận diện an toàn cả tag lưu phái lạ từ bản cập nhật game hoặc mod mở rộng (Hồng Trần Tiên...)
+  const GENERIC_NON_SCHOOL_TAGS = new Set([
+    'chung', 'do_chung', 'common', 'general', 'cong', 'thu', 'ho_tro', 'hoi_phuc', 'khong_che',
+    'kim', 'moc', 'thuy', 'hoa', 'tho', 'loi', 'phong', 'bang', 'am', 'quang', 'vo_sac',
+    'chinh', 'ta', 'trung_lap', 'boss', 'event', 'quest', 'unique', 'rare', 'legendary',
+  ]);
+  const hasUnknownCustomSchoolTag = tags.some((rawTag) => {
+    const t = String(rawTag || '').toLowerCase().trim();
+    return Boolean(t) && !WEAPON_TAG_MAP[t] && !GENERIC_NON_SCHOOL_TAGS.has(t);
+  });
+
+  // Vật phẩm thuộc lưu phái chuyên biệt không dùng binh khí (cả tag chuẩn 0.3.7e lẫn tag lưu phái mới từ update/mod ngoài) -> cấm toàn bộ dòng binh khí
+  const hasNguLinh = Boolean(
+    item.ngu_linh && (
+      typeof item.ngu_linh === 'string' ||
+      (typeof item.ngu_linh === 'object' && (item.ngu_linh.loai || Object.keys(item.ngu_linh).length > 0))
+    )
+  );
+  const isNonWeaponSchool =
+    hasNguLinh ||
+    tags.some((rawTag) => NON_WEAPON_SCHOOL_TAGS.has(String(rawTag || '').toLowerCase())) ||
+    hasUnknownCustomSchoolTag;
+  if (isNonWeaponSchool) return false;
+
+  // Đồ chung không thuộc binh khí cụ thể -> chỉ cho phép dòng toàn binh khí (cả 4 loại như Vạn Binh / Khai Thiên Lập Địa)
+  return affixWeapons.length >= 4;
+}
+
+/**
+ * Chọn ngẫu nhiên một Linh Vận theo loại vật phẩm, phẩm cấp đồ (scale động ở runtime),
+ * tương thích binh khí/lưu phái, hoặc khóa đúng ấn đối thủ cầm.
  */
 export function rollAffix(randFn, kind = 'gear', opts = null) {
-  const kindPool = AFFIXES.filter((a) => a.kind === kind);
-  if (!kindPool.length) return AFFIXES[0];
+  const baseKindPool = AFFIXES.filter((a) => a.kind === kind);
+  if (!baseKindPool.length) return AFFIXES[0];
+
+  const compatPool = opts?.item
+    ? baseKindPool.filter((a) => isAffixCompatibleWithItem(a, opts.item))
+    : baseKindPool;
+  const kindPool = compatPool.length ? compatPool : baseKindPool;
 
   // 1. Nếu có chỉ định đúng dòng ấn (vd: đối thủ cầm ấn nào thắng trận lụm đúng ấn đó)
   if (opts?.forcedAffixId) {
@@ -1441,7 +1622,7 @@ export function rollAffix(randFn, kind = 'gear', opts = null) {
     if (exact) return exact;
   }
 
-  // 2. Nếu có chỉ định đúng bậc ấn (vd: đối thủ cầm ấn gear bậc X nhưng rớt ra túi/tọa kỵ -> giữ nguyên bậc X)
+  // 2. Nếu có chỉ định đúng bậc ấn (vd: đối thủ cầm ấn bậc X nhưng rớt món khác lưu phái/loại -> giữ nguyên bậc X & chọn dòng hợp lý)
   if (opts?.forcedTierId) {
     const sameTier = kindPool.filter((a) => a.tier === opts.forcedTierId);
     if (sameTier.length) {
@@ -1582,8 +1763,17 @@ const VARIANT_DESC_RE = new RegExp(`\\[(${TIER_LABEL_PATTERN}) · ([^\\]]+)\\]\\
 /**
  * Nhận diện bậc Linh Vận của một vật phẩm biến thể do mod tạo ra (từ tên hoặc mô tả đã lưu theo save).
  */
+export function formatAffixSummary(affix) {
+  if (!affix || typeof affix !== 'object') return '';
+  return String(affix.summary || '').trim();
+}
+
 export function detectVariantMeta(item) {
-  if (!item || typeof item.ten !== 'string') return null;
+  if (!item || typeof item !== 'object') return null;
+  if (item.__kalvRelicMeta && item.__kalvRelicMeta.tier) {
+    return item.__kalvRelicMeta;
+  }
+  if (typeof item.ten !== 'string') return null;
   for (const tier of Object.values(TIERS)) {
     const suffixes = [tier.suffix, ...(tier.legacyLabels || []).map((l) => `· ${l}`)];
     if (suffixes.some((sf) => item.ten.endsWith(sf))) {

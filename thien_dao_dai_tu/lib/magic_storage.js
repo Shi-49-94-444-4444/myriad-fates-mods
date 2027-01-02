@@ -297,8 +297,9 @@ export function installQuickDepositHelper(tt) {
     const modals = document.querySelectorAll('.ui-modal, [role="dialog"]');
     for (const m of modals) {
       const head = m.querySelector('.ui-modal-head, header, h2, h3');
-      const headTxt = (head?.textContent || m.textContent?.slice(0, 120) || '');
-      const isCaveStorage = headTxt.includes('Kho động phủ') || (headTxt.includes('Kho đồ') && (m.textContent || '').includes('ô'));
+      if (!head) continue;
+      const headTxt = (head.textContent || '').trim();
+      const isCaveStorage = headTxt.includes('Kho động phủ') || headTxt.includes('Kho đồ');
       if (!isCaveStorage) continue;
 
       const existing = m.querySelector('button.tddt-quick-deposit-btn');
@@ -328,18 +329,22 @@ export function installQuickDepositHelper(tt) {
     }
   };
 
-  let rafId = 0;
-  const schedule = () => {
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      try { syncBtn(); } catch {}
-    });
-  };
-  const obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
-  window.__tddtQuickDepositObs = obs;
-  schedule();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtQuickDepositObs = window.__tddtBus.onDom('magic:quickDeposit', () => { try { syncBtn(); } catch {} });
+  } else {
+    let rafId = 0;
+    const schedule = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        try { syncBtn(); } catch {}
+      });
+    };
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+    window.__tddtQuickDepositObs = obs;
+    schedule();
+  }
 }
 
 /**
@@ -435,16 +440,20 @@ export function installMagicCraftStockHelper(tt) {
     }
   };
 
-  let rafId = 0;
-  const schedule = () => {
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      try { syncCraftStock(); } catch {}
-    });
-  };
-  const obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
-  window.__tddtMagicStockObs = obs;
-  schedule();
+  if (typeof window !== 'undefined' && window.__tddtBus) {
+    window.__tddtMagicStockObs = window.__tddtBus.onDom('magic:craftStock', () => { try { syncCraftStock(); } catch {} });
+  } else {
+    let rafId = 0;
+    const schedule = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        try { syncCraftStock(); } catch {}
+      });
+    };
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+    window.__tddtMagicStockObs = obs;
+    schedule();
+  }
 }

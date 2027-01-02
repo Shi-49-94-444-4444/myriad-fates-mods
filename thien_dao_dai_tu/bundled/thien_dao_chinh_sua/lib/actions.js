@@ -113,7 +113,7 @@ export function installBoot(tt, mod) {
     const getBaseYear = (run) => run?.modData?.[MOD_ID]?.stackSinceYear ?? run?.namBatDau ?? 1000;
     const getBaseItemId = (id) => {
       const iv = tt.core?.['kernel/item_variant'];
-      return iv?.baseItemId ? iv.baseItemId(id) : String(id || '').split('::')[0];
+      return iv?.baseItemId ? iv.baseItemId(id) : String(id || '').split('~')[0].split('::')[0];
     };
 
     let rawBaseStockFn = null;

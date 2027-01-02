@@ -188,12 +188,12 @@
   white-space: nowrap;
 }
 
-/* Bảng màu độ tương phản cao trên nền giấy sáng (mặc định game 0.3.6a cả .ui-hover-tip lẫn .ui-the-vat, placeInfo, Tuyến buôn, Túi đồ) */
-.sth-tip-row.is-up { color: #50fa7b; }
-.sth-tip-row.is-open { color: #8be9fd; }
+/* Bảng màu độ tương phản cao trên nền giấy sáng (mặc định game 0.3.7e cả .ui-hover-tip lẫn .ui-the-vat, placeInfo, Tuyến buôn, Túi đồ) */
+.sth-tip-row.is-up { color: #15803d; }
+.sth-tip-row.is-open { color: #0369a1; }
 .sth-tip-row.is-tribe { color: #6b21a8; }
-.sth-tip-row.is-down { color: #ff6b6b; }
-.sth-tip-row.is-gold { color: #f1fa8c; }
+.sth-tip-row.is-down { color: #b91c1c; }
+.sth-tip-row.is-gold { color: #9a5b00; }
 .sth-tip-row.is-blue { color: #075985; }
 .sth-tip-row.is-muted { color: #4a4235; }
 
@@ -208,29 +208,65 @@
   border: 1px solid rgba(146, 86, 8, 0.28);
 }
 
-/* Chỉ dùng màu pastel sáng khi thực sự đang bật Dark Mode (tránh làm mờ chữ trên tooltip nền giấy sáng 0.3.6a!) */
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-up,
-html.da-sac .ui-hover-tip .sth-tip-row.is-up { color: #6ee7b7; }
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-open,
-html.da-sac .ui-hover-tip .sth-tip-row.is-open { color: #5eead4; }
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-tribe,
-html.da-sac .ui-hover-tip .sth-tip-row.is-tribe { color: #d8b4fe; }
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-down,
-html.da-sac .ui-hover-tip .sth-tip-row.is-down { color: #fda4af; }
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-gold,
-html.da-sac .ui-hover-tip .sth-tip-row.is-gold { color: #fcd34d; }
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-blue,
-html.da-sac .ui-hover-tip .sth-tip-row.is-blue { color: #7dd3fc; }
-html.qlth-dark .ui-hover-tip .sth-tip-row.is-muted,
-html.da-sac .ui-hover-tip .sth-tip-row.is-muted { color: rgba(247, 241, 225, 0.86); }
+/* Chỉ dùng màu pastel sáng khi thực sự đang bật Dark Mode (tránh làm mờ chữ trên tooltip nền giấy sáng!) */
+html.qlth-dark .sth-tip-row.is-up,
+html.da-sac .sth-tip-row.is-up,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-up,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-up,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-up,
+html[data-theme="dark"] .sth-tip-row.is-up { color: #6ee7b7; }
+html.qlth-dark .sth-tip-row.is-open,
+html.da-sac .sth-tip-row.is-open,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-open,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-open,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-open,
+html[data-theme="dark"] .sth-tip-row.is-open { color: #5eead4; }
+html.qlth-dark .sth-tip-row.is-tribe,
+html.da-sac .sth-tip-row.is-tribe,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-tribe,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-tribe,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-tribe,
+html[data-theme="dark"] .sth-tip-row.is-tribe { color: #d8b4fe; }
+html.qlth-dark .sth-tip-row.is-down,
+html.da-sac .sth-tip-row.is-down,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-down,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-down,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-down,
+html[data-theme="dark"] .sth-tip-row.is-down { color: #fda4af; }
+html.qlth-dark .sth-tip-row.is-gold,
+html.da-sac .sth-tip-row.is-gold,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-gold,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-gold,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-gold,
+html[data-theme="dark"] .sth-tip-row.is-gold { color: #fcd34d; }
+html.qlth-dark .sth-tip-row.is-blue,
+html.da-sac .sth-tip-row.is-blue,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-blue,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-blue,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-blue,
+html[data-theme="dark"] .sth-tip-row.is-blue { color: #7dd3fc; }
+html.qlth-dark .sth-tip-row.is-muted,
+html.da-sac .sth-tip-row.is-muted,
+html[data-qlth-theme="da_sac_muc"] .sth-tip-row.is-muted,
+html[data-qlth-theme="huyen_ngoc"] .sth-tip-row.is-muted,
+html[data-qlth-theme="dracula"] .sth-tip-row.is-muted,
+html[data-theme="dark"] .sth-tip-row.is-muted { color: rgba(247, 241, 225, 0.86); }
 html.qlth-dark .ui-hover-tip .sth-tip-tag,
-html.da-sac .ui-hover-tip .sth-tip-tag {
+html.da-sac .ui-hover-tip .sth-tip-tag,
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip .sth-tip-tag,
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip .sth-tip-tag,
+html[data-qlth-theme="dracula"] .ui-hover-tip .sth-tip-tag,
+html[data-theme="dark"] .ui-hover-tip .sth-tip-tag {
   background: rgba(251, 191, 36, 0.22);
   color: #fde68a;
   border-color: rgba(251, 191, 36, 0.35);
 }
 html.qlth-dark .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod,
-html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
+html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod,
+html[data-qlth-theme="da_sac_muc"] .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod,
+html[data-qlth-theme="huyen_ngoc"] .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod,
+html[data-qlth-theme="dracula"] .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod,
+html[data-theme="dark"] .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) > .mod-nhan-mod {
   color: rgba(247, 241, 225, 0.86) !important;
 }
 
@@ -537,7 +573,7 @@ html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) 
   z-index: 80 !important;
 }
 
-.ui-modal.mod-kit-modal:has(.sth-root) {
+.ui-modal.mod-kit-modal:has(.sth-root):not(:has(.tddt-hub-shell)) {
   width: min(820px, 94vw);
   background: var(--giay, #f7f1e1) !important;
   box-sizing: border-box;
@@ -584,90 +620,68 @@ html.da-sac .ui-hover-tip .mod-dong-vat > div:has(.sth-tip-line, .sth-tip-list) 
 }
 
 /* =========================================================================
-   VIỀN LẤP LÁNH ĐỒ XỊN / CỰC HIẾM THEO ĐÚNG TÔNG MÀU PHẨM CẤP & CẢNH GIỚI
-   Chạy hoàn toàn trên GPU (opacity + transform) với nhịp chậm dịu, nối vòng liền mạch.
-   Tối ưu hiệu năng lưới Tiệm đông đồ bằng content-visibility: auto.
+   VIỀN ĐỒ KHẮC ẤN THEO 10 BẬC — TỐI ƯU GPU (KHÔNG dùng mask-composite hay content-visibility)
    ========================================================================= */
-.ui-trade-list .ui-item-tile-wrap {
-  content-visibility: auto;
-  contain-intrinsic-size: 62px 86px;
-}
-
 .ui-trade-list .ui-item-tile-wrap[data-sth-hidden="1"] {
   display: none !important;
-}
-
-@keyframes sth-halo-breathe {
-  0%, 100% { opacity: 0.24; }
-  50% { opacity: 0.88; }
 }
 
 @keyframes sth-sheen-glide {
   0% {
     opacity: 0;
-    transform: translate3d(-135%, 0, 0) skewX(-24deg);
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
   }
-  12% {
-    opacity: 0.72;
+  16% {
+    opacity: 0.78;
   }
-  34% {
-    opacity: 0.72;
-  }
-  46% {
+  36% {
     opacity: 0;
-    transform: translate3d(145%, 0, 0) skewX(-24deg);
+    transform: translate3d(150%, 0, 0) skewX(-24deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(145%, 0, 0) skewX(-24deg);
+    transform: translate3d(150%, 0, 0) skewX(-24deg);
   }
 }
 
 [data-ui="item_tile"][data-sth-tier] {
   position: relative;
   overflow: hidden !important;
-  contain: layout style paint;
-  border-color: transparent !important;
+  border: 1.5px solid var(--sth-hl-border, #10b981) !important;
   box-shadow:
-    0 0 8px 0 var(--sth-hl-glow),
-    inset 0 0 7px var(--sth-hl-in);
+    0 0 6px 1px var(--sth-hl-glow),
+    0 0 13px 2px var(--sth-hl-aura, var(--sth-hl-glow)),
+    inset 0 0 10px 1px var(--sth-hl-in);
   z-index: 1;
 }
 
-/* Viền gradient sắc nét 2.5px quanh 4 cạnh khớp đúng bảng màu 10 bậc Khắc Ấn */
-[data-ui="item_tile"][data-sth-tier]::before {
+[data-ui="item_tile"][data-sth-tier]::after {
   content: "";
   position: absolute;
-  inset: 0;
-  padding: 2.5px;
-  border-radius: inherit;
-  background: var(--sth-hl-grad);
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 4;
-}
-
-[data-ui="item_tile"][data-sth-tier]:hover::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+  inset: -2px;
   border-radius: inherit;
   pointer-events: none;
   z-index: 3;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--sth-hl-sheen, rgba(255, 255, 255, 0.48)) 50%,
+    var(--sth-hl-sheen, rgba(255, 255, 255, 0.56)) 50%,
     transparent 100%
   );
-  animation: sth-sheen-glide 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+  animation: sth-sheen-glide 3.8s ease-in-out infinite;
+}
+
+[data-ui="item_tile"][data-sth-tier]:hover {
+  z-index: 2;
+  box-shadow:
+    0 0 9px 2px var(--sth-hl-glow),
+    0 0 18px 3px var(--sth-hl-aura, var(--sth-hl-glow)),
+    inset 0 0 13px 1px var(--sth-hl-in);
+}
+
+[data-ui="item_tile"][data-sth-tier]:hover::after {
+  animation-duration: 1.8s;
 }
 
 /* Tạm dừng hiệu ứng lướt sáng khi đang mở hộp thoại mod */
@@ -677,86 +691,92 @@ html.kmsl-modal-open .bnv-tui [data-ui="item_tile"][data-sth-tier]::after {
 
 /* 1. Linh Ấn (×1.25) — Phỉ thúy thanh linh */
 [data-ui="item_tile"][data-sth-tier="linh"] {
-  --sth-hl-grad: linear-gradient(135deg, #059669 0%, #34d399 50%, #10b981 100%);
-  --sth-hl-glow: rgba(16, 185, 129, 0.72);
-  --sth-hl-in: rgba(16, 185, 129, 0.2);
-  --sth-hl-sheen: rgba(209, 250, 229, 0.56);
+  --sth-hl-border: #10b981;
+  --sth-hl-glow: rgba(16, 185, 129, 0.62);
+  --sth-hl-aura: rgba(20, 184, 166, 0.34);
+  --sth-hl-in: rgba(16, 185, 129, 0.22);
+  --sth-hl-sheen: rgba(209, 250, 229, 0.58);
 }
 
-/* 2. Huyền Văn (×1.5) — Thanh lam huyền khí */
+/* 2. Huyền Văn (×1.5) — Tinh không thanh lam */
 [data-ui="item_tile"][data-sth-tier="huyen"] {
-  --sth-hl-grad: linear-gradient(135deg, #1d4ed8 0%, #38bdf8 52%, #60a5fa 100%);
-  --sth-hl-glow: rgba(56, 189, 248, 0.76);
-  --sth-hl-in: rgba(59, 130, 246, 0.2);
-  --sth-hl-sheen: rgba(224, 242, 254, 0.58);
+  --sth-hl-border: #3b82f6;
+  --sth-hl-glow: rgba(59, 130, 246, 0.66);
+  --sth-hl-aura: rgba(96, 165, 250, 0.36);
+  --sth-hl-in: rgba(59, 130, 246, 0.22);
+  --sth-hl-sheen: rgba(219, 234, 254, 0.6);
 }
 
-/* 3. Đạo Vận (×2) — Hổ phách kim quang */
+/* 3. Đạo Vận (×2) — Cực quang thanh lam đạo khí */
 [data-ui="item_tile"][data-sth-tier="dao"] {
-  --sth-hl-grad: linear-gradient(135deg, #b45309 0%, #fbbf24 50%, #f59e0b 100%);
-  --sth-hl-glow: rgba(245, 158, 11, 0.8);
-  --sth-hl-in: rgba(245, 158, 11, 0.22);
-  --sth-hl-sheen: rgba(254, 243, 199, 0.62);
+  --sth-hl-border: #22d3ee;
+  --sth-hl-glow: rgba(6, 182, 212, 0.72);
+  --sth-hl-aura: rgba(56, 189, 248, 0.42);
+  --sth-hl-in: rgba(14, 165, 233, 0.26);
+  --sth-hl-sheen: rgba(207, 250, 254, 0.68);
 }
 
 /* 4. Thái Cổ (×2.5) — Chu sa cổ huyết tím */
 [data-ui="item_tile"][data-sth-tier="thai_co"] {
-  --sth-hl-grad: linear-gradient(135deg, #be123c 0%, #fb7185 48%, #9333ea 100%);
-  --sth-hl-glow: rgba(225, 29, 72, 0.82);
-  --sth-hl-in: rgba(190, 18, 60, 0.22);
+  --sth-hl-border: #e11d48;
+  --sth-hl-glow: rgba(225, 29, 72, 0.72);
+  --sth-hl-aura: rgba(147, 51, 234, 0.38);
+  --sth-hl-in: rgba(190, 18, 60, 0.24);
   --sth-hl-sheen: rgba(255, 228, 230, 0.62);
 }
 
 /* 5. Chí Cao (×3) — Tử hồng đế uy */
 [data-ui="item_tile"][data-sth-tier="chi_cao"] {
-  --sth-hl-grad: linear-gradient(135deg, #db2777 0%, #f472b6 48%, #9333ea 100%);
-  --sth-hl-glow: rgba(236, 72, 153, 0.85);
-  --sth-hl-in: rgba(219, 39, 119, 0.24);
-  --sth-hl-sheen: rgba(252, 231, 243, 0.65);
+  --sth-hl-border: #ec4899;
+  --sth-hl-glow: rgba(236, 72, 153, 0.74);
+  --sth-hl-aura: rgba(168, 85, 247, 0.44);
+  --sth-hl-in: rgba(219, 39, 119, 0.26);
+  --sth-hl-sheen: rgba(252, 231, 243, 0.66);
 }
 
 /* 6. Thiên Đạo (×4) — Thiên kim sắc phong */
 [data-ui="item_tile"][data-sth-tier="thien_dao"] {
-  --sth-hl-grad: linear-gradient(135deg, #d97706 0%, #fef08a 42%, #a855f7 82%, #facc15 100%);
-  --sth-hl-glow: rgba(250, 204, 21, 0.88);
-  --sth-hl-in: rgba(250, 204, 21, 0.24);
+  --sth-hl-border: #facc15;
+  --sth-hl-glow: rgba(250, 204, 21, 0.78);
+  --sth-hl-aura: rgba(168, 85, 247, 0.42);
+  --sth-hl-in: rgba(250, 204, 21, 0.26);
   --sth-hl-sheen: rgba(254, 249, 195, 0.7);
 }
 
-/* 7. Hỗn Độn (×5) — Hỗn độn tử lôi */
+/* 7. Hỗn Độn (×5) — Tím sẫm mộng mơ mơ mị */
 [data-ui="item_tile"][data-sth-tier="hon_don"] {
-  --sth-hl-grad: linear-gradient(135deg, #6d28d9 0%, #c026d3 46%, #818cf8 78%, #d8b4fe 100%);
-  --sth-hl-glow: rgba(192, 38, 211, 0.88);
-  --sth-hl-in: rgba(124, 58, 237, 0.26);
-  --sth-hl-sheen: rgba(243, 232, 255, 0.7);
+  --sth-hl-border: #8b5cf6;
+  --sth-hl-glow: rgba(124, 58, 237, 0.76);
+  --sth-hl-aura: rgba(196, 181, 253, 0.5);
+  --sth-hl-in: rgba(109, 40, 217, 0.28);
+  --sth-hl-sheen: rgba(237, 233, 254, 0.7);
 }
 
-/* 8. Hồng Mông (×6) — Cực quang Hồng Mông tử khí */
+/* 8. Hồng Mông (×6) — Đen tím sẫm huyền bí */
 [data-ui="item_tile"][data-sth-tier="hong_mong"] {
-  --sth-hl-grad: linear-gradient(135deg, #0284c7 0%, #22d3ee 42%, #a855f7 78%, #67e8f9 100%);
-  --sth-hl-glow: rgba(34, 211, 238, 0.9);
-  --sth-hl-in: rgba(14, 165, 233, 0.26);
-  --sth-hl-sheen: rgba(207, 250, 254, 0.72);
+  --sth-hl-border: #6b21a8;
+  --sth-hl-glow: rgba(126, 34, 206, 0.86);
+  --sth-hl-aura: rgba(30, 8, 56, 0.78);
+  --sth-hl-in: rgba(15, 5, 28, 0.44);
+  --sth-hl-sheen: rgba(216, 180, 254, 0.64);
 }
 
 /* 9. Chung Yên (×8) — Hạo kiếp hắc huyết phần thiên */
 [data-ui="item_tile"][data-sth-tier="chung_yen"] {
-  --sth-hl-grad: linear-gradient(135deg, #7f1d1d 0%, #ef4444 38%, #f97316 70%, #fca5a5 100%);
-  --sth-hl-glow: rgba(239, 68, 68, 0.92);
-  --sth-hl-in: rgba(220, 38, 38, 0.28);
-  --sth-hl-sheen: rgba(254, 226, 226, 0.72);
+  --sth-hl-border: #ef4444;
+  --sth-hl-glow: rgba(220, 38, 38, 0.84);
+  --sth-hl-aura: rgba(249, 115, 22, 0.48);
+  --sth-hl-in: rgba(185, 28, 28, 0.3);
+  --sth-hl-sheen: rgba(254, 226, 226, 0.7);
 }
 
 /* 10. Đạo Bảo (×10 — TỐI THƯỢNG) — Lưu ly thất sắc hoàng kim hào quang */
 [data-ui="item_tile"][data-sth-tier="dao_bao"] {
-  --sth-hl-grad: linear-gradient(135deg, #eab308 0%, #fef9c3 28%, #f472b6 56%, #38bdf8 82%, #facc15 100%);
-  --sth-hl-glow: rgba(250, 204, 21, 0.95);
-  --sth-hl-in: rgba(254, 240, 138, 0.3);
+  --sth-hl-border: #fde047;
+  --sth-hl-glow: rgba(250, 204, 21, 0.88);
+  --sth-hl-aura: rgba(244, 114, 182, 0.52);
+  --sth-hl-in: rgba(254, 240, 138, 0.32);
   --sth-hl-sheen: rgba(255, 253, 240, 0.78);
-  box-shadow:
-    0 0 10px 1px rgba(250, 204, 21, 0.85),
-    0 0 16px 0 rgba(244, 114, 182, 0.45),
-    inset 0 0 9px rgba(254, 240, 138, 0.32);
 }
 
 @media (prefers-reduced-motion: reduce) {

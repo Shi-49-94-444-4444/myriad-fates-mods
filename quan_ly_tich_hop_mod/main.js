@@ -1285,8 +1285,13 @@ function makeToggleRow(label, desc, checked, onChange) {
       }
       if (btnReload) btnReload.hidden = !(upState.updatedCount > 0 || upState.needsReload);
       if (btnLink) {
-        btnLink.hidden = upState.fileModCount <= 0;
-        btnLink.textContent = upState.showLinkPanel ? 'Ẩn gán link' : `Gán link (${upState.fileModCount})`;
+        const totalManageable = (upState.fileModCount || 0) + (upState.trackedCount || 0);
+        btnLink.hidden = totalManageable <= 0;
+        btnLink.textContent = upState.showLinkPanel
+          ? 'Ẩn gán / đổi link'
+          : upState.fileModCount > 0
+            ? `Gán / Đổi link (${upState.fileModCount} chưa gắn)`
+            : 'Đổi link mod';
       }
       if (sw) sw.classList.toggle('on', autoOn);
       if (st) {
@@ -1376,32 +1381,55 @@ function makeToggleRow(label, desc, checked, onChange) {
       panel.replaceChildren();
       const all = await readAllStoredMods();
       const files = all.filter((m) => m && m.source !== 'url');
-      for (const m of files) {
-        const row = document.createElement('div');
-        row.className = 'qlth-row';
-        const nm = document.createElement('span');
-        nm.style.minWidth = '150px';
-        nm.textContent = `${m.name} (${m.version || '?'})`;
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.placeholder = 'Dán link .zip hoặc .js...';
-        inp.style.flex = '1';
-        row.append(
-          nm,
-          inp,
-          makeNativeBtn('Lưu link', async () => {
-            try {
-              await attachUrlToInstalledMod(m.id, inp.value.trim());
-              tt.ui?.toast?.(`Đã gán link cập nhật cho ${m.name}.`);
-              await refreshCounts();
-              await populateLinkPanel(panel);
-            } catch (e) {
-              tt.ui?.toast?.(`Lỗi: ${e?.message || e}`);
-            }
-          }),
-        );
-        panel.append(row);
-      }
+      const urlMods = all.filter((m) => m && m.source === 'url' && m.url);
+
+      const buildSection = (titleText, list, isEdit) => {
+        if (!list.length) return;
+        const head = document.createElement('div');
+        head.className = 'qlth-sub';
+        head.style.fontWeight = '700';
+        head.style.marginTop = panel.childElementCount ? '8px' : '2px';
+        head.textContent = titleText;
+        panel.append(head);
+        for (const m of list) {
+          const row = document.createElement('div');
+          row.className = 'qlth-row';
+          const nm = document.createElement('span');
+          nm.style.minWidth = '160px';
+          nm.textContent = `${m.name} (${m.version || '?'})`;
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.placeholder = 'Dán link .zip hoặc .js mới...';
+          inp.value = isEdit ? String(m.url || '') : '';
+          inp.style.flex = '1';
+          row.append(
+            nm,
+            inp,
+            makeNativeBtn(isEdit ? 'Đổi link' : 'Lưu link', async () => {
+              const nextUrl = inp.value.trim();
+              if (!nextUrl) {
+                tt.ui?.toast?.('Vui lòng dán link .zip hoặc .js hợp lệ.');
+                return;
+              }
+              try {
+                await attachUrlToInstalledMod(m.id, nextUrl);
+                upState.lastCheck = null;
+                upState.needsReload = true;
+                upState.statusText = `Đã ${isEdit ? 'đổi' : 'gán'} link cho ${m.name}. Bấm Kiểm tất cả hoặc Tải lại.`;
+                tt.ui?.toast?.(`Đã ${isEdit ? 'đổi' : 'gán'} link cập nhật cho ${m.name}.`);
+                await refreshCounts();
+                await populateLinkPanel(panel);
+              } catch (e) {
+                tt.ui?.toast?.(`Lỗi: ${e?.message || e}`);
+              }
+            }),
+          );
+          panel.append(row);
+        }
+      };
+
+      buildSection('Mod chưa gắn link (gán link mới)', files, false);
+      buildSection('Mod đã gắn link (đổi link mới khi link cũ lỗi / đổi host)', urlMods, true);
     };
 
     const runAutoSort = async () => {
@@ -1509,12 +1537,13 @@ function makeToggleRow(label, desc, checked, onChange) {
       let relevant = false;
       for (const m of muts) {
         if (m.type !== 'childList') continue;
+        if (m.target instanceof Element && m.target.closest('.ui-trade, .ui-the-vat, .ui-hover-tip, .kalv-lore-tip, .tclc-tip')) continue;
         for (const nd of m.addedNodes) {
           if (nd.nodeType !== 1 || isOurStyleNode(nd)) continue;
           const tag = nd.tagName;
           if (tag === 'STYLE' || tag === 'LINK') { pendingPinStyles = true; relevant = true; continue; }
           const cl = nd.classList;
-          if (cl && (cl.contains('ui-hover-tip') || cl.contains('tclc-tip') || cl.contains('htt-tip'))) continue;
+          if (cl && (cl.contains('ui-hover-tip') || cl.contains('tclc-tip') || cl.contains('htt-tip') || cl.contains('kalv-lore-tip'))) continue;
           relevant = true;
         }
         for (const nd of m.removedNodes) {

@@ -154,7 +154,7 @@ let lastRouteCache = { key: '', world: null, value: null };
 let lastShelfCache = { key: '', world: null, map: null };
 let lastItemSellCache = { key: '', world: null, map: new Map() };
 let lastMajorItemSellCache = { key: '', world: null, map: new Map() };
-let lastSingleItemMemo = { key: '', world: null, map: new Map() };
+let lastSingleItemMemo = { key: '', world: null, map: new Map(), cities: null, humanCitiesSorted: null, tribeCities: null, wIdx: null };
 let lastCitiesCache = { key: '', world: null, list: null, bySlot: null };
 let lastNewsCache = { key: '', world: null, list: null };
 let activeRouteScan = null;
@@ -2499,6 +2499,28 @@ export function analyzeMarkets(tt, opts = {}) {
 /**
  * Tra cứu giá bán cao nhất thật sự trên TOÀN BỘ 572 điểm (Nhân tộc + Yêu tộc) cho đúng 1 vật phẩm (~1.8ms, có cache).
  */
+const SINGLE_ITEM_TRADE_KINDS = new Set(['dac_san', 'linh_duoc', 'yeu_tai', 'nguyen_lieu', 'dan_duoc', 'phu_luc', 'phap_khi', 'cong_phap']);
+
+function buildSingleItemTipMemoKey(r) {
+  return `${r.seed ?? 0}|${Math.floor((Number(r.nam) || 1000) * 4)}|${r.viTri || ''}|${r.vungDaMo?.length ?? 0}|${r.daKhamPha?.length ?? 0}|${r.nhanVat?.canhGioi ?? 0}|${buildShopFundsSig(r)}`;
+}
+
+export function peekSingleItemPrice(tt, itemId) {
+  const world = tt?.game?.env?.world;
+  const content = tt?.content;
+  const r = tt?.state?.()?.run;
+  if (!world || !content || !r || !itemId) return { hit: true, value: null };
+  const item = content.items?.get?.(itemId);
+  if (!item || !item.gia || item.pham_cap === 8 || !SINGLE_ITEM_TRADE_KINDS.has(item.loai)) {
+    return { hit: true, value: null };
+  }
+  const tipMemoKey = buildSingleItemTipMemoKey(r);
+  if (lastSingleItemMemo.key === tipMemoKey && lastSingleItemMemo.world === world && lastSingleItemMemo.map.has(itemId)) {
+    return { hit: true, value: lastSingleItemMemo.map.get(itemId) };
+  }
+  return { hit: false, value: null };
+}
+
 export function inspectSingleItemPrice(tt, itemId) {
   const world = tt?.game?.env?.world;
   const content = tt?.content;
@@ -2507,22 +2529,30 @@ export function inspectSingleItemPrice(tt, itemId) {
 
   const item = content.items?.get?.(itemId);
   if (!item || !item.gia || item.pham_cap === 8) return null;
-  const tradeKinds = new Set(['dac_san', 'linh_duoc', 'yeu_tai', 'nguyen_lieu', 'dan_duoc', 'phu_luc', 'phap_khi', 'cong_phap']);
-  if (!tradeKinds.has(item.loai)) return null;
+  if (!SINGLE_ITEM_TRADE_KINDS.has(item.loai)) return null;
 
   const r = baseCtx.run;
-  const tipMemoKey = `${r.seed ?? 0}|${Math.floor((Number(r.nam) || 1000) * 4)}|${r.viTri || ''}|${r.vungDaMo?.length ?? 0}|${r.daKhamPha?.length ?? 0}|${r.nhanVat?.canhGioi ?? 0}|${buildShopFundsSig(r)}`;
+  const tipMemoKey = buildSingleItemTipMemoKey(r);
   if (lastSingleItemMemo.key === tipMemoKey && lastSingleItemMemo.world === world && lastSingleItemMemo.map.has(itemId)) {
     return lastSingleItemMemo.map.get(itemId);
   }
   if (lastSingleItemMemo.key !== tipMemoKey || lastSingleItemMemo.world !== world) {
-    lastSingleItemMemo = { key: tipMemoKey, world, map: new Map() };
+    lastSingleItemMemo = { key: tipMemoKey, world, map: new Map(), cities: null, humanCitiesSorted: null, tribeCities: null, wIdx: null };
   }
 
   const phongTho = getLocalCustoms(tt);
   const enforceStrict = Boolean(tt.core?.['encounter/shop/funds']);
-  const wIdx = getWorldIndex(tt, baseCtx, world, content);
-  const cities = collectTradingCities(tt, baseCtx, world, content);
+  if (!lastSingleItemMemo.wIdx) {
+    lastSingleItemMemo.wIdx = getWorldIndex(tt, baseCtx, world, content);
+  }
+  if (!lastSingleItemMemo.cities) {
+    const rawCities = collectTradingCities(tt, baseCtx, world, content);
+    lastSingleItemMemo.cities = rawCities;
+    lastSingleItemMemo.humanCitiesSorted = rawCities.filter((c) => !c.isTribe).sort((a, b) => (b.maxFunds || 0) - (a.maxFunds || 0));
+    lastSingleItemMemo.tribeCities = rawCities.filter((c) => c.isTribe);
+  }
+  const wIdx = lastSingleItemMemo.wIdx;
+  const cities = lastSingleItemMemo.cities;
   if (!cities.length) return null;
 
   const curSlot = baseCtx.run.viTri || baseCtx.noi || '';
@@ -2546,8 +2576,8 @@ export function inspectSingleItemPrice(tt, itemId) {
   const localBuyer = curCityObj && rawLocalSell > 0 ? pickBestBuyerAtCity(curCityObj, item.loai, rawLocalSell, enforceStrict) : null;
   const localSell = localBuyer ? localBuyer.effectivePrice : rawLocalSell;
   const localBuy = curSlot ? Math.round(buyAt(curSlot, 1)) : 0;
-  const humanCitiesSorted = cities.filter((c) => !c.isTribe).sort((a, b) => (b.maxFunds || 0) - (a.maxFunds || 0));
-  const tribeCities = cities.filter((c) => c.isTribe);
+  const humanCitiesSorted = lastSingleItemMemo.humanCitiesSorted;
+  const tribeCities = lastSingleItemMemo.tribeCities;
   const {
     bestHuman,
     bestHumanPrice,
@@ -2640,7 +2670,7 @@ export function inspectSingleItemPrice(tt, itemId) {
     bestBuyProfit: bestBuyCity && bestBuyProfit >= 15 ? bestBuyProfit : 0,
     extra,
   };
-  if (lastSingleItemMemo.map.size > 96) lastSingleItemMemo.map.clear();
+  if (lastSingleItemMemo.map.size > 600) lastSingleItemMemo.map.clear();
   lastSingleItemMemo.map.set(itemId, out);
   return out;
 }

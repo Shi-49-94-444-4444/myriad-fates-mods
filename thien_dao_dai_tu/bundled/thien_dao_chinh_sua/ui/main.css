@@ -47,7 +47,7 @@
   z-index: 80 !important;
 }
 
-.ui-modal.mod-kit-modal:has(.tdcs-root) {
+.ui-modal.mod-kit-modal:has(.tdcs-root):not(:has(.tddt-hub-shell)) {
   width: min(780px, 94vw);
   max-height: calc(100dvh - 36px);
   background: var(--giay, #f7f1e1) !important;
@@ -201,6 +201,14 @@
 .tdcs-preview-table th {
   color: var(--ui-ink-soft, #6b6558);
   font-weight: 600;
+}
+
+.tdcs-preview-table tr.tdcs-preview-group td {
+  padding-top: 7px;
+  padding-bottom: 4px;
+  color: var(--ui-accent-soft, #c9a7ff);
+  background: rgba(155, 114, 242, 0.08);
+  border-top: 1px solid var(--ui-line-inner, rgba(155, 114, 242, 0.2));
 }
 
 .tdcs-usage-tag {
