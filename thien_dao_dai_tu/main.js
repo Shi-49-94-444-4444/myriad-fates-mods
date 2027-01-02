@@ -25,6 +25,12 @@ import {
   toggleAutoSellKeep,
 } from './lib/gian_thuong.js';
 import {
+  installMagicCraftPatches,
+  installQuickDepositHelper,
+  installMagicCraftStockHelper,
+} from './lib/magic_storage.js';
+import { renderSoLuanHoiTab } from './lib/so_luan_hoi.js';
+import {
   getCaveState,
   listExistingMapCaves,
   foundPortableCave,
@@ -32,6 +38,8 @@ import {
   patchNativeCaveEncounter,
   installPortableCavePatches,
   isPortableSessionActive,
+  isOrphanedPortableActive,
+  recoverPortableSessionOnBoot,
   activatePortableSession,
   markPortableEncounterEntered,
   deactivatePortableSession,
@@ -227,6 +235,8 @@ function recordModuleError(entry, phase, error) {
     installGianThuongPatches(trackedMod, () => activePrefs.gian_thuong !== false);
     // 1b. Gắn Động Phủ Tùy Thân lên hệ thống Động Phủ gốc (core/progress/cave_dwelling)
     installPortableCavePatches(trackedMod, tt, () => activePrefs.dong_phu_luan_hoi !== false);
+    // 1b2. Gắn Túi Đồ Ma Pháp (chế đồ từ xa lấy nguyên liệu từ các Kho Động Phủ)
+    installMagicCraftPatches(trackedMod, () => activePrefs.thien_dao_chinh_sua !== false);
     // 1c. Theo dõi chuyển kiếp (luân hồi) ngay tại pha boot() để mod.patch luôn hợp lệ trên 0.3.7d
     try {
       trackedMod.patch('core/kernel/run', 'endLife', (orig) => function patchedEndLife(metaArg, runArg, contentArg) {
@@ -295,7 +305,15 @@ function recordModuleError(entry, phase, error) {
       window[globalKey] = [...arr.filter((t) => t && t.id !== tabDef.id), tabDef];
     };
 
-    // - Đồ Giám -> đưa vào Cẩm nang
+    const getAssetUrl = (relPath) => {
+      try {
+        return typeof mod?.assetUrl === 'function' ? mod.assetUrl(relPath) : '';
+      } catch {
+        return '';
+      }
+    };
+
+    // - Đồ Giám & Sổ Luân Hồi -> đưa vào Cẩm nang
     if (activePrefs.cam_nang_do_giam) {
       registerExtraTab('__vkCamNangExtraTabs', {
         id: 'do_giam',
@@ -305,6 +323,18 @@ function recordModuleError(entry, phase, error) {
           wrap.className = 'tddt-root';
           box.append(wrap);
           renderDoGiamTab(wrap, ttApi || tt);
+        },
+      });
+      registerExtraTab('__vkCamNangExtraTabs', {
+        id: 'so_luan_hoi',
+        title: 'Sổ Luân Hồi',
+        mount: (box, ttApi) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'tddt-root';
+          box.append(wrap);
+          renderSoLuanHoiTab(wrap, ttApi || tt, {
+            bannerUrl: getAssetUrl('assets/so_luan_hoi_banner.webp'),
+          });
         },
       });
     }
@@ -341,8 +371,16 @@ function recordModuleError(entry, phase, error) {
 
     // Modal Bản Mệnh Pháp Bảo & trạng thái Động Phủ Tùy Thân (gọn, đồng bộ giao diện game gốc)
     let activeDongPhuModal = null;
+    const portableBannerUrl = getAssetUrl('assets/dong_phu_banner.webp');
+    if (portableBannerUrl && typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--tddt-portable-banner', `url("${portableBannerUrl}")`);
+    }
     const setDongPhuNavActive = (on) => {
-      document.querySelectorAll('button[data-nav-id="tddt_dong_phu"]').forEach((b) => b.classList.toggle('dang-mo', !!on));
+      const isOn = !!on;
+      document.querySelectorAll('button[data-nav-id="tddt_dong_phu"]').forEach((b) => b.classList.toggle('dang-mo', isOn));
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('tddt-portable-cave-open', isOn);
+      }
     };
     const openBanMenhModal = (toggle = false) => {
       if (toggle && activeDongPhuModal) {
@@ -423,8 +461,8 @@ function recordModuleError(entry, phase, error) {
     const openFoundCaveConfirmModal = (meta, run) => {
       try { activeDongPhuModal?.close?.(); } catch {}
       const h = mod.ui.kit.modal({
-        title: 'Khai mở Động Phủ Luân Hồi',
-        size: 'sm',
+        title: '',
+        size: 'lg',
         closeOnBackdrop: true,
         mount(el) {
           const cleanupHelp = attachModalHelpButton(
@@ -435,34 +473,42 @@ function recordModuleError(entry, phase, error) {
               '• Tích lũy kho mỗi kiếp: Trúc Cơ +10 · Kim Đan +20 (+1 ô Bản Mệnh) · Nguyên Anh +100 · Hóa Thần +200 · Cảnh giới cao hơn ×2 mỗi bậc.',
           );
           const wrap = document.createElement('div');
-          wrap.className = 'tddt-root tddt-compact-modal';
-          const msg = document.createElement('div');
-          msg.className = 'tddt-confirm-body';
-          msg.innerHTML = '<p>Khai mở <strong>Động Phủ Luân Hồi</strong>? Động phủ này đi theo nhân vật mọi nơi, giữ trọn đồ qua các kiếp và không ảnh hưởng tới động phủ trên bản đồ.</p>';
-          const btns = document.createElement('div');
-          btns.className = 'tddt-confirm-actions';
-          btns.append(
-            mkBtn('Để sau', () => { try { h?.close?.(); } catch {} }),
-            mkBtn('Khai mở Động Phủ Luân Hồi', () => {
-              try { h?.close?.(); } catch {}
-              setTimeout(() => {
-                try {
-                  const liveSt = tt.state?.();
-                  const liveMeta = liveSt?.meta || meta;
-                  const liveRun = liveSt?.run || run;
-                  foundPortableCave(liveMeta, liveRun, tt);
-                  try { tt.game?.writeMeta?.(liveMeta); } catch {}
-                  commitStateSync(tt);
-                  tt.ui?.toast?.('Đã khai mở Động Phủ Luân Hồi thành công!');
-                  enterNativePortableCave(liveMeta, liveRun);
-                } catch (e) {
-                  console.warn('[Thiên Đạo Đại Tu] confirmFoundPortableCave:', e);
-                  tt.ui?.toast?.('Không thể khai mở Động Phủ Luân Hồi lúc này, hãy thử lại sau khi rời sự kiện hiện tại.');
-                }
-              }, 30);
-            }, { kind: 'primary' }),
-          );
-          wrap.append(msg, btns);
+          wrap.className = 'tddt-khaimo-fullbleed';
+          const artUrl = getAssetUrl('assets/dong_phu_khai_mo.webp');
+          if (artUrl) {
+            const img = document.createElement('img');
+            img.className = 'tddt-khaimo-bg';
+            img.src = artUrl;
+            img.alt = 'Khai mở Động Phủ Luân Hồi';
+            img.loading = 'eager';
+            wrap.append(img);
+          }
+          const ctaBar = document.createElement('div');
+          ctaBar.className = 'tddt-khaimo-cta-wrap';
+          const ctaBtn = document.createElement('button');
+          ctaBtn.type = 'button';
+          ctaBtn.className = 'tddt-khaimo-cta';
+          ctaBtn.textContent = 'KHAI MỞ ĐỘNG PHỦ LUÂN HỒI';
+          ctaBtn.addEventListener('click', () => {
+            try { h?.close?.(); } catch {}
+            setTimeout(() => {
+              try {
+                const liveSt = tt.state?.();
+                const liveMeta = liveSt?.meta || meta;
+                const liveRun = liveSt?.run || run;
+                foundPortableCave(liveMeta, liveRun, tt);
+                try { tt.game?.writeMeta?.(liveMeta); } catch {}
+                commitStateSync(tt);
+                tt.ui?.toast?.('Đã khai mở Động Phủ Luân Hồi thành công!');
+                enterNativePortableCave(liveMeta, liveRun);
+              } catch (e) {
+                console.warn('[Thiên Đạo Đại Tu] confirmFoundPortableCave:', e);
+                tt.ui?.toast?.('Không thể khai mở Động Phủ Luân Hồi lúc này, hãy thử lại sau khi rời sự kiện hiện tại.');
+              }
+            }, 30);
+          });
+          ctaBar.append(ctaBtn);
+          wrap.append(ctaBar);
           el.append(wrap);
           return cleanupHelp;
         },
@@ -478,6 +524,21 @@ function recordModuleError(entry, phase, error) {
       const meta = st?.meta;
       if (!run || !meta) {
         tt.ui?.toast?.('Hãy vào một kiếp chơi để mở Động Phủ Luân Hồi.');
+        return;
+      }
+      if (!run.tran && run.active && !isPortableSessionActive(run, meta) && isOrphanedPortableActive(run, meta)) {
+        // Cứu save bị kẹt trạng thái Động Phủ Luân Hồi sau khi reload/tắt ngang
+        deactivatePortableSession(tt);
+        try {
+          delete run.active;
+          delete run.oNoi;
+          if ('subPlace' in run) delete run.subPlace;
+          try { tt.game?.writeMeta?.(meta); } catch {}
+          commitStateSync(tt);
+          tt.game?.leavePlace?.();
+        } catch {}
+        setDongPhuNavActive(false);
+        tt.ui?.toast?.('Đã tự khôi phục trạng thái Động Phủ Luân Hồi bị treo — bạn có thể di chuyển hoặc bấm lại để vào.');
         return;
       }
       if (run.tran || (run.active && !isPortableSessionActive(run, meta))) {
@@ -598,25 +659,27 @@ function recordModuleError(entry, phase, error) {
       });
     };
 
-    let lastSeenMetaRef = null;
     let lastSeenSaveSlot = null;
+    let lastSeenSeed = null;
     const syncReincarnation = () => {
       if (!activePrefs.dong_phu_luan_hoi) return;
+      recoverPortableSessionOnBoot(tt);
       syncPortableSessionState(tt);
       const st = tt.state?.();
       const run = st?.run;
       const meta = st?.meta;
-      // Phát hiện đổi tệp lưu / đổi ô lưu -> đóng sạch phiên Động Phủ cũ, không cho lẫn trạng thái giữa các save!
+      // Chỉ đóng phiên khi thực sự đổi ô lưu (saveSlot) hoặc đổi kiếp (seed) — KHÔNG so sánh `meta !== lastSeenMetaRef` vì autosave/clone state tạo object mới cùng save!
       const curSlot = meta?.saveSlot ?? null;
-      if ((lastSeenMetaRef && meta && meta !== lastSeenMetaRef) || (lastSeenSaveSlot !== null && curSlot !== lastSeenSaveSlot)) {
+      const curSeed = run?.seed ?? null;
+      const changedSaveSlot = Boolean(lastSeenSaveSlot !== null && curSlot !== null && curSlot !== lastSeenSaveSlot);
+      const changedSeed = Boolean(lastSeenSeed !== null && curSeed !== null && curSeed !== lastSeenSeed);
+      if (changedSaveSlot || changedSeed) {
         deactivatePortableSession(tt);
         try { activeDongPhuModal?.close?.(); } catch {}
         activeDongPhuModal = null;
       }
-      if (meta) {
-        lastSeenMetaRef = meta;
-        lastSeenSaveSlot = curSlot;
-      }
+      if (curSlot !== null) lastSeenSaveSlot = curSlot;
+      if (curSeed !== null) lastSeenSeed = curSeed;
       setDongPhuNavActive(isPortableSessionActive(run, meta));
       syncKhoHelpButton(run, meta);
       if (!run || !meta) return;
@@ -630,14 +693,25 @@ function recordModuleError(entry, phase, error) {
         deactivatePortableSession(tt);
         onNewLifeReincarnation(meta, prevLife, run);
       }
-      const curRealm = Number(run.nhanVat?.canhGioi) || 0;
+      const nv = run.nhanVat || {};
+      const curRealm = Number(nv.canhGioi) || 0;
       const sameLife = Boolean(prevLife?.seed && prevLife.seed === run.seed);
+      const bestRealm = Math.max(curRealm, sameLife ? Number(prevLife.maxRealm) || 0 : 0);
+      const sectId = nv.tongMon || nv.theLuc || nv.giaToc;
       cave.lastActiveLife = {
         seed: run.seed,
         kiep: run.kiep,
         nam: run.nam,
-        maxRealm: Math.max(curRealm, sameLife ? Number(prevLife.maxRealm) || 0 : 0),
-        nhanVat: { canhGioi: curRealm },
+        name: String(nv.ten || '').trim(),
+        maxRealm: bestRealm,
+        maxRealmName: realmNameOf(tt, bestRealm),
+        age: Math.max(0, Math.round(Number(nv.tuoi) || 0)),
+        linhThach: Math.max(0, Math.round(Number(nv.linhThach) || 0)),
+        relicCount: Array.isArray(meta?.tienLo?.relics) ? meta.tienLo.relics.length : 0,
+        wins: Number(run?.playerCounters?.tran_thang || run?.stats?.wins || 0),
+        sectName: sectId ? String(run?.theLuc?.[sectId]?.ten || '').trim() : '',
+        align: String(nv.duongTu || '').trim(),
+        nhanVat: { canhGioi: curRealm, ten: nv.ten, tuoi: nv.tuoi, linhThach: nv.linhThach },
       };
     };
     bus.onState('reincarnation', syncReincarnation);
@@ -970,8 +1044,10 @@ function recordModuleError(entry, phase, error) {
             src.textContent = `Cách kiếm: ${srcInfo.text}`;
             info.append(top, src);
             row.append(thumb, info);
+            const rowActs = document.createElement('div');
+            rowActs.className = 'tddt-row';
             if (srcInfo.inShops && typeof window.__tddtOpenThuongHoi === 'function') {
-              row.append(mkBtn('Tra tiệm', () => {
+              rowActs.append(mkBtn('Tra tiệm', () => {
                 window.__tddtOpenThuongHoi('shops', false, { shopQuery: e.ten, expectedShops: srcInfo.shops });
               }, {
                 title: `Tìm "${e.ten}" ngay trong Sổ Thương Hội -> Tra tiệm (${srcInfo.shops.slice(0, 3).join(', ')})`,
@@ -981,8 +1057,16 @@ function recordModuleError(entry, phase, error) {
               srcTag.className = 'tddt-pill';
               srcTag.textContent = srcInfo.tagLabel;
               srcTag.title = `Món này không bán ở tiệm thường (${srcInfo.tagLabel})`;
-              row.append(srcTag);
+              rowActs.append(srcTag);
             }
+            if (isCatAssistantActive()) {
+              rowActs.append(mkBtn('Tìm Mèo', () => {
+                openCatAssistantSearch(e.ten);
+              }, {
+                title: `Mở Trợ Lý Mèo và tra ngay "${e.ten}"`,
+              }));
+            }
+            row.append(rowActs);
             dgList.append(row);
           }
 
@@ -1359,5 +1443,204 @@ function recordModuleError(entry, phase, error) {
         card.append(mkBtn('Tải lại game để áp dụng cấu hình mô-đun', () => location.reload(), { kind: 'primary' }));
         box.append(card);
       }
+
+      // --- TÍCH HỢP NÚT "TÌM MÈO" TỪ ĐỒ GIÁM (CHỈ HIỆN KHI TRỢ LÝ MÈO ĐANG BẬT) ---
+      function isCatAssistantActive() {
+        try {
+          if (typeof document === 'undefined') return false;
+          return Boolean(
+            document.querySelector('.htt-fab, .htt-win, .htt-root') ||
+            typeof window.__HTT_MUC === 'function',
+          );
+        } catch {
+          return false;
+        }
+      }
+
+      function openCatAssistantSearch(queryText) {
+        const q = String(queryText || '').trim();
+        if (!q || typeof document === 'undefined') return;
+        const clickBtnByText = (root, text, exact = false) => {
+          const scope = root || document;
+          const btns = [...scope.querySelectorAll('button')];
+          const found = btns.find((b) => {
+            const t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+            return exact ? t === text : t.includes(text);
+          });
+          if (found) {
+            try { found.click(); } catch {}
+            return true;
+          }
+          return false;
+        };
+        const fillSearch = () => {
+          const win = document.querySelector('.htt-win, .htt-root');
+          if (!win) return false;
+          const inp = win.querySelector('input.htt-o-tim, input[placeholder*="Tìm món"], input[type="search"]');
+          if (!inp) return false;
+          try {
+            const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+            if (proto?.set) proto.set.call(inp, q);
+            else inp.value = q;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+            inp.focus();
+          } catch {}
+          return true;
+        };
+        // 1. Mở cửa sổ Trợ Lý Mèo nếu đang đóng
+        const existingWin = document.querySelector('.htt-win');
+        const isWinVisible = existingWin && existingWin.offsetParent !== null && getComputedStyle(existingWin).display !== 'none';
+        if (!isWinVisible) {
+          const fab = document.querySelector('.htt-fab button, button.htt-fab, .htt-fab');
+          if (fab) {
+            try { fab.click(); } catch {}
+          }
+        }
+        // 2. Chuyển sang nhóm Tài vật -> tab Tìm -> điền từ khóa
+        setTimeout(() => {
+          const win = document.querySelector('.htt-win, .htt-root') || document;
+          clickBtnByText(win.querySelector('.htt-nav') || win, 'Tài vật', false);
+          setTimeout(() => {
+            const win2 = document.querySelector('.htt-win, .htt-root') || document;
+            clickBtnByText(win2, 'Tìm', true);
+            setTimeout(() => {
+              if (!fillSearch()) {
+                setTimeout(fillSearch, 140);
+              }
+            }, 90);
+          }, 90);
+        }, isWinVisible ? 20 : 120);
+      }
+
+      // --- TRỢ LÝ DẪN DƯỢC: NÚT "ƯU TIÊN" CẠNH DROPDOWN [Dẫn dược] (KHÔNG PATCH, KHÔNG ĐỤNG REACT DOM) ---
+      const KEY_DAN_DUOC_PRIO = 'mod:thien_dao_dai_tu:dan_duoc_prio';
+      let danDuocPrioOn = (() => {
+        try { return localStorage.getItem(KEY_DAN_DUOC_PRIO) === '1'; } catch { return false; }
+      })();
+
+      function scoreCatalystOptionText(text) {
+        const t = String(text || '').toLowerCase();
+        if (!t || t.includes('không dùng')) return { rank: 0, tone: 'none' };
+        // Cùng hệ: tỉ lệ hỏng x0,9 -> ưu tiên số 1 cho tỉ lệ thành công
+        if (t.includes('cùng hệ') || t.includes('0,9') || t.includes('0.9')) return { rank: 1, tone: 'best' };
+        // Tương sinh: +10% hạng Hạ thành Trung -> ưu tiên số 2
+        if (t.includes('hạng hạ thành trung') || t.includes('tương sinh')) return { rank: 2, tone: 'good' };
+        // Khắc hệ: hỏng x1,5 -> đẩy xuống cuối cùng
+        if (t.includes('khắc hệ') || t.includes('1,5') || t.includes('1.5')) return { rank: 4, tone: 'bad' };
+        // Không có tác dụng / hợp hệ nhưng không chia hạng
+        return { rank: 3, tone: 'neutral' };
+      }
+
+      function applyCatalystListboxSort(enabled) {
+        if (typeof document === 'undefined') return;
+        const expandedDanBtn = [...document.querySelectorAll('dd[data-tddt-dan-dd="1"] button.ui-select[aria-expanded="true"]')][0];
+        if (!expandedDanBtn) return;
+        const listboxes = [...document.querySelectorAll('[role="listbox"]')].filter((lb) => lb.offsetParent !== null);
+        for (const lb of listboxes) {
+          const opts = [...lb.querySelectorAll('[role="option"]')];
+          if (opts.length < 2) continue;
+          const looksLikeCatalyst = opts.some((o) => {
+            const txt = (o.textContent || '').toLowerCase();
+            return txt.includes('không dùng') || txt.includes('cùng hệ') || txt.includes('khắc hệ') || txt.includes('hạng hạ thành trung') || txt.includes('không có tác dụng');
+          });
+          if (!looksLikeCatalyst) continue;
+          if (enabled) {
+            lb.style.display = 'flex';
+            lb.style.flexDirection = 'column';
+            for (const opt of opts) {
+              const { rank, tone } = scoreCatalystOptionText(opt.textContent);
+              opt.style.order = String(rank);
+              if (tone === 'best') {
+                opt.style.color = '#7ee787';
+                opt.style.opacity = '';
+              } else if (tone === 'good') {
+                opt.style.color = '#93c5fd';
+                opt.style.opacity = '';
+              } else if (tone === 'bad') {
+                opt.style.color = '';
+                opt.style.opacity = '0.58';
+              } else {
+                opt.style.color = '';
+                opt.style.opacity = '';
+              }
+            }
+          } else {
+            for (const opt of opts) {
+              opt.style.order = '';
+              opt.style.color = '';
+              opt.style.opacity = '';
+            }
+          }
+        }
+      }
+
+      function installCatalystPriorityHelper() {
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+        if (window.__tddtCatalystPrioObs) return;
+
+        const syncCatalystButton = () => {
+          const dts = document.querySelectorAll('dt');
+          for (const dt of dts) {
+            const label = (dt.textContent || '').replace(/\s+/g, ' ').trim();
+            if (label !== 'Dẫn dược') continue;
+            const dd = dt.nextElementSibling;
+            if (!dd || dd.tagName !== 'DD') continue;
+            const selBtn = dd.querySelector('button.ui-select');
+            if (!selBtn) continue;
+            dd.dataset.tddtDanDd = '1';
+            dd.style.display = 'flex';
+            dd.style.alignItems = 'center';
+            dd.style.gap = '6px';
+            dd.style.flexWrap = 'nowrap';
+            selBtn.style.flex = '1 1 auto';
+            selBtn.style.minWidth = '0';
+
+            let prioBtn = dd.querySelector(':scope > button.tddt-dan-prio-btn');
+            if (!prioBtn) {
+              prioBtn = document.createElement('button');
+              prioBtn.type = 'button';
+              prioBtn.className = 'tddt-dan-prio-btn';
+              prioBtn.style.cssText = 'flex:0 0 auto;padding:4px 9px;font-size:12px;border-radius:4px;cursor:pointer;white-space:nowrap;border:1px solid var(--vien,rgba(168,139,250,.4));background:var(--nen-2,rgba(255,255,255,.06));color:var(--chu,#e8e3d9);transition:background .15s,border-color .15s;';
+              prioBtn.title = 'Sắp xếp danh sách dẫn dược: đưa loại tăng tỉ lệ thành công (cùng hệ ×0,9) và nâng phẩm (+10% Trung) lên đầu, đẩy khắc hệ xuống cuối';
+              prioBtn.onclick = (ev) => {
+                ev.stopPropagation();
+                danDuocPrioOn = !danDuocPrioOn;
+                try { localStorage.setItem(KEY_DAN_DUOC_PRIO, danDuocPrioOn ? '1' : '0'); } catch {}
+                updateBtnVisual(prioBtn);
+                applyCatalystListboxSort(danDuocPrioOn);
+                tt.ui?.toast?.(danDuocPrioOn ? 'Đã bật sắp xếp ưu tiên Dẫn dược (cùng hệ & tương sinh lên đầu).' : 'Đã tắt sắp xếp ưu tiên Dẫn dược.');
+              };
+              dd.append(prioBtn);
+            }
+            updateBtnVisual(prioBtn);
+          }
+          if (danDuocPrioOn) applyCatalystListboxSort(true);
+        };
+
+        const updateBtnVisual = (btn) => {
+          btn.textContent = danDuocPrioOn ? '✓ Ưu tiên' : 'Ưu tiên';
+          btn.style.background = danDuocPrioOn ? 'rgba(139,92,246,.32)' : 'var(--nen-2,rgba(255,255,255,.06))';
+          btn.style.borderColor = danDuocPrioOn ? 'rgba(167,139,250,.9)' : 'var(--vien,rgba(168,139,250,.35))';
+          btn.style.color = danDuocPrioOn ? '#f5f3ff' : 'var(--chu,#e8e3d9)';
+        };
+
+        let rafId = 0;
+        const scheduleSync = () => {
+          if (rafId) return;
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            try { syncCatalystButton(); } catch {}
+          });
+        };
+        const obs = new MutationObserver(scheduleSync);
+        obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded'] });
+        window.__tddtCatalystPrioObs = obs;
+        scheduleSync();
+      }
+
+      installCatalystPriorityHelper();
+      installQuickDepositHelper(tt);
+      installMagicCraftStockHelper(tt);
   },
 });

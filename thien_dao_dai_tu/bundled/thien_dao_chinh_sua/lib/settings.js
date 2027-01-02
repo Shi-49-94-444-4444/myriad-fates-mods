@@ -40,6 +40,10 @@ export function createDefaultSettings() {
     noDrugResist: false,
     zeroYearTravel: false,
     fullFog: false,
+    // 5. Kho Thông Minh & Túi Đồ Ma Pháp
+    quickDepositBtn: true,
+    magicCraftFromStorage: false,
+    noSellFromStorage: true,
   };
 }
 
@@ -105,8 +109,8 @@ export function captureBaseBalance(tt) {
   const travel = c['balance/travel'] || {};
 
   runtime.baseBal = {
-    SUC_CHUA_GOC: Number(cult.SUC_CHUA_GOC) || 40,
-    KHO_SUC_CHUA: Number(cult.KHO_SUC_CHUA) || 50,
+    SUC_CHUA_GOC: Number(cult.SUC_CHUA_GOC ?? cult.BAG_BASE) || 40,
+    KHO_SUC_CHUA: Number(cult.STORAGE_CAPACITY ?? cult.KHO_SUC_CHUA) || 50,
     FAMILIAR_BAG_MAX: Number(fam.FAMILIAR_BAG_MAX) || 25,
     FAMILIAR_BAG_UPGRADES: Array.isArray(fam.FAMILIAR_BAG_UPGRADES) ? deepClone(fam.FAMILIAR_BAG_UPGRADES) : [{ add: 5 }, { add: 5 }, { add: 5 }],
     TRAVEL_MIN_YEARS: Number(travel.TRAVEL_MIN_YEARS) || 0.02,
@@ -145,9 +149,10 @@ export function applyLiveBalance(tt, cfg) {
   const tm = Math.max(1, Number(runtime.cfg.travelMult) || 1);
   set('travel.TRAVEL_MIN_YEARS', runtime.cfg.zeroYearTravel ? 0 : Math.max(0.001, Number((base.TRAVEL_MIN_YEARS / tm).toFixed(4))));
 
-  // 2. Kho Động phủ & Ngự Linh Đại
+  // 2. Kho Động phủ & Ngự Linh Đại (0.3.7d dùng khóa chuẩn cultivation.STORAGE_CAPACITY)
   const cm = Math.max(1, Number(runtime.cfg.caveStorageMult) || 1);
-  set('cultivation.KHO_SUC_CHUA', Math.round(base.KHO_SUC_CHUA * cm));
+  const nextCaveBase = Math.round(base.KHO_SUC_CHUA * cm);
+  set('cultivation.STORAGE_CAPACITY', nextCaveBase);
 
   const fm = Math.max(1, Number(runtime.cfg.familiarBagMult) || 1);
   set('familiar.FAMILIAR_BAG_MAX', Math.round(base.FAMILIAR_BAG_MAX * fm));
@@ -228,18 +233,48 @@ export function computeBagParts(nv, content, cfg) {
   };
 }
 
-export function getCaveStorageUsage(run) {
+function calcSingleCaveCap(dp, mult) {
+  const base = Math.round((runtime.baseBal?.KHO_SUC_CHUA ?? 50) * (mult || 1));
+  const upg = Math.max(0, Math.min(7, Math.floor(Number(dp?.storageLevel) || 0))) * 10;
+  const extra = Math.max(0, Math.floor(Number(dp?.extraStorageSlots) || 0));
+  const bonus = dp?.__tddtPortable ? Math.max(0, Math.floor(Number(dp.__tddtBonusSlots) || 0)) : 0;
+  return base + upg + extra + bonus;
+}
+
+export function getCaveStorageUsage(run, meta = null) {
+  const mult = runtime.cfg.caveStorageMult || 1;
+  const baseCap = Math.round((runtime.baseBal?.KHO_SUC_CHUA ?? 50) * mult);
   let maxUsed = 0;
-  let caveCount = 0;
+  let mapCaveCount = 0;
+  let maxMapCap = baseCap;
+  const caves = [];
+
   for (const nc of Object.values(run?.noiChon || {})) {
     if (nc?.chuNhan === 'nguoi_choi' && nc.dongPhu) {
-      caveCount++;
+      mapCaveCount++;
       const used = Object.entries(nc.dongPhu.kho || {}).filter(([, c]) => c > 0).length;
+      const cap = calcSingleCaveCap(nc.dongPhu, mult);
+      caves.push({ dp: nc.dongPhu, used, cap, isPortable: false });
       if (used > maxUsed) maxUsed = used;
+      if (cap > maxMapCap) maxMapCap = cap;
     }
   }
-  const cap = Math.round((runtime.baseBal?.KHO_SUC_CHUA ?? 50) * (runtime.cfg.caveStorageMult || 1));
-  return { maxUsed, caveCount, cap };
+
+  let hasPortable = false;
+  let portableUsed = 0;
+  let portableCap = baseCap;
+  const pCave = meta?.shiLuanHoiCave?.founded ? meta.shiLuanHoiCave.portableCave : null;
+  if (pCave && typeof pCave === 'object') {
+    hasPortable = true;
+    portableUsed = Object.entries(pCave.kho || {}).filter(([, c]) => c > 0).length;
+    portableCap = calcSingleCaveCap(pCave, mult);
+    caves.push({ dp: pCave, used: portableUsed, cap: portableCap, isPortable: true });
+    if (portableUsed > maxUsed) maxUsed = portableUsed;
+  }
+
+  const caveCount = mapCaveCount + (hasPortable ? 1 : 0);
+  const cap = hasPortable && mapCaveCount === 0 ? portableCap : Math.max(maxMapCap, portableCap);
+  return { maxUsed, caveCount, mapCaveCount, hasPortable, portableUsed, portableCap, cap, baseCap, caves };
 }
 
 export function getFamiliarBagUsage(run) {
@@ -258,7 +293,7 @@ export function getFamiliarBagUsage(run) {
  * Kiểm tra xem có được phép chỉnh bội số kho `field` sang `nextMult` hay không.
  * Trả về chuỗi lý do chặn nếu sức chứa mới nhỏ hơn số ô đang chứa đồ thực tế!
  */
-export function checkStorageLockReason(run, content, field, nextMult) {
+export function checkStorageLockReason(run, content, field, nextMult, meta = null) {
   if (!run?.nhanVat) return '';
   const curVal = runtime.cfg[field] || 1;
   if (nextMult >= curVal) return '';
@@ -271,10 +306,13 @@ export function checkStorageLockReason(run, content, field, nextMult) {
       return `Đang chứa ${parts.used} ô trong túi, hạ xuống x${nextMult} chỉ còn ${parts.total} ô — cần cất hoặc bán bớt ít nhất ${diff} món trước.`;
     }
   } else if (field === 'caveStorageMult') {
-    const cave = getCaveStorageUsage(run);
-    const nextCap = Math.round((runtime.baseBal?.KHO_SUC_CHUA ?? 50) * nextMult);
-    if (nextCap < cave.maxUsed) {
-      return `Kho động phủ đang chứa ${cave.maxUsed} ô, hạ xuống x${nextMult} chỉ còn ${nextCap} ô — cần lấy bớt ${cave.maxUsed - nextCap} món trước.`;
+    const cave = getCaveStorageUsage(run, meta);
+    for (const entry of cave.caves) {
+      const nextCap = calcSingleCaveCap(entry.dp, nextMult);
+      if (nextCap < entry.used) {
+        const label = entry.isPortable ? 'Kho Động Phủ Luân Hồi' : 'Kho động phủ';
+        return `${label} đang chứa ${entry.used} ô, hạ xuống x${nextMult} chỉ còn ${nextCap} ô — cần lấy bớt ${entry.used - nextCap} món trước.`;
+      }
     }
   } else if (field === 'familiarBagMult') {
     const fam = getFamiliarBagUsage(run);

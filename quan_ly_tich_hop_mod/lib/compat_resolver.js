@@ -19,13 +19,18 @@ export const DEFAULT_QLTH_PREFS = Object.freeze({
   stabilizeDocHanh: true,
   enablePrestigeBadges: true,
   animatePrestigeBadges: true,
+  httCompat037e: true,
+  pinnedBadgeIds: [],
 });
 
 export function loadQlthPrefs() {
   try {
-    if (typeof localStorage === 'undefined') return { ...DEFAULT_QLTH_PREFS };
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_QLTH_PREFS, pinnedBadgeIds: [] };
     const raw = JSON.parse(localStorage.getItem(KEY_QLTH_PREFS) || 'null');
     const merged = raw && typeof raw === 'object' ? { ...DEFAULT_QLTH_PREFS, ...raw } : { ...DEFAULT_QLTH_PREFS };
+    merged.pinnedBadgeIds = Array.isArray(merged.pinnedBadgeIds)
+      ? merged.pinnedBadgeIds.filter((x) => typeof x === 'string' && x).slice(0, 2)
+      : [];
     for (const key of [
       'disableQcbhCharUi',
       'compactOnePageStats',
@@ -39,7 +44,7 @@ export function loadQlthPrefs() {
     ]) merged[key] = false;
     return merged;
   } catch {
-    return { ...DEFAULT_QLTH_PREFS };
+    return { ...DEFAULT_QLTH_PREFS, pinnedBadgeIds: [] };
   }
 }
 
@@ -63,6 +68,7 @@ export function syncQlthPrefsFromModOptions(modOptions) {
     ['compact_one_page_stats', 'compactOnePageStats', 'boolean'],
     ['enable_prestige_badges', 'enablePrestigeBadges', 'boolean'],
     ['animate_prestige_badges', 'animatePrestigeBadges', 'boolean'],
+    ['htt_compat_037e', 'httCompat037e', 'boolean'],
     ['fix_qcbh_avatar', 'fixQcbhAvatar', 'boolean'],
     ['block_qcbh_portraits', 'blockQcbhPortraits', 'boolean'],
     ['disable_qcbh_blur', 'disableQcbhBlur', 'boolean'],
@@ -126,7 +132,12 @@ export function writeGameModsOrder(nextOrder) {
 export function classifyModOrderTier(mod) {
   const id = String(mod?.id || '').trim();
   const hay = `${id} ${mod?.name || ''}`;
-  if (id === 'quan_ly_tich_hop_mod' || /quan.?ly.?tich.?hop/i.test(hay)) return 100;
+  if (id === 'quan_ly_tich_hop_mod' || /quan.?ly.?tich.?hop/i.test(hay)) {
+    // Khi bật lớp phủ tạm thời cho Hồng Trần Tiên 7.11.17 trên 0.3.7e, QLTH cần đứng TRÊN Hồng Trần Tiên (tier 68 < 70) để đón đầu boot()
+    const gv = String(globalThis?.tuTien?.gameVersion || '');
+    if (loadQlthPrefs().httCompat037e && (!gv || gv === '0.3.7e')) return 68;
+    return 100;
+  }
   if (id === 'thien_dao_dai_tu' || /thien.?dao.?dai.?tu/i.test(hay)) return 90;
   if (id === 'chan_dung' || /guigu|quy.?coc|chan.?dung.?tao.?hinh/i.test(hay)) return 10;
   if (/hoa.?do.?giam/i.test(hay)) return 20;

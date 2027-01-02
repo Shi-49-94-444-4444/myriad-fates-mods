@@ -1121,8 +1121,10 @@ function mountMain(el, tt, opts = {}) {
   let cancelRouteScan = null;
   let cancelBagScan = null;
   let scanState = { scanning: false, pct: 0 };
-  let bagState = { loaded: false, items: [] };
+  let bagState = { loaded: false, scanning: false, partial: false, pct: 0, items: [] };
   let summaryNoteEl = null;
+  let bagStatusEl = null;
+  let bagContainerEl = null;
 
   const stopRouteScanOnly = () => {
     try { cancelRouteScan?.(); } catch {}
@@ -1186,18 +1188,20 @@ function mountMain(el, tt, opts = {}) {
         ? `Tuyến buôn (${activeRoutes.length}/${allPoolRoutes.length})`
         : `Tuyến buôn (${activeRoutes.length})`;
 
-    const bagTabTitle = bagState.loaded
-      ? (sharedUi.onlyUnlocked
-          ? (() => {
-              const openBagCount = bagState.items.filter((b) =>
-                sharedUi.includeTribes
-                  ? (b.tribeCityReachable || b.openTribeSlot || b.bestCityReachable || b.openCitySlot)
-                  : (b.bestCityReachable || b.openCitySlot),
-              ).length;
-              return openBagCount !== bagState.items.length ? `Túi đồ (${openBagCount}/${bagState.items.length})` : `Túi đồ (${bagState.items.length})`;
-            })()
-          : `Túi đồ (${bagState.items.length})`)
-      : 'Túi đồ';
+    const bagTabTitle = bagState.scanning && !bagState.loaded
+      ? `Túi đồ (${bagState.pct || 0}%)`
+      : bagState.loaded
+        ? (sharedUi.onlyUnlocked
+            ? (() => {
+                const openBagCount = bagState.items.filter((b) =>
+                  sharedUi.includeTribes
+                    ? (b.tribeCityReachable || b.openTribeSlot || b.bestCityReachable || b.openCitySlot)
+                    : (b.bestCityReachable || b.openCitySlot),
+                ).length;
+                return openBagCount !== bagState.items.length ? `Túi đồ (${openBagCount}/${bagState.items.length})` : `Túi đồ (${bagState.items.length})`;
+              })()
+            : `Túi đồ (${bagState.items.length})`)
+        : 'Túi đồ';
 
     const extraMarketTabs = (typeof window !== 'undefined' && Array.isArray(window.__tddtThuongHoiExtraTabs))
       ? window.__tddtThuongHoiExtraTabs
@@ -1217,35 +1221,51 @@ function mountMain(el, tt, opts = {}) {
         id: 'bag',
         title: bagTabTitle,
         mount: (b) => {
+          bagContainerEl = b;
           if (!bagState.loaded) {
-            const statusEl = makeMutedNote('Đang kiểm giá tại các thành lớn...');
+            const statusEl = makeMutedNote(bagState.scanning ? `Đang quét túi đồ tại các thành lớn (${bagState.pct || 0}%)...` : 'Đang quét túi đồ tại các thành lớn...');
+            bagStatusEl = statusEl;
             b.append(statusEl);
-            cancelBagScan = startBagScan(
-              tt,
-              (items) => {
-                cancelBagScan = null;
-                bagState = { loaded: true, partial: false, items };
-                if (b.isConnected) {
-                  b.replaceChildren();
-                  renderBag(b, tt, { ...data, bagOpportunities: items }, sharedUi);
-                } else if (sharedUi.activeTab === 'bag') {
-                  render();
-                }
-              },
-              (pct) => {
-                if (statusEl.isConnected) statusEl.textContent = `Đang kiểm giá tại các thành lớn (${pct}%)...`;
-              },
-              (partialItems) => {
-                if (!bagState.loaded && partialItems?.length && b.isConnected) {
-                  bagState = { loaded: true, partial: true, items: partialItems };
-                  b.replaceChildren();
-                  renderBag(b, tt, { ...data, bagOpportunities: partialItems }, sharedUi);
-                }
-              },
-            );
+            if (!bagState.scanning) {
+              bagState = { ...bagState, scanning: true, pct: 0 };
+              cancelBagScan = startBagScan(
+                tt,
+                (items) => {
+                  cancelBagScan = null;
+                  bagState = { loaded: true, scanning: false, partial: false, pct: 100, items };
+                  if (sharedUi.activeTab === 'bag') {
+                    render();
+                  } else if (bagContainerEl && bagContainerEl.isConnected) {
+                    bagContainerEl.replaceChildren();
+                    renderBag(bagContainerEl, tt, { ...data, bagOpportunities: items }, sharedUi);
+                  }
+                },
+                (pct) => {
+                  bagState.pct = pct;
+                  if (bagStatusEl && bagStatusEl.isConnected) {
+                    bagStatusEl.textContent = `Đang quét túi đồ tại các thành lớn (${pct}%)...`;
+                  }
+                },
+                (partialItems, pct) => {
+                  bagState = { loaded: true, scanning: true, partial: true, pct: pct || 15, items: partialItems || [] };
+                  if (bagContainerEl && bagContainerEl.isConnected) {
+                    bagContainerEl.replaceChildren();
+                    const bar = makeMutedNote(`Đang quét tiếp phần còn lại trong túi (${bagState.pct}%)...`);
+                    bagStatusEl = bar;
+                    bagContainerEl.append(bar);
+                    renderBag(bagContainerEl, tt, { ...data, bagOpportunities: bagState.items }, sharedUi);
+                  }
+                },
+              );
+            }
             return;
           }
-          renderBag(b, tt, data, sharedUi);
+          if (bagState.scanning && bagState.partial) {
+            const bar = makeMutedNote(`Đang quét tiếp phần còn lại trong túi (${bagState.pct || 0}%)...`);
+            bagStatusEl = bar;
+            b.append(bar);
+          }
+          renderBag(b, tt, { ...data, bagOpportunities: bagState.items }, sharedUi);
         },
       },
       ...extraMarketTabs,

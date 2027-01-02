@@ -12,21 +12,39 @@ export const KIND_LABELS = {
   bao_vat: 'Bảo vật / Kỳ vật',
   cong_phap: 'Công pháp / Tâm pháp',
   phap_khi: 'Pháp khí',
+  phap_bao: 'Pháp bảo',
   dan_duoc: 'Đan dược',
   phu_luc: 'Phù lục',
   don_phuong: 'Bí phương',
+  bi_phuong: 'Bí phương',
   di_hoa: 'Dị Hỏa',
   trung_thu: 'Trứng thú',
-  khoi_loi: 'Bộ phận khôi lỗi',
+  khoi_loi: 'Khôi lỗi',
+  puppet_part: 'Bộ phận khôi lỗi',
   tran_ban: 'Trận bàn',
+  tran_van: 'Trận văn',
+  lenh_bai: 'Lệnh bài',
   dung_cu: 'Dụng cụ',
   tru_vat: 'Túi / Nhẫn trữ vật',
   phuong_tien: 'Phương tiện',
   linh_duoc: 'Linh dược',
   nguyen_lieu: 'Nguyên liệu',
   yeu_tai: 'Yêu tài',
+  yeu_dan: 'Yêu đan',
   dac_san: 'Hàng buôn',
+  hang_buon: 'Hàng buôn',
+  tien_ich: 'Tiện ích',
+  manh_kinh_mach: 'Mảnh kinh mạch',
+  khac: 'Khác',
 };
+
+export function formatKindLabel(id) {
+  if (!id) return 'Khác';
+  if (KIND_LABELS[id]) return KIND_LABELS[id];
+  const clean = String(id).trim();
+  if (!clean || /^[a-z0-9_]+$/.test(clean)) return 'Khác';
+  return clean;
+}
 
 function loadDiscoveredSet() {
   try {
@@ -321,11 +339,7 @@ export function resolveDoGiamItemSource(tt, it) {
   const auctionSet = new Set();
   const lines = [];
 
-  if (WIKI_CODEX.relicSources[it.id]) {
-    lines.push(WIKI_CODEX.relicSources[it.id]);
-  }
-
-  // 1. Đọc chính xác danh sách Tiệm & Đấu giá từ engine `core/world/lookup.generalShops` + chỉ mục nội dung
+  // 1. Ưu tiên tuyệt đối dữ liệu runtime từ engine `core/world/lookup` & `tt.content` (WIKI_CODEX chỉ làm fallback cuối)
   if (lookup?.generalShops && ctx) {
     try {
       const gs = lookup.generalShops(ctx, it);
@@ -395,16 +409,21 @@ export function resolveDoGiamItemSource(tt, it) {
     else if (mobs.length) lines.push(`Rơi từ yêu thú: ${fmtNameList(mobs, 3)}.`);
   }
 
-  // 7. Bổ sung công thức luyện chế
+  // 7. Bổ sung công thức luyện chế (ưu tiên dữ liệu runtime trước, fallback WIKI_CODEX)
   let hasRecipe = lines.some((l) => /Luyện từ|Luyện chế/i.test(l));
   if (!hasRecipe) {
-    if (WIKI_CODEX.recipeByOut[it.ten]) {
-      lines.push(WIKI_CODEX.recipeByOut[it.ten]);
-      hasRecipe = true;
-    } else if (idx?.recipesByItem.has(it.id)) {
+    if (idx?.recipesByItem.has(it.id)) {
       lines.push(`Luyện từ ${idx.recipesByItem.get(it.id)}.`);
       hasRecipe = true;
+    } else if (WIKI_CODEX.recipeByOut[it.ten]) {
+      lines.push(WIKI_CODEX.recipeByOut[it.ten]);
+      hasRecipe = true;
     }
+  }
+
+  // 7b. Fallback từ WIKI_CODEX chỉ khi dữ liệu runtime của game không tìm thấy nguồn nào
+  if (!lines.length && WIKI_CODEX.relicSources[it.id]) {
+    lines.push(WIKI_CODEX.relicSources[it.id]);
   }
 
   // 8. Kiểm tra đổi cống hiến tông môn (`sectLine`)
@@ -494,7 +513,7 @@ export function getDoGiamMeta(tt) {
   }
 
   const kinds = [...kindCounts.entries()]
-    .map(([id, count]) => ({ id, label: KIND_LABELS[id] || id, count }))
+    .map(([id, count]) => ({ id, label: formatKindLabel(id), count }))
     .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
 
   // Kiểm tra xem có mod cảnh giới ngoài (như Hồng Trần Tiên) đang cài nhưng bị dừng vì lệch bản game không
@@ -644,7 +663,7 @@ export function buildDoGiamEntries(
     const ten = it.ten || it.id;
     const source = buildQuickSearchHint(it);
     const realmName = realms[cg]?.ten || realmNameOf(tt, cg);
-    const loaiLabel = KIND_LABELS[it.loai] || it.loai || 'Khác';
+    const loaiLabel = formatKindLabel(it.loai);
     if (
       q &&
       !ten.toLowerCase().includes(q) &&

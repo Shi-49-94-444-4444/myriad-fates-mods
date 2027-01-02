@@ -1,9 +1,11 @@
 const __subModQueue = [];
-// Khắc Ấn Linh Vận — Khắc dòng bị động Linh Ấn / Đạo Vận / Thái Cổ Ấn lên công pháp & pháp khí mới nhận
+// Khắc Ấn Linh Vận — 36 dòng 5 bậc (Linh Ấn · Huyền Văn · Đạo Vận · Thái Cổ Ấn · Hỗn Độn Ấn)
+// Hỗ trợ Công pháp, Pháp khí, Phương tiện / Tọa kỵ & Túi / Nhẫn trữ vật.
 import {
   MOD_ID,
   TIERS,
   AFFIXES,
+  resolveAffixKind,
   rollAffix,
   buildVariantPatch,
   detectVariantMeta,
@@ -15,7 +17,6 @@ const KEY_OPTS_SNAP = `mod:${MOD_ID}:opts_snap`;
 const LOOT_SOURCES = new Set(['loot', 'encounter', 'other', 'harvest']);
 const CRAFT_SOURCES = new Set(['craft']);
 const SHOP_SOURCES = new Set(['shop', 'auction']);
-const ALLOWED_KINDS = new Set(['cong_phap', 'phap_khi']);
 const MAX_SAFE_VARIANTS = 1850;
 
 function readOptionsFromMod(opts) {
@@ -25,6 +26,8 @@ function readOptionsFromMod(opts) {
     applyLoot: opts?.ap_dung_roi !== false,
     applyCraft: opts?.ap_dung_luyen !== false,
     applyShop: !!opts?.ap_dung_mua,
+    applyMount: opts?.ap_dung_toa_ky !== false,
+    applyBag: opts?.ap_dung_tru_vat !== false,
   };
 }
 
@@ -64,6 +67,13 @@ function shouldApplySource(source, cfg) {
   return false;
 }
 
+function isKindEnabled(kind, cfg) {
+  if (kind === 'gear') return true;
+  if (kind === 'mount') return cfg.applyMount !== false;
+  if (kind === 'bag') return cfg.applyBag !== false;
+  return false;
+}
+
 let liveCfg = readOptionsFromMod({});
 let activeModId = MOD_ID;
 const isOwnVariantMod = (m) => m === MOD_ID || m === activeModId || m === 'thien_dao_dai_tu';
@@ -74,7 +84,7 @@ __subModQueue.push({
     if (mod?.id) activeModId = mod.id;
     liveCfg = loadLiveConfig(mod.options);
 
-    // 1. Móc nhận vật phẩm: khắc Linh Vận lên công pháp / pháp khí mới nhận
+    // 1. Móc nhận vật phẩm: khắc Linh Vận lên Công pháp, Pháp khí, Phương tiện & Túi trữ vật mới nhận
     mod.addItemGainHook((ctx, { id, count, source }, h) => {
       if (!shouldApplySource(source, liveCfg)) return;
       if (!id || count <= 0) return;
@@ -83,7 +93,9 @@ __subModQueue.push({
       if (ctx.run?.itemVariants?.[id]) return;
 
       const baseItem = tt.content?.items?.get?.(id);
-      if (!baseItem || !ALLOWED_KINDS.has(baseItem.loai)) return;
+      const kind = resolveAffixKind(baseItem);
+      if (!kind || !isKindEnabled(kind, liveCfg)) return;
+
       // Giữ nguyên các Dị Bảo Nghịch Thiên (pham_cap 8) để không làm đổi bản sắc bảo vật độc nhất
       if (baseItem.pham_cap === 8) return;
 
@@ -99,7 +111,7 @@ __subModQueue.push({
 
       for (let i = 0; i < count; i++) {
         if (ownedCount + created < MAX_SAFE_VARIANTS && h.random() < chance) {
-          const affix = rollAffix(h.random);
+          const affix = rollAffix(h.random, kind);
           const patch = buildVariantPatch(baseItem, affix);
           try {
             const newId = h.addItemVariant(id, patch);
@@ -117,7 +129,6 @@ __subModQueue.push({
     });
 
     // 2. Dọn biến thể đã bán / bỏ không còn tồn tại trong túi, kho, trang bị hay kinh mạch
-    // Tối ưu hiệu năng: chỉ quét tối đa 1 lần mỗi 5 năm và bỏ qua ngay O(1) nếu còn trong túi đồ (tránh lag 2-3s mỗi lần di chuyển!)
     let lastCleanupYear = -Infinity;
     mod.addTickHook((ctx, _years, h) => {
       const variants = ctx.run?.itemVariants;
@@ -140,7 +151,6 @@ __subModQueue.push({
     });
 
     // 3. Đổi màu viền ô vật phẩm trong túi & trên lưới kinh mạch theo bậc Linh Vận
-    // Luôn trả {} hoặc { color } (không trả lại value.pham) để tránh validator itemTile (1–8) chặn phẩm > 8 của mod mở rộng
     mod.modify('itemTile', ({ item }) => {
       try {
         const meta = detectVariantMeta(item);
@@ -197,7 +207,7 @@ __subModQueue.push({
 
 function countOwnedByTier(tt) {
   const run = tt.state?.()?.run;
-  const counts = { linh: 0, dao: 0, thai_co: 0, total: 0 };
+  const counts = { linh: 0, huyen: 0, dao: 0, thai_co: 0, hon_don: 0, total: 0 };
   if (!run?.itemVariants) return counts;
   const tui = run.nhanVat?.tuiDo || {};
   for (const [vid, rec] of Object.entries(run.itemVariants)) {
@@ -207,12 +217,19 @@ function countOwnedByTier(tt) {
     if (!meta) continue;
     const qty = Number(tui[vid]) || 0;
     if (qty > 0) {
-      counts[meta.tier.id] += qty;
+      counts[meta.tier.id] = (counts[meta.tier.id] || 0) + qty;
       counts.total += qty;
     }
   }
   return counts;
 }
+
+const KIND_LABELS = {
+  all: 'Tất cả',
+  gear: 'Công pháp & Pháp khí',
+  mount: 'Phương tiện',
+  bag: 'Trữ vật',
+};
 
 function mountPanel(el, tt) {
   const kit = tt.ui.kit;
@@ -220,11 +237,13 @@ function mountPanel(el, tt) {
   root.className = 'kalv-root';
   el.append(root);
 
+  let activeKindFilter = 'all';
+
   const draw = () => {
     root.replaceChildren();
     const counts = countOwnedByTier(tt);
 
-    // Thống kê hiện có trong túi & lưới
+    // Thống kê hiện có trong túi theo 5 bậc
     const stats = document.createElement('div');
     stats.className = 'kalv-stat-grid';
     for (const tier of Object.values(TIERS)) {
@@ -235,7 +254,7 @@ function mountPanel(el, tt) {
       num.textContent = String(counts[tier.id] || 0);
       const lbl = document.createElement('div');
       lbl.className = 'kalv-stat-label';
-      lbl.textContent = `${tier.label} trong túi`;
+      lbl.textContent = tier.label;
       box.append(num, lbl);
       stats.append(box);
     }
@@ -289,18 +308,57 @@ function mountPanel(el, tt) {
           draw();
         },
       }),
+      kit.toggle({
+        label: 'Khắc lên Phương tiện / Tọa kỵ (tốc độ, bỏ chạy, ô túi)',
+        checked: liveCfg.applyMount !== false,
+        onChange: (on) => {
+          liveCfg = { ...liveCfg, applyMount: on };
+          saveLiveConfig(liveCfg);
+          draw();
+        },
+      }),
+      kit.toggle({
+        label: 'Khắc lên Túi / Nhẫn trữ vật (tăng sức chứa ô túi)',
+        checked: liveCfg.applyBag !== false,
+        onChange: (on) => {
+          liveCfg = { ...liveCfg, applyBag: on };
+          saveLiveConfig(liveCfg);
+          draw();
+        },
+      }),
     );
     root.append(cfgCard);
 
-    // 12 dòng Linh Vận
+    // Kho 36 dòng Linh Vận (5 bậc) có lọc nhóm
     const codex = document.createElement('div');
     codex.className = 'kalv-card';
     codex.append(
-      kit.text({ text: '12 dòng Linh Vận', variant: 'heading' }),
+      kit.text({ text: `Kho ${AFFIXES.length} dòng Linh Vận · 5 bậc`, variant: 'heading' }),
     );
+
+    const filterBar = document.createElement('div');
+    filterBar.className = 'kalv-filter-bar';
+    for (const fk of ['all', 'gear', 'mount', 'bag']) {
+      const cnt = fk === 'all' ? AFFIXES.length : AFFIXES.filter((a) => a.kind === fk).length;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `kalv-filter-btn${activeKindFilter === fk ? ' is-active' : ''}`;
+      btn.textContent = `${KIND_LABELS[fk]} (${cnt})`;
+      btn.addEventListener('click', () => {
+        activeKindFilter = fk;
+        draw();
+      });
+      filterBar.append(btn);
+    }
+    codex.append(filterBar);
+
     const list = document.createElement('div');
     list.className = 'kalv-affix-list';
-    for (const a of AFFIXES) {
+    const filtered = activeKindFilter === 'all'
+      ? AFFIXES
+      : AFFIXES.filter((a) => a.kind === activeKindFilter);
+
+    for (const a of filtered) {
       const tier = TIERS[a.tier];
       const item = document.createElement('div');
       item.className = `kalv-affix-item tier-${tier.id}`;
@@ -311,7 +369,7 @@ function mountPanel(el, tt) {
       title.textContent = a.name;
       const badge = document.createElement('span');
       badge.className = `kalv-badge tier-${tier.id}`;
-      badge.textContent = `${tier.label} · Giá ×${tier.priceMult}`;
+      badge.textContent = `${tier.label} · ×${tier.priceMult}`;
       top.append(title, badge);
 
       const desc = document.createElement('div');

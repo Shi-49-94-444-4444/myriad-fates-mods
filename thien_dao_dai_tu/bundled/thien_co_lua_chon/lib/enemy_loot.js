@@ -18,11 +18,13 @@ const GRADE_COLORS = {
 const KIND_LABELS = {
   cong_phap: 'Công pháp',
   phap_khi: 'Pháp khí',
+  phap_bao: 'Pháp bảo',
   dan_duoc: 'Đan dược',
   phu_luc: 'Phù lục',
   nguyen_lieu: 'Nguyên liệu',
   linh_duoc: 'Linh dược',
   yeu_tai: 'Yêu tài',
+  yeu_dan: 'Yêu đan',
   don_phuong: 'Bí phương',
   trung_thu: 'Trứng linh thú',
   tru_vat: 'Trữ vật',
@@ -30,6 +32,13 @@ const KIND_LABELS = {
   dung_cu: 'Dụng cụ',
   tran_ban: 'Trận bàn',
   tran_van: 'Trận văn',
+  lenh_bai: 'Lệnh bài',
+  puppet_part: 'Bộ phận khôi lỗi',
+  khoi_loi: 'Khôi lỗi',
+  di_hoa: 'Dị hỏa',
+  dac_san: 'Hàng buôn',
+  tien_ich: 'Tiện ích',
+  khac: 'Khác',
 };
 
 const RISK_META = {

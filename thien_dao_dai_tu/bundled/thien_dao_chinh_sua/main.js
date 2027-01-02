@@ -684,8 +684,9 @@ function renderTabTienIch(box, tt) {
     wrap.append(c1);
 
     // 2. Sức chứa túi đồ & kho
+    const meta = tt.state?.()?.meta || null;
     const parts = computeBagParts(run.nhanVat, tt.content, cfg);
-    const cave = getCaveStorageUsage(run);
+    const cave = getCaveStorageUsage(run, meta);
     const fam = getFamiliarBagUsage(run);
 
     const c2 = document.createElement('div');
@@ -695,7 +696,14 @@ function renderTabTienIch(box, tt) {
       makeTdcsMuted(`Túi đang dùng ${parts.used} / ${parts.total} ô. Các mức thấp hơn số ô đang chứa đồ sẽ tự khóa để tránh mất đồ.`),
     );
 
-    const lockFn = (field) => (step) => checkStorageLockReason(run, tt.content, field, step);
+    const lockFn = (field) => (step) => checkStorageLockReason(run, tt.content, field, step, meta);
+    const caveUsageText = cave.hasPortable && cave.mapCaveCount > 0
+      ? `${cave.mapCaveCount} động phủ bản đồ + Động Phủ Luân Hồi · nhiều nhất ${cave.maxUsed} / ${cave.cap} ô`
+      : cave.hasPortable
+        ? `Động Phủ Luân Hồi: ${cave.portableUsed} / ${cave.portableCap} ô (nền ${cave.baseCap})`
+        : cave.mapCaveCount > 0
+          ? `${cave.mapCaveCount} động phủ · nhiều nhất ${cave.maxUsed} / ${cave.cap} ô`
+          : `Chưa có động phủ (dự kiến ${cave.baseCap} ô)`;
     c2.append(
       makeMultRow({
         label: 'Túi nhân vật',
@@ -717,7 +725,7 @@ function renderTabTienIch(box, tt) {
       }),
       makeMultRow({
         label: 'Kho Động phủ',
-        usageText: cave.caveCount ? `${cave.caveCount} động phủ · nhiều nhất ${cave.maxUsed} / ${cave.cap} ô` : `Chưa có động phủ (dự kiến ${cave.cap} ô)`,
+        usageText: caveUsageText,
         field: 'caveStorageMult',
         lockChecker: lockFn('caveStorageMult'),
       }),
@@ -729,6 +737,50 @@ function renderTabTienIch(box, tt) {
       }),
     );
     wrap.append(c2);
+
+    // 2b. Kho Thông Minh & Túi Đồ Ma Pháp
+    const cMagic = document.createElement('div');
+    cMagic.className = 'tdcs-card';
+    cMagic.append(
+      makeTdcsHeading('Kho Thông Minh & Túi Đồ Ma Pháp'),
+      kit.toggle({
+        label: 'Hiện nút "Cất nhanh NL" trong mọi Kho Động Phủ',
+        checked: cfg.quickDepositBtn !== false,
+        onChange: (on) => {
+          const next = { ...runtime.cfg, quickDepositBtn: on };
+          applyLiveBalance(tt, next);
+          persistSettings(tt, next, scope);
+          tt.ui.toast(on ? 'Đã bật nút Cất nhanh nguyên liệu trong Kho' : 'Đã tắt nút Cất nhanh trong Kho');
+          draw();
+        },
+      }),
+      makeTdcsMuted('Thêm nút 1-click cất toàn bộ nguyên liệu, linh dược, yêu tài, yêu đan, trận văn, bộ phận khôi lỗi vào kho (tự né đồ khóa & đồ đang đeo).'),
+      kit.toggle({
+        label: 'Túi Đồ Ma Pháp — Chế đồ từ xa lấy nguyên liệu từ Kho',
+        checked: !!cfg.magicCraftFromStorage,
+        onChange: (on) => {
+          const next = { ...runtime.cfg, magicCraftFromStorage: on };
+          applyLiveBalance(tt, next);
+          persistSettings(tt, next, scope);
+          tt.ui.toast(on ? 'Đã bật Túi Đồ Ma Pháp (chế đồ lấy nguyên liệu từ mọi Kho Động Phủ)' : 'Đã tắt Túi Đồ Ma Pháp');
+          draw();
+        },
+      }),
+      makeTdcsMuted('Khi Luyện đan / phù / trận / bảo, game tự dùng đồ trong túi trước, thiếu mới rút chính xác từ Động Phủ Luân Hồi & động phủ bản đồ (không đụng Kho Tông Môn).'),
+      kit.toggle({
+        label: 'Không bán đồ trong kho (chống xung đột Bán nhanh / Thương hội)',
+        checked: cfg.noSellFromStorage !== false,
+        onChange: (on) => {
+          const next = { ...runtime.cfg, noSellFromStorage: on };
+          applyLiveBalance(tt, next);
+          persistSettings(tt, next, scope);
+          tt.ui.toast(on ? 'Đã bật bảo vệ: Bán nhanh & Thương hội không đụng đồ trong kho' : 'Đã tắt bảo vệ: Dọn kho 1-Click có thể bán cả đồ trong kho');
+          draw();
+        },
+      }),
+      makeTdcsMuted('Mặc định BẬT để bảo vệ toàn bộ vật phẩm đã cất trong các kho động phủ. Chỉ tắt nếu bạn muốn Dọn Kho 1-Click (Gian Thương) dọn cả đồ trong kho.'),
+    );
+    wrap.append(cMagic);
 
     // 3. Hàng bán & vốn thu mua tại tiệm
     const cShop = document.createElement('div');

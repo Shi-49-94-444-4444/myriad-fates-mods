@@ -623,3 +623,236 @@
   line-height: 1.5;
   white-space: pre-line;
 }
+
+/* =========================================================================
+   ẢNH BÌA ĐỘNG PHỦ LUÂN HỒI (Thích ứng cả Dark Mode & Light Mode)
+   ========================================================================= */
+html.tddt-portable-cave-open .ui-modal-header.co-tranh,
+html.tddt-portable-cave-open .ui-modal-header[style*="url("] {
+  background-image:
+    linear-gradient(180deg, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.72) 0%, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.84) 100%),
+    var(--tddt-portable-banner) !important;
+  background-size: cover !important;
+  background-position: center center !important;
+}
+html.tddt-portable-cave-open [style*="dong_phu.webp"] {
+  background-image:
+    linear-gradient(180deg, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.68) 0%, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.76) 48%, rgba(var(--ui-paper-rgb, 247, 241, 225), 0.82) 100%),
+    var(--tddt-portable-banner) !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-position: center center !important;
+}
+
+/* Hộp thoại Khai mở Động Phủ Luân Hồi — tranh thủy mặc phủ toàn khung (~70% màn hình) + 1 nút lớn canh đều chính giữa */
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) {
+  width: min(70vw, 1400px) !important;
+  max-width: 92vw !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 90vh !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: #14121a !important;
+  position: relative !important;
+}
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) > header,
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) .ui-modal-header {
+  position: absolute !important;
+  top: 10px !important;
+  right: 12px !important;
+  left: auto !important;
+  width: auto !important;
+  z-index: 10 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+}
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) .ui-modal-header h1,
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) .ui-modal-header [data-ui="title"] {
+  display: none !important;
+}
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) .ui-modal-header button {
+  background: rgba(18, 16, 26, 0.72) !important;
+  color: #f4efe6 !important;
+  border: 1px solid rgba(255, 245, 224, 0.35) !important;
+  backdrop-filter: blur(4px);
+}
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) .ui-modal-body,
+.ui-modal.mod-kit-modal:has(.tddt-khaimo-fullbleed) > div:not(header) {
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+
+.tddt-khaimo-fullbleed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 85vh;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.tddt-khaimo-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+.tddt-khaimo-cta-wrap {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 42px 28px 32px;
+  background: linear-gradient(180deg, transparent 0%, rgba(16, 14, 22, 0.62) 65%, rgba(16, 14, 22, 0.84) 100%);
+}
+.tddt-khaimo-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: min(520px, 76%);
+  padding: 15px 40px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(246, 214, 134, 0.88);
+  background: linear-gradient(135deg, rgba(28, 18, 46, 0.92) 0%, rgba(62, 28, 102, 0.94) 50%, rgba(28, 18, 46, 0.92) 100%);
+  color: #fff8e6;
+  font-size: calc(16px * var(--co-chu, 1));
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.88), 0 0 12px rgba(246, 214, 134, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.38),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 6px 24px rgba(0, 0, 0, 0.62),
+    0 0 18px rgba(139, 92, 246, 0.48);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, filter 0.16s ease;
+}
+.tddt-khaimo-cta:hover {
+  transform: translateY(-2px);
+  border-color: #fde68a;
+  filter: brightness(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.55),
+    0 8px 28px rgba(0, 0, 0, 0.7),
+    0 0 26px rgba(168, 85, 247, 0.75),
+    0 0 14px rgba(250, 204, 21, 0.5);
+}
+.tddt-khaimo-cta:active {
+  transform: translateY(0px) scale(0.99);
+}
+
+/* =========================================================================
+   SỔ LUÂN HỒI (Banner thủy mặc + 4 KPI + Biểu đồ SVG — chuẩn Light & Dark)
+   ========================================================================= */
+.tddt-art-banner {
+  position: relative;
+  min-height: 116px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--vien-muc, var(--ui-line, rgba(43, 43, 43, 0.26)));
+  display: flex;
+  align-items: flex-end;
+  background-color: var(--ui-surface, #282a36);
+  background-image:
+    linear-gradient(180deg, rgba(16, 14, 24, 0.1) 0%, rgba(16, 14, 24, 0.78) 100%),
+    var(--tddt-banner-img, none);
+  background-size: cover;
+  background-position: center 42%;
+}
+.tddt-art-banner-body {
+  position: relative;
+  z-index: 2;
+  padding: 12px 14px;
+  width: 100%;
+}
+.tddt-art-banner-title {
+  font-size: calc(15.5px * var(--co-chu, 1));
+  font-weight: 700;
+  color: #fffdf7;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
+}
+.tddt-art-banner-sub {
+  font-size: calc(12px * var(--co-chu, 1));
+  color: rgba(248, 245, 236, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  margin-top: 2px;
+}
+.tddt-slh-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.tddt-slh-kpi {
+  padding: 9px 11px;
+  border-radius: 4px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
+  background: var(--ui-surface, rgba(255, 252, 244, 0.76));
+}
+.tddt-slh-kpi-lbl {
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #5f584c);
+}
+.tddt-slh-kpi-val {
+  font-size: calc(15px * var(--co-chu, 1));
+  font-weight: 700;
+  color: var(--ui-ink, #2b2b2b);
+  margin: 2px 0;
+}
+.tddt-slh-kpi-sub {
+  font-size: calc(11.5px * var(--co-chu, 1));
+  color: var(--ui-ink-soft, #5f584c);
+}
+.tddt-slh-chart-wrap {
+  width: 100%;
+  overflow: hidden;
+  color: var(--ui-ink, #2b2b2b);
+}
+.tddt-slh-chart {
+  display: block;
+  width: 100%;
+  height: 132px;
+}
+
+/* =========================================================================
+   TÚI ĐỒ MA PHÁP — DẢI TRẠNG THÁI & CHIP "+Kho: N" TRONG BẢNG LUYỆN CHẾ
+   ========================================================================= */
+.tddt-magic-craft-bar {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.14);
+  color: inherit;
+  font-size: calc(12px * var(--co-chu, 1));
+  font-weight: 600;
+}
+.tddt-magic-stock-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(139, 92, 246, 0.55);
+  background: rgba(139, 92, 246, 0.2);
+  color: #a78bfa;
+  white-space: nowrap;
+}

@@ -33,6 +33,7 @@ import {
   scanExternalBadges,
   createTitlePillElement,
   renderBadgeNode,
+  getLockedBadgeCatalog,
 } from './lib/prestige_badges.js';
 import {
   capturedErrors,
@@ -54,9 +55,16 @@ import {
   flushPendingVktToLinkedDir,
   exportNativeVktToLinkedDir,
 } from './lib/save_shield.js';
+import {
+  installHtt037eCompatShim,
+  getHttCompatShimStatus,
+  TARGET_GAME_VERSION,
+  TARGET_HTT_VERSION,
+} from './lib/htt_compat_shim.js';
 
 const MOD_ID = 'quan_ly_tich_hop_mod';
 installErrorCapture();
+installHtt037eCompatShim();
 
 const ICON_REFRESH =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -469,12 +477,14 @@ function makeToggleRow(label, desc, checked, onChange) {
       // Quét huy hiệu từ mod ngoài (Hồng Trần Tiên / Thiên Đạo Hành / QCBH...) để chống trùng cảnh giới & danh hiệu
       const extScan = scanExternalBadges(bnvLeft, data.realmPill?.text || '');
       const extKey = `${extScan.hasExternalRealm ? 1 : 0}:${extScan.externalNormTexts.size}`;
-      const sig = `${data.realmPill.text}|${data.titlePills.map((p) => p.text).join(',')}|${prefs.animatePrestigeBadges ? 1 : 0}|${extKey}`;
+      const pinKey = Array.isArray(prefs.pinnedBadgeIds) ? prefs.pinnedBadgeIds.join(',') : '';
+      const sig = `${data.realmPill.text}|${data.titlePills.map((p) => p.text).join(',')}|${prefs.animatePrestigeBadges ? 1 : 0}|${extKey}|${pinKey}`;
       if (slot && slot.dataset.sig === sig) return;
       const rendered = renderBadgeNode(data, {
         animated: prefs.animatePrestigeBadges,
         skipRealmPill: extScan.hasExternalRealm,
         externalNormTexts: extScan.externalNormTexts,
+        pinnedIds: prefs.pinnedBadgeIds,
       });
       if (!rendered.childElementCount) {
         slot?.remove();
@@ -622,6 +632,80 @@ function makeToggleRow(label, desc, checked, onChange) {
       };
 
       const renderCompatTab = (box) => {
+        // Thẻ Lớp phủ tương thích tạm thời cho Hồng Trần Tiên 7.11.17 trên Game 0.3.7e
+        const httCard = document.createElement('div');
+        httCard.className = 'qlth-card';
+        const hh = document.createElement('div');
+        hh.className = 'qlth-section-h';
+        hh.textContent = `Lớp phủ tương thích tạm thời: Hồng Trần Tiên ${TARGET_HTT_VERSION} trên Game ${TARGET_GAME_VERSION}`;
+        httCard.append(
+          hh,
+          makeToggleRow(
+            `Bật lớp phủ tạm thời cho Hồng Trần Tiên ${TARGET_HTT_VERSION} (${TARGET_GAME_VERSION})`,
+            'Đợi tác giả Hồng Trần Tiên cập nhật: 101/103 hash vẫn khớp trên 0.3.7e, lớp phủ chỉ ánh xạ 2 hàm giữ nguyên tham số (branchShopView & startStatusTurn). Tự động ngủ đông khi Hồng Trần Tiên hoặc Game lên bản mới. Lưu ý: Quản Lý & Tích Hợp Mod cần nằm TRÊN Hồng Trần Tiên trong danh sách Mod.',
+            prefs.httCompat037e !== false,
+            async (on) => {
+              setPref({ httCompat037e: on });
+              try {
+                const stored = await readAllStoredMods();
+                const res = autoSortInstalledMods(ttApi, stored);
+                if (res.changed) {
+                  upState.needsReload = true;
+                  upState.statusText = on
+                    ? 'Đã bật lớp phủ & đưa Quản Lý Mod lên trên Hồng Trần Tiên — bấm Tải lại game để áp dụng.'
+                    : 'Đã tắt lớp phủ & đưa Quản Lý Mod về dưới cùng — bấm Tải lại game để áp dụng.';
+                  renderBar();
+                }
+              } catch {}
+              ttApi.ui?.toast?.(on ? 'Đã bật lớp phủ Hồng Trần Tiên 0.3.7e — hãy Tải lại game để kích hoạt!' : 'Đã tắt lớp phủ Hồng Trần Tiên 0.3.7e — hãy Tải lại game.');
+              render();
+            },
+          ),
+        );
+
+        const stInfo = getHttCompatShimStatus();
+        const stLine = document.createElement('div');
+        if (stInfo.state === 'active') {
+          stLine.className = 'qlth-ok-line';
+          stLine.textContent = `Đang hoạt động: đã đỡ nạp Hồng Trần Tiên ${TARGET_HTT_VERSION} trên Game ${TARGET_GAME_VERSION} (ánh xạ ${stInfo.mappedCount} hook: ${stInfo.mappedKeys.join(', ') || 'sẵn sàng'}).`;
+        } else if (stInfo.state === 'order_needed') {
+          stLine.className = 'qlth-warn-line';
+          stLine.textContent = 'Hồng Trần Tiên đang nằm TRÊN Quản Lý & Tích Hợp Mod nên chưa kịp đón đầu boot(). Bấm nút bên dưới để tự đưa lên trên rồi tải lại game.';
+        } else if (stInfo.state === 'disabled') {
+          stLine.className = 'qlth-sub';
+          stLine.textContent = 'Trạng thái: Đang tắt.';
+        } else if (stInfo.state === 'not_needed') {
+          stLine.className = 'qlth-ok-line';
+          stLine.textContent = `Trạng thái: Tự động ngủ đông (Game ${stInfo.gameVersion || '?'} / Hồng Trần Tiên ${stInfo.httVersion || 'đã cập nhật'} — không còn cần lớp phủ).`;
+        } else {
+          stLine.className = 'qlth-sub';
+          stLine.textContent = 'Trạng thái: Sẵn sàng đón đầu khi Hồng Trần Tiên 7.11.17 nạp (nếu vừa bật, hãy bấm Tự sắp xếp & Tải lại game).';
+        }
+        httCard.append(stLine);
+
+        if (stInfo.state === 'order_needed' || upState.needsReload) {
+          const fixRow = document.createElement('div');
+          fixRow.className = 'qlth-row';
+          fixRow.style.marginTop = '8px';
+          fixRow.append(
+            makeNativeBtn('Đưa lên trên Hồng Trần Tiên & Tải lại game', async () => {
+              try {
+                setPref({ httCompat037e: true });
+                const stored = await readAllStoredMods();
+                autoSortInstalledMods(ttApi, stored);
+                if (isAutoVktEnabled()) {
+                  try { await exportNativeVktToLinkedDir(ttApi, { tag: 'auto' }); } catch {}
+                }
+                location.reload();
+              } catch (e) {
+                ttApi.ui?.toast?.(`Lỗi sắp xếp: ${e?.message || e}`);
+              }
+            }, { kind: 'primary' }),
+          );
+          httCard.append(fixRow);
+        }
+        box.append(httCard);
+
         const ordCard = document.createElement('div');
         ordCard.className = 'qlth-card';
         const ohRow = document.createElement('div');
@@ -724,36 +808,204 @@ function makeToggleRow(label, desc, checked, onChange) {
         card.className = 'qlth-card';
         const h1 = document.createElement('div');
         h1.className = 'qlth-section-h';
-        h1.textContent = `Hệ thống ${BADGE_CATALOG.length} Huy hiệu Lưu quang (hiển thị Top 2–3 cao nhất mỗi người)`;
+        h1.textContent = `Hệ thống ${BADGE_CATALOG.length} Huy hiệu Lưu quang & Kho Thành Tựu`;
         card.append(
           h1,
-          makeToggleRow('Hiển thị huy hiệu lưu quang trên Nhân vật chính & thẻ NPC', 'Tự động xét 100 điều kiện thật của game (Xếp hạng bản đồ, Đệ Nhất Ma Tu/Chính Đạo, Tông Chủ, Bách Nghệ, Linh Căn, Dị Hỏa, Chiến Tích, Luân Hồi...) và chỉ hiện Top 2–3 đỉnh nhất cho gọn đẹp.', prefs.enablePrestigeBadges, (on) => { setPref({ enablePrestigeBadges: on }); render(); }),
+          makeToggleRow('Hiển thị huy hiệu lưu quang trên Nhân vật chính & thẻ NPC', 'Tự động xét 100 điều kiện thật của game (Xếp hạng bản đồ, Đệ Nhất Ma Tu/Chính Đạo, Tông Chủ, Bách Nghệ, Linh Căn, Dị Hỏa, Chiến Tích, Luân Hồi...) và hiển thị 2 danh hiệu đỉnh nhất (hoặc 2 danh hiệu bạn ghim).', prefs.enablePrestigeBadges, (on) => { setPref({ enablePrestigeBadges: on }); render(); }),
           makeToggleRow('Hiệu ứng ánh sáng chuyển động nhẹ', 'Tắt nếu muốn giữ khung tĩnh tối giản hoặc tiết kiệm tối đa GPU.', prefs.animatePrestigeBadges, (on) => { setPref({ animatePrestigeBadges: on }); render(); }),
         );
 
         const prevWrap = document.createElement('div');
         prevWrap.className = 'qlth-preview-box';
-        const pl = document.createElement('div');
-        pl.className = 'qlth-sub';
-        pl.textContent = 'Top huy hiệu đang hiển thị trên nhân vật của bạn (rê chuột lên từng huy hiệu để xem lý do đạt được):';
-        prevWrap.append(pl);
+
         const cur = computePlayerPrestige(ttApi) || buildPrestigeBadges({
           isMain: true, realmIndex: 5, realmName: 'Hóa Thần', minorName: 'Đại Viên Mãn', isDemon: true, rankPos: 1, rankTotal: 239, isSectLeader: true,
         });
-        prevWrap.append(renderBadgeNode(cur, { animated: prefs.animatePrestigeBadges }));
+        const unlockedList = Array.isArray(cur?.allUnlocked) ? cur.allUnlocked : [];
+        const lockedList = getLockedBadgeCatalog(unlockedList);
+        const totalCatalog = cur?.totalCatalog || BADGE_CATALOG.length;
 
-        if (Array.isArray(cur?.allUnlocked) && cur.allUnlocked.length > 0) {
-          const allHead = document.createElement('div');
-          allHead.className = 'qlth-sub';
-          allHead.style.marginTop = '6px';
-          allHead.textContent = `Toàn bộ huy hiệu kiếp này đã đạt (${cur.allUnlocked.length}/${cur.totalCatalog || BADGE_CATALOG.length}):`;
-          const allGrid = document.createElement('div');
-          allGrid.className = `qlth-badge-stack${prefs.animatePrestigeBadges ? ' is-anim' : ''}`;
-          cur.allUnlocked.forEach((b, idx) => {
-            allGrid.append(createTitlePillElement(b, { index: idx }));
+        const topPreviewHost = document.createElement('div');
+        const renderTopPreview = () => {
+          topPreviewHost.replaceChildren();
+          const curPins = Array.isArray(prefs.pinnedBadgeIds) ? prefs.pinnedBadgeIds : [];
+          const pl = document.createElement('div');
+          pl.className = 'qlth-sub';
+          pl.textContent = curPins.length > 0
+            ? `Đang hiển thị trên thẻ Nhân vật (đã ghim ${curPins.length}/2 huy hiệu cố định — bấm vào huy hiệu bên dưới để ghim/bỏ ghim):`
+            : 'Đang hiển thị trên thẻ Nhân vật (tự động chọn Top 2 — bấm vào bất kỳ huy hiệu đã đạt nào bên dưới để ghim tối đa 2 huy hiệu):';
+          topPreviewHost.append(
+            pl,
+            renderBadgeNode(cur, {
+              animated: prefs.animatePrestigeBadges,
+              pinnedIds: curPins,
+            }),
+          );
+        };
+
+        let filterMode = 'unlocked';
+        let searchQuery = '';
+
+        const toolbar = document.createElement('div');
+        toolbar.className = 'qlth-badge-toolbar';
+        const filterGroup = document.createElement('div');
+        filterGroup.className = 'qlth-filter-group';
+
+        const filterDefs = [
+          { id: 'unlocked', label: `Đã đạt (${unlockedList.length}/${totalCatalog})` },
+          { id: 'locked', label: `Chưa đạt (${lockedList.length})` },
+          { id: 'all', label: `Tất cả (${totalCatalog})` },
+        ];
+        const filterBtns = new Map();
+
+        const unpinBtn = document.createElement('button');
+        unpinBtn.type = 'button';
+        unpinBtn.className = 'qlth-filter-btn is-unpin';
+        unpinBtn.textContent = 'Bỏ ghim tất cả';
+        unpinBtn.addEventListener('click', () => {
+          setPref({ pinnedBadgeIds: [] });
+          renderTopPreview();
+          renderBadgeCatalogList();
+        });
+
+        const searchInput = document.createElement('input');
+        searchInput.type = 'search';
+        searchInput.className = 'qlth-badge-search';
+        searchInput.placeholder = 'Tìm tên hoặc điều kiện huy hiệu...';
+        searchInput.addEventListener('input', () => {
+          searchQuery = searchInput.value.trim().toLowerCase();
+          renderBadgeCatalogList();
+        });
+
+        const listHost = document.createElement('div');
+
+        const togglePin = (badgeId) => {
+          if (!badgeId) return;
+          const curPins = Array.isArray(prefs.pinnedBadgeIds) ? [...prefs.pinnedBadgeIds] : [];
+          const idx = curPins.indexOf(badgeId);
+          let nextPins;
+          if (idx >= 0) {
+            curPins.splice(idx, 1);
+            nextPins = curPins;
+          } else {
+            nextPins = [...curPins, badgeId].slice(-2);
+          }
+          setPref({ pinnedBadgeIds: nextPins });
+          renderTopPreview();
+          renderBadgeCatalogList();
+        };
+
+        const matchesSearch = (item) => {
+          if (!searchQuery) return true;
+          const hay = `${item.text || ''} ${item.reason || ''}`.toLowerCase();
+          return hay.includes(searchQuery);
+        };
+
+        const renderBadgeCatalogList = () => {
+          const curPins = Array.isArray(prefs.pinnedBadgeIds) ? prefs.pinnedBadgeIds : [];
+          const pinSet = new Set(curPins);
+          unpinBtn.style.display = curPins.length > 0 ? '' : 'none';
+          filterBtns.forEach((btn, id) => btn.classList.toggle('is-active', id === filterMode));
+          listHost.replaceChildren();
+
+          const showUnlocked = filterMode === 'unlocked' || filterMode === 'all';
+          const showLocked = filterMode === 'locked' || filterMode === 'all';
+
+          let renderedAny = false;
+
+          if (showUnlocked) {
+            const matched = unlockedList.filter(matchesSearch);
+            if (matched.length > 0) {
+              renderedAny = true;
+              if (filterMode === 'all') {
+                const sub = document.createElement('div');
+                sub.className = 'qlth-sub';
+                sub.style.margin = '6px 0 4px';
+                sub.textContent = `Đã đạt (${matched.length}) — bấm để ghim lên thẻ Nhân vật (tối đa 2):`;
+                listHost.append(sub);
+              }
+              const grid = document.createElement('div');
+              grid.className = `qlth-badge-stack${prefs.animatePrestigeBadges ? ' is-anim' : ''}`;
+              matched.forEach((b, idx) => {
+                const pill = createTitlePillElement(b, { index: idx });
+                const isPinned = pinSet.has(b.id);
+                pill.classList.add('is-clickable');
+                if (isPinned) {
+                  pill.classList.add('is-pinned');
+                  const mark = document.createElement('span');
+                  mark.className = 'qlth-pin-mark';
+                  mark.textContent = '★';
+                  mark.title = 'Đã ghim lên thẻ Nhân vật';
+                  pill.append(mark);
+                }
+                const baseTip = b.reason ? `${b.reason} — ` : '';
+                pill.title = `${baseTip}${isPinned ? 'Bấm để bỏ ghim' : 'Bấm để ghim lên thẻ Nhân vật (tối đa 2)'}`;
+                pill.addEventListener('click', () => togglePin(b.id));
+                grid.append(pill);
+              });
+              listHost.append(grid);
+            }
+          }
+
+          if (showLocked) {
+            const matched = lockedList.filter(matchesSearch);
+            if (matched.length > 0) {
+              renderedAny = true;
+              const sub = document.createElement('div');
+              sub.className = 'qlth-sub';
+              sub.style.margin = '8px 0 4px';
+              sub.textContent = `Chưa đạt (${matched.length}) — điều kiện mở khóa để cày:`;
+              listHost.append(sub);
+
+              const grid = document.createElement('div');
+              grid.className = 'qlth-locked-grid';
+              matched.forEach((b, idx) => {
+                const row = document.createElement('div');
+                row.className = 'qlth-locked-card';
+                const head = document.createElement('div');
+                head.className = 'qlth-locked-card-head';
+                const pill = createTitlePillElement(b, { index: idx });
+                pill.classList.add('is-locked-preview');
+                head.append(pill);
+                const cond = document.createElement('div');
+                cond.className = 'qlth-locked-cond';
+                cond.textContent = b.reason || 'Đạt điều kiện ẩn trong quá trình tu luyện.';
+                row.append(head, cond);
+                grid.append(row);
+              });
+              listHost.append(grid);
+            }
+          }
+
+          if (!renderedAny) {
+            const empty = document.createElement('div');
+            empty.className = 'qlth-badge-empty';
+            empty.textContent = searchQuery
+              ? `Không tìm thấy huy hiệu nào khớp "${searchInput.value.trim()}".`
+              : (filterMode === 'unlocked' ? 'Chưa mở khóa huy hiệu nào ở kiếp này.' : 'Bạn đã mở khóa toàn bộ 100/100 huy hiệu!');
+            listHost.append(empty);
+          }
+        };
+
+        filterDefs.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'qlth-filter-btn';
+          btn.textContent = f.label;
+          btn.addEventListener('click', () => {
+            filterMode = f.id;
+            renderBadgeCatalogList();
           });
-          prevWrap.append(allHead, allGrid);
-        }
+          filterBtns.set(f.id, btn);
+          filterGroup.append(btn);
+        });
+        filterGroup.append(unpinBtn);
+        toolbar.append(filterGroup, searchInput);
+
+        renderTopPreview();
+        renderBadgeCatalogList();
+
+        prevWrap.append(topPreviewHost, toolbar, listHost);
         card.append(prevWrap);
         box.append(card);
       };

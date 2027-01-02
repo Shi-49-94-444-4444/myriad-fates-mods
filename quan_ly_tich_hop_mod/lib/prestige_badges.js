@@ -1226,22 +1226,71 @@ function resolveBadgeIconKey(badge) {
   return 'relic_gem';
 }
 
-function resolveBadgeEffect(badge) {
+function resolveBadgeStyleArchetype(badge) {
   const id = stripViAccents(badge?.id || '');
+  const group = stripViAccents(badge?.group || '');
   const text = stripViAccents(normalizeBadgeText(badge?.text || ''));
   const v = String(badge?.variant || '').toLowerCase();
 
-  // 7 dòng hiệu ứng lưu quang / viền phát sáng / lấp lánh riêng biệt
-  if (v === 'demon_supreme' || v === 'blood_crimson' || v === 'crimson_rank' || id.includes('diet_mon') || text.includes('ma dau') || text.includes('cong dich') || text.includes('cuu dich')) {
-    if (id.includes('doc_co') || text.includes('doc co') || text.includes('kiem')) return 'fx-sword';
-    return 'fx-demon';
+  // 14 dòng hiệu ứng VFX + Khung viền phẩm chất + Shader riêng biệt (không còn dùng chung 1 kiểu!)
+  // 1. Luân Hồi / Động Chủ / Cổ Tu — Khung viên nang + vòng hào quang xoay
+  if (id.includes('luan_hoi') || id.includes('dong_phu') || id.includes('ngu_the') || text.includes('luan hoi') || text.includes('dong chu')) {
+    return { fx: 'fx-vortex', frame: 'frame-orbital' };
   }
-  if (id.includes('doc_co') || id.includes('kiem_cot') || text.includes('doc co') || text.includes('kiem')) return 'fx-sword';
-  if (v === 'flame_ruby' || v === 'bronze_flame' || text.includes('hoa') || text.includes('phan thien') || text.includes('sa truong')) return 'fx-flame';
-  if (v === 'starlight_violet' || text.includes('luan hoi') || text.includes('ky tai') || text.includes('than bao')) return 'fx-starlight';
-  if (v === 'rose_silk' || text.includes('tri ky') || text.includes('dao lu') || text.includes('hong nhan')) return 'fx-silk';
-  if (v === 'imperial_gold' || v === 'celestial_gold' || v === 'sect_gold' || text.includes('chi chu') || text.includes('phu dich') || text.includes('tu bao') || text.includes('canh kim')) return 'fx-imperial';
-  return 'fx-jade';
+  // 2. Thần Bảo / Pháp Bảo / Cổ Bảo — Khung vát ngọc + ánh sắc cầu vồng bảo khí
+  if (id.includes('than_bao') || id.includes('co_bao') || group === 'gear' || text.includes('than bao') || text.includes('phap bao')) {
+    return { fx: 'fx-relic', frame: 'frame-prism' };
+  }
+  // 3. Lôi / Độ Kiếp / Phá Cảnh — Khung điện hồ + chớp thiên lôi
+  if (id.includes('loi_') || id.includes('thien_kiep') || id.includes('pha_canh') || text.includes('loi linh') || text.includes('do kiep')) {
+    return { fx: 'fx-thunder', frame: 'frame-arc' };
+  }
+  // 4. Kiếm Đạo / Độc Cô / Kiếm Cốt — Khung vát lưỡi kiếm + hàn quang lóe sắc
+  if (id.includes('doc_co') || id.includes('co_doc') || id.includes('kiem') || text.includes('doc co') || text.includes('kiem')) {
+    return { fx: 'fx-sword', frame: 'frame-blade' };
+  }
+  // 5. Canh Kim / Luyện Khí / Kim Thân — Khung kim khí vát góc + ánh thép vàng
+  if (id.includes('canh_kim') || id.includes('kim_linh') || id.includes('kim_than') || id.includes('luyen_khi') || text.includes('canh kim') || text.includes('kim than')) {
+    return { fx: 'fx-metal', frame: 'frame-blade' };
+  }
+  // 6. Ma Đầu / Ma Đạo Chí Tôn — Khung sắc cạnh ma vực + sương ma đỏ tím
+  if (v === 'demon_supreme' || id.includes('diet_mon') || id.includes('ma_dao') || id.includes('ma_tu') || text.includes('ma dau') || text.includes('ma dao')) {
+    return { fx: 'fx-demon', frame: 'frame-jagged' };
+  }
+  // 7. Công Địch / Cừu Địch / Huyết Sát — Khung răng cưa huyết sắc + xung huyết quang
+  if (v === 'blood_crimson' || v === 'crimson_rank' || id.includes('cong_dich') || id.includes('cuu_dich') || text.includes('cong dich') || text.includes('cuu dich') || text.includes('huyet')) {
+    return { fx: 'fx-blood', frame: 'frame-jagged' };
+  }
+  // 8. Dị Hỏa / Thiên Hỏa — Khung viền dung nham + tàn lửa bốc lên
+  if (v === 'flame_ruby' || group === 'fire' || text.includes('di hoa') || text.includes('thien hoa') || text.includes('phan thien') || text.includes('ly hoa')) {
+    return { fx: 'fx-flame', frame: 'frame-ember' };
+  }
+  // 9. Phú Địch / Tụ Bảo / Cự Phú / Gian Thương — Khung kim nguyên bảo + kim tuyến lấp lánh
+  if (group === 'wealth' || id.includes('phu_dich') || id.includes('cu_phu') || id.includes('tu_bao') || text.includes('phu dich') || text.includes('tu bao') || text.includes('tai phu')) {
+    return { fx: 'fx-wealth', frame: 'frame-coin' };
+  }
+  // 10. Vạn Thú / Ngự Linh / Sa Trường / Chiến Tướng — Khung đồng đúc chiến giáp + xung chiến ý
+  if (v === 'bronze_flame' || group === 'pet' || id.includes('van_thu') || id.includes('ngu_linh') || id.includes('sa_truong') || id.includes('yeu_vuong') || text.includes('van thu') || text.includes('ngu linh') || text.includes('sa truong') || text.includes('chien tuong')) {
+    return { fx: 'fx-beast', frame: 'frame-forged' };
+  }
+  // 11. Thiên Linh Căn / Băng / Thủy / Lãng Khách — Khung tinh thể băng + sương hàn trôi
+  if (v === 'azure_frost' || v === 'righteous_supreme' || id.includes('linh_can') || id.includes('bang_') || id.includes('lang_khach') || text.includes('linh can') || text.includes('lang khach') || text.includes('bang phach')) {
+    return { fx: 'fx-frost', frame: 'frame-crystal' };
+  }
+  // 12. Tri Kỷ / Đạo Lữ / Hồng Nhan — Khung dải lụa bo tròn + cánh hoa hồng quang
+  if (v === 'rose_silk' || text.includes('tri ky') || text.includes('dao lu') || text.includes('hong nhan')) {
+    return { fx: 'fx-silk', frame: 'frame-ribbon' };
+  }
+  // 13. Kỳ Tài / Thiên Kiêu / Tinh Vân — Khung sao đêm + chùm sao nhấp nháy đa tầng
+  if (v === 'starlight_violet' || text.includes('ky tai') || text.includes('thien kieu') || text.includes('bien di')) {
+    return { fx: 'fx-starlight', frame: 'frame-star' };
+  }
+  // 14. Tông Chủ / Gia Chủ / Chí Tôn / Đế Vương — Khung vương ấn 4 góc + hoàng kim lưu quang
+  if (v === 'imperial_gold' || v === 'celestial_gold' || v === 'sect_gold' || text.includes('chi chu') || text.includes('chi ton') || text.includes('minh chu') || text.includes('de nhat')) {
+    return { fx: 'fx-imperial', frame: 'frame-crest' };
+  }
+  // 15. Mặc định: Bích Ngọc Linh Khí (Tông Môn / Trưởng Lão / Đan / Tứ Hải) — Khung ngọc bài chạm khắc
+  return { fx: 'fx-jade', frame: 'frame-plaque' };
 }
 
 function createBadgeSvgIcon(iconKey) {
@@ -1283,10 +1332,10 @@ function splitBadgeIconAndText(raw) {
 
 export function createTitlePillElement(tp, { index = 0 } = {}) {
   const tier = resolveBadgeTier(tp);
-  const fx = resolveBadgeEffect(tp);
+  const { fx, frame: frameCls } = resolveBadgeStyleArchetype(tp);
   const el = document.createElement('span');
-  el.className = `qlth-title-pill is-${tp.variant || 'jade_rank'} ${tier} ${fx}`;
-  el.style.setProperty('--qlth-delay', `${((index % 7) * 0.52).toFixed(2)}s`);
+  el.className = `qlth-title-pill is-${tp.variant || 'jade_rank'} ${tier} ${fx} ${frameCls}`;
+  el.style.setProperty('--qlth-delay', `${((index % 9) * 0.43).toFixed(2)}s`);
   if (tp.reason) el.title = tp.reason;
 
   const frame = document.createElement('span');
@@ -1311,13 +1360,13 @@ export function createTitlePillElement(tp, { index = 0 } = {}) {
   return el;
 }
 
-export function renderBadgeNode(badgeData, { animated = true, skipRealmPill = false, externalNormTexts = null, maxTitles = 2 } = {}) {
+export function renderBadgeNode(badgeData, { animated = true, skipRealmPill = false, externalNormTexts = null, maxTitles = 2, pinnedIds = null } = {}) {
   const wrap = document.createElement('div');
   wrap.className = `qlth-badge-stack${animated ? ' is-anim' : ''}`;
 
   if (!skipRealmPill && badgeData?.realmPill) {
     const rp = document.createElement('span');
-    rp.className = 'qlth-realm-pill tier-mythic fx-imperial';
+    rp.className = 'qlth-realm-pill tier-mythic fx-imperial frame-realm';
     rp.style.background = badgeData.realmPill.style.bg;
     rp.style.borderColor = badgeData.realmPill.style.border;
     rp.style.color = badgeData.realmPill.style.text;
@@ -1349,23 +1398,99 @@ export function renderBadgeNode(badgeData, { animated = true, skipRealmPill = fa
     wrap.append(rp);
   }
 
-  // Lọc trùng danh hiệu với mod ngoài (Hồng Trần Tiên, Thiên Đạo Hành, QCBH...) và tự đôn huy hiệu kế tiếp từ allUnlocked
+  // Lọc trùng danh hiệu với mod ngoài (Hồng Trần Tiên, Thiên Đạo Hành, QCBH...) và ưu tiên các huy hiệu đã ghim của nhân vật chính
   const pool = Array.isArray(badgeData?.allUnlocked) && badgeData.allUnlocked.length
     ? badgeData.allUnlocked
     : (badgeData?.titlePills || []);
   const chosen = [];
   const usedGroups = new Set();
+  const usedIds = new Set();
+
+  if (badgeData?.isMain && Array.isArray(pinnedIds) && pinnedIds.length > 0) {
+    for (const pid of pinnedIds) {
+      if (chosen.length >= maxTitles) break;
+      const found = pool.find((tp) => tp && tp.id === pid);
+      if (!found || usedIds.has(found.id)) continue;
+      if (isNormDuplicate(found.text, externalNormTexts)) continue;
+      usedIds.add(found.id);
+      if (found.group) usedGroups.add(found.group);
+      chosen.push(found);
+    }
+  }
+
   for (const tp of pool) {
+    if (chosen.length >= maxTitles) break;
     if (!tp || !tp.text) continue;
+    if (tp.id && usedIds.has(tp.id)) continue;
     if (tp.group && usedGroups.has(tp.group)) continue;
     if (isNormDuplicate(tp.text, externalNormTexts)) continue;
+    if (tp.id) usedIds.add(tp.id);
     if (tp.group) usedGroups.add(tp.group);
     chosen.push(tp);
-    if (chosen.length >= maxTitles) break;
   }
 
   chosen.forEach((tp, idx) => {
     wrap.append(createTitlePillElement(tp, { index: idx + 1 }));
   });
   return wrap;
+}
+
+const PREVIEW_HINT_CTX = Object.freeze({
+  rankPos: 1,
+  rankTotal: 100,
+  age: 100,
+  congHien: 5000,
+  highFameFactions: 3,
+  razedCount: 2,
+  wins: 50,
+  atkStat: 600,
+  hpStat: 5000,
+  defStat: 400,
+  beastKills: 25,
+  craftsAt3Plus: 3,
+  familiarCount: 3,
+  wealth: 100000,
+  mythicItemCount: 3,
+  bagDistinctCount: 80,
+  meridianCount: 8,
+  recipeCount: 25,
+  relicCount: 5,
+  spouseCount: 2,
+  discipleOrChildCount: 3,
+  closeFriendCount: 5,
+  knownNpcCount: 30,
+  enemyNpcCount: 5,
+  mortalRealmsDone: 3,
+  placesVisited: 30,
+  ascendedCount: 1,
+  kiep: 5,
+  achievementCount: 15,
+  nativeTitleCount: 5,
+  constitutionName: 'Tiên Thiên Đạo Thể',
+  constitution: 'tien_thien',
+});
+
+/** Trả về danh sách các huy hiệu chưa đạt trong tổng 100 huy hiệu kèm điều kiện mở khóa. */
+export function getLockedBadgeCatalog(allUnlocked = []) {
+  const unlockedIds = new Set((Array.isArray(allUnlocked) ? allUnlocked : []).map((b) => b?.id).filter(Boolean));
+  const locked = [];
+  for (const def of BADGE_CATALOG) {
+    if (!def || unlockedIds.has(def.id)) continue;
+    let text = def.id;
+    let reason = 'Đạt mốc thành tựu đặc biệt trong kiếp tu tiên';
+    try { text = String(def.label(PREVIEW_HINT_CTX) || def.id); } catch {}
+    try { reason = String(def.reason(PREVIEW_HINT_CTX) || reason); } catch {}
+    // Dọn cụm "Hạng 1/100 · " cho tiêu đề gọn khi hiển thị mục tiêu chưa mở
+    text = text.replace(/Hạng\s+\d+\/\d+\s*·\s*/i, '');
+    locked.push({
+      id: def.id,
+      group: def.group,
+      priority: def.priority,
+      variant: def.variant,
+      text,
+      reason,
+    });
+  }
+  locked.sort((a, b) => b.priority - a.priority);
+  return locked;
 }

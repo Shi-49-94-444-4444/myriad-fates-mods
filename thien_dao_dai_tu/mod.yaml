@@ -1,8 +1,8 @@
 id: thien_dao_dai_tu
 name: Thiên Đạo Đại Tu
-version: 1.0.46
+version: 1.0.49
 api_version: 1
-game_version: "0.3.7d"
+game_version: "0.3.7e"
 author: Shi
 devices: [desktop, mobile]
 description: |
@@ -40,7 +40,7 @@ options:
     default: true
   - key: linh_van
     label: Khắc Ấn Linh Vận
-    hint: Công pháp và pháp khí mới nhận có tỉ lệ mang 1 trong 12 dòng Linh Ấn / Đạo Vận / Thái Cổ Ấn (mang qua kiếp được qua Động Phủ Luân Hồi).
+    hint: Công pháp, pháp khí, phương tiện & túi trữ vật mới nhận có tỉ lệ mang 1 trong 36 dòng thuộc 5 bậc (Linh Ấn · Huyền Văn · Đạo Vận · Thái Cổ Ấn · Hỗn Độn Ấn).
     type: bool
     default: true
 script: main.js

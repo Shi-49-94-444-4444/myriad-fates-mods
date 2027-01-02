@@ -9,14 +9,27 @@
 const KIND_LABELS = {
   cong_phap: 'Công pháp',
   phap_khi: 'Pháp khí',
+  phap_bao: 'Pháp bảo',
   tru_vat: 'Trữ vật',
   phuong_tien: 'Phương tiện',
   dung_cu: 'Dụng cụ',
   dan_duoc: 'Đan dược',
   tran_ban: 'Trận bàn',
+  tran_van: 'Trận văn',
   di_hoa: 'Dị hỏa',
   trung_thu: 'Trứng thú',
   phu_luc: 'Phù lục',
+  lenh_bai: 'Lệnh bài',
+  puppet_part: 'Bộ phận khôi lỗi',
+  khoi_loi: 'Khôi lỗi',
+  dac_san: 'Hàng buôn',
+  don_phuong: 'Bí phương',
+  linh_duoc: 'Linh dược',
+  nguyen_lieu: 'Nguyên liệu',
+  yeu_tai: 'Yêu tài',
+  yeu_dan: 'Yêu đan',
+  tien_ich: 'Tiện ích',
+  khac: 'Khác',
 };
 
 const TOP_ELIGIBLE_KINDS = new Set([
@@ -188,9 +201,9 @@ export function evaluatePrestigeHighlight(tt, itemId, { liveEntry = null, run = 
     reasons.push('Trợ đột phá cảnh giới');
   }
 
-  // 5. Đồ đã khắc Linh Ấn / Đạo Vận / Thái Cổ Ấn hoặc biến thể hạng Cực phẩm / Hoàn Mỹ
+  // 5. Đồ đã khắc 5 bậc Linh Vận (Linh Ấn → Hỗn Độn Ấn) hoặc biến thể hạng Cực phẩm / Hoàn Mỹ
   if (variantRec) {
-    if (variantRec.mod === 'khac_an_linh_van') {
+    if (variantRec.mod === 'khac_an_linh_van' || variantRec.mod === 'thien_dao_dai_tu') {
       reasons.push('Đã khắc Linh Vận đặc biệt');
     } else if (/cuc|hoan_my/i.test(String(variantRec.rank || variantRec.tag || ''))) {
       reasons.push('Biến thể cực phẩm');

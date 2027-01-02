@@ -1,8 +1,8 @@
 id: quan_ly_tich_hop_mod
 name: Quản Lý & Tích Hợp Mod
-version: 1.0.27
+version: 1.0.30
 api_version: 1
-game_version: "0.3.7d"
+game_version: "0.3.7e"
 author: Shi
 devices: [desktop, mobile]
 description: |
@@ -37,6 +37,11 @@ options:
   - key: animate_prestige_badges
     label: Hiệu ứng ánh sáng huy hiệu
     hint: Bật/tắt hiệu ứng ánh sáng chuyển động trên huy hiệu.
+    type: bool
+    default: true
+  - key: htt_compat_037e
+    label: Lớp phủ tạm thời Hồng Trần Tiên 7.11.17 (0.3.7e)
+    hint: Cho phép Hồng Trần Tiên 7.11.17 nạp đầy đủ trên Game 0.3.7e (ánh xạ 2 hash đổi nhẹ). Tự tắt khi Hồng Trần Tiên hoặc Game cập nhật.
     type: bool
     default: true
 script: main.js

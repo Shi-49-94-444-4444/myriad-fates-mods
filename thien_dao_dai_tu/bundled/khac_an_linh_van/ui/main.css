@@ -13,7 +13,7 @@
   gap: 8px;
   padding: 9px 11px;
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.22));
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--ui-surface, rgba(255, 252, 244, 0.72));
 }
 
@@ -21,12 +21,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .hud-khung.mod-panel:has(.kalv-root) {
-  width: min(440px, calc(100vw - 24px));
+  width: min(468px, calc(100vw - 24px));
   align-self: flex-end;
   box-sizing: border-box;
   background: var(--giay, #f7f1e1) !important;
@@ -34,8 +34,8 @@
 
 .kalv-stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 
 @keyframes kalv-shimmer {
@@ -44,10 +44,10 @@
 }
 
 .kalv-stat-box {
-  padding: 8px 6px;
+  padding: 7px 4px;
   border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.2));
   border-top: 3px solid var(--ui-line, rgba(43, 43, 43, 0.25));
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--giay, #f7f1e1);
   text-align: center;
   min-width: 0;
@@ -55,38 +55,80 @@
 
 .kalv-stat-box.tier-linh {
   border-top-color: #186349;
-  background: linear-gradient(180deg, rgba(24, 99, 73, 0.09) 0%, var(--giay, #f7f1e1) 60%);
+  background: linear-gradient(180deg, rgba(24, 99, 73, 0.1) 0%, var(--giay, #f7f1e1) 62%);
+}
+.kalv-stat-box.tier-huyen {
+  border-top-color: #1e5f99;
+  background: linear-gradient(180deg, rgba(30, 95, 153, 0.12) 0%, var(--giay, #f7f1e1) 62%);
 }
 .kalv-stat-box.tier-dao {
   border-top-color: #c88a04;
-  background: linear-gradient(180deg, rgba(212, 150, 10, 0.14) 0%, var(--giay, #f7f1e1) 60%);
+  background: linear-gradient(180deg, rgba(212, 150, 10, 0.14) 0%, var(--giay, #f7f1e1) 62%);
 }
 .kalv-stat-box.tier-thai_co {
   border-top-color: #b31942;
-  background: linear-gradient(180deg, rgba(166, 27, 72, 0.11) 0%, rgba(108, 29, 107, 0.06) 35%, var(--giay, #f7f1e1) 75%);
+  background: linear-gradient(180deg, rgba(166, 27, 72, 0.12) 0%, var(--giay, #f7f1e1) 68%);
+}
+.kalv-stat-box.tier-hon_don {
+  border-top-color: #7c3aed;
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.15) 0%, var(--giay, #f7f1e1) 70%);
 }
 
 .kalv-stat-num {
-  font-size: calc(18px * var(--co-chu, 1));
+  font-size: calc(17px * var(--co-chu, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .kalv-stat-num.tier-linh { color: #186349; }
-.kalv-stat-num.tier-dao { color: #8f5500; }
-.kalv-stat-num.tier-thai_co { color: #8f1632; }
+.kalv-stat-num.tier-huyen { color: #1e5f99; }
+.kalv-stat-num.tier-dao { color: #9c5e00; }
+.kalv-stat-num.tier-thai_co { color: #9e193d; }
+.kalv-stat-num.tier-hon_don { color: #6d28d9; }
 
 .kalv-stat-label {
-  font-size: calc(11.5px * var(--co-chu, 1));
+  font-size: calc(10.5px * var(--co-chu, 1));
   color: var(--ui-ink-soft, #575044);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kalv-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.kalv-filter-btn {
+  padding: 3px 9px;
+  font-size: calc(11.5px * var(--co-chu, 1));
+  font-weight: 600;
+  border-radius: 4px;
+  border: 1px solid var(--ui-line, rgba(43, 43, 43, 0.28));
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--ui-ink, #2b2b2b);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.kalv-filter-btn:hover {
+  border-color: #7c3aed;
+}
+
+.kalv-filter-btn.is-active {
+  background: linear-gradient(135deg, #6d28d9, #7c3aed);
+  border-color: #c4b5fd;
+  color: #ffffff;
 }
 
 .kalv-affix-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 310px;
+  max-height: 330px;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .kalv-affix-item {
@@ -96,20 +138,28 @@
   padding: 7px 9px;
   border-left: 3.5px solid var(--ui-line, rgba(43, 43, 43, 0.28));
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.36);
 }
 
 .kalv-affix-item.tier-linh {
   border-left-color: #186349;
-  background: linear-gradient(90deg, rgba(24, 99, 73, 0.08) 0%, rgba(255, 255, 255, 0.45) 45%);
+  background: linear-gradient(90deg, rgba(24, 99, 73, 0.09) 0%, rgba(128, 128, 128, 0.04) 55%);
+}
+.kalv-affix-item.tier-huyen {
+  border-left-color: #1e5f99;
+  background: linear-gradient(90deg, rgba(30, 95, 153, 0.11) 0%, rgba(128, 128, 128, 0.04) 55%);
 }
 .kalv-affix-item.tier-dao {
   border-left-color: #c88a04;
-  background: linear-gradient(90deg, rgba(212, 150, 10, 0.12) 0%, rgba(255, 255, 255, 0.45) 45%);
+  background: linear-gradient(90deg, rgba(212, 150, 10, 0.13) 0%, rgba(128, 128, 128, 0.04) 55%);
 }
 .kalv-affix-item.tier-thai_co {
   border-left-color: #a61b48;
-  background: linear-gradient(90deg, rgba(166, 27, 72, 0.1) 0%, rgba(109, 40, 217, 0.07) 26%, rgba(255, 255, 255, 0.45) 60%);
+  background: linear-gradient(90deg, rgba(166, 27, 72, 0.12) 0%, rgba(109, 40, 217, 0.06) 35%, rgba(128, 128, 128, 0.04) 65%);
+}
+.kalv-affix-item.tier-hon_don {
+  border-left-color: #7c3aed;
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.16) 0%, rgba(217, 70, 239, 0.08) 38%, rgba(128, 128, 128, 0.04) 70%);
 }
 
 .kalv-badge {
@@ -120,30 +170,62 @@
   font-weight: 700;
   color: #fffdf8;
   background-size: 220% 100%;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
   animation: kalv-shimmer 4.8s linear infinite;
 }
 
 .kalv-badge.tier-linh {
-  background-image: linear-gradient(115deg, #134e3a 0%, #1d7053 40%, #155c44 65%, #134e3a 100%);
+  background-image: linear-gradient(115deg, #134e3a 0%, #1d7053 45%, #155c44 70%, #134e3a 100%);
   border: 1px solid #2b8a68;
-  box-shadow: 0 0 4px rgba(24, 99, 73, 0.25);
+}
+.kalv-badge.tier-huyen {
+  background-image: linear-gradient(115deg, #123c63 0%, #1e5f99 45%, #184f80 70%, #123c63 100%);
+  border: 1px solid #3b82c4;
 }
 .kalv-badge.tier-dao {
-  background-image: linear-gradient(115deg, #6e3f00 0%, #8f5400 38%, #9c5c00 52%, #824b00 72%, #6e3f00 100%);
+  background-image: linear-gradient(115deg, #6e3f00 0%, #9c5c00 45%, #824b00 72%, #6e3f00 100%);
   border: 1px solid #d4960a;
-  box-shadow: 0 0 6px rgba(212, 150, 10, 0.36);
 }
 .kalv-badge.tier-thai_co {
-  background-image: linear-gradient(115deg, #7c1030 0%, #a61b48 34%, #6c1d6b 60%, #8f4c00 84%, #7c1030 100%);
-  border: 1px solid #d92662;
-  box-shadow: 0 0 6px rgba(190, 24, 93, 0.32);
+  background-image: linear-gradient(115deg, #7c1030 0%, #a61b48 40%, #6c1d6b 68%, #7c1030 100%);
+  border: 1px solid #e11d48;
+}
+.kalv-badge.tier-hon_don {
+  background-image: linear-gradient(115deg, #4c1d95 0%, #7c3aed 38%, #a21caf 65%, #4c1d95 100%);
+  border: 1px solid #c084fc;
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.48);
 }
 
 .kalv-meta {
   font-size: calc(12px * var(--co-chu, 1));
   color: var(--ui-ink-soft, #575044);
 }
+
+/* Tương thích Dark Mode (Dracula / Huyền Ngọc / Dạ Sắc / Game Dark) */
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-linh,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-linh,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-linh,
+html[data-theme="dark"] .kalv-stat-num.tier-linh { color: #34d399; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-huyen,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-huyen,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-huyen,
+html[data-theme="dark"] .kalv-stat-num.tier-huyen { color: #60a5fa; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-dao,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-dao,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-dao,
+html[data-theme="dark"] .kalv-stat-num.tier-dao { color: #fbbf24; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-thai_co,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-thai_co,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-thai_co,
+html[data-theme="dark"] .kalv-stat-num.tier-thai_co { color: #fb7185; }
+
+html[data-qlth-theme="da_sac_muc"] .kalv-stat-num.tier-hon_don,
+html[data-qlth-theme="huyen_ngoc"] .kalv-stat-num.tier-hon_don,
+html[data-qlth-theme="dracula"] .kalv-stat-num.tier-hon_don,
+html[data-theme="dark"] .kalv-stat-num.tier-hon_don { color: #c084fc; }
 
 @media (prefers-reduced-motion: reduce) {
   .kalv-badge {

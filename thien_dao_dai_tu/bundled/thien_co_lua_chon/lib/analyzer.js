@@ -576,7 +576,7 @@ function inspectEffects(effects = [], tt = null) {
         if (line) addLine(line);
       }
       if (TRAP_EFFECT_KEYS.has(key)) {
-        pushUnique(flags.trapReasons, `Hiệu ứng nguy hiểm: ${EFFECT_LABELS[key] || key}`);
+        pushUnique(flags.trapReasons, `Hiệu ứng nguy hiểm: ${EFFECT_LABELS[key] || 'hiệu ứng bất lợi'}`);
       }
     }
 

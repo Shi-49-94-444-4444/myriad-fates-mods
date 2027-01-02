@@ -4,6 +4,7 @@
 //   - `core/world/market_glut` (glutTier, glutTierIn, marketGlutPrice, glutRoom, marketGlutRefusal, addMarketGlut)
 //   - `core/encounter/shop/trade` (shopSell, previewBulkSell, shopSellBulk)
 import { commitStateSync } from './runtime_bus.js';
+import { getMagicStoragePrefs, collectPlayerStoragePools } from './magic_storage.js';
 
 export const KEY_GT_CFG = 'mod:thien_dao_dai_tu:gian_thuong';
 
@@ -479,9 +480,64 @@ export function previewRemoteAutoSell(tt, { mode = 'below_realm', realmGap = 2, 
       unitPrice,
       subTotal,
       cityName: resolved?.cityName || 'Chợ thương hội',
+      fromStorage: false,
     });
     totalQty += qty;
     totalEarned += subTotal;
+  }
+
+  // Chỉ quét thêm đồ trong các Kho Động Phủ nếu người chơi TẮT tùy chọn "Không bán đồ trong kho"
+  const { noSellFromStorage } = getMagicStoragePrefs();
+  if (!noSellFromStorage) {
+    const meta = tt?.state?.()?.meta || null;
+    const pools = collectPlayerStoragePools(run, meta);
+    for (const pool of pools) {
+      for (const [itemId, rawQty] of Object.entries(pool.kho || {})) {
+        const qty = Math.floor(Number(rawQty) || 0);
+        if (qty <= 0) continue;
+        const it = tt.content?.items?.get?.(itemId);
+        if (!it || (Number(it.gia) || 0) <= 0) continue;
+        if (keepSet.has(itemId)) {
+          if (!keptList.some((k) => k.itemId === itemId)) keptList.push({ itemId, name: it.ten || itemId });
+          skippedCount += 1;
+          continue;
+        }
+        if (isProtectedFromAutoSell(nv, it, itemId, placedSet, learnedRecipes)) {
+          skippedCount += 1;
+          continue;
+        }
+        let match = false;
+        if (mode === 'below_realm') {
+          const itRealm = Number(it.canh_gioi);
+          const isGearOrArt = ['phap_khi', 'cong_phap', 'bao_vat', 'dung_cu', 'phuong_tien', 'tru_vat', 'tran_ban'].includes(it.loai);
+          if (isGearOrArt && Number.isFinite(itRealm) && itRealm <= maxJunkRealm && curRealm >= 2) match = true;
+        } else if (mode === 'trade_goods') {
+          if (it.loai === 'dac_san' || it.xuat_xu) match = true;
+        } else if (mode === 'learned_recipes') {
+          if (it.loai === 'don_phuong') {
+            const dpId = it.day_dp || it.bi_phuong || it.recipe;
+            if (dpId && learnedRecipes.has(dpId)) match = true;
+          }
+        }
+        if (!match) continue;
+        const resolved = priceResolver ? priceResolver(tt, it, qty) : defaultResolveBestPrice(tt, it);
+        const unitPrice = Math.max(1, Math.round(Number(resolved?.price) || 1));
+        const subTotal = unitPrice * qty;
+        lines.push({
+          itemId,
+          name: `${it.ten || itemId} [Kho: ${pool.label}]`,
+          qty,
+          keptEquipped: 0,
+          unitPrice,
+          subTotal,
+          cityName: resolved?.cityName || 'Chợ thương hội',
+          fromStorage: true,
+          storageKho: pool.kho,
+        });
+        totalQty += qty;
+        totalEarned += subTotal;
+      }
+    }
   }
 
   lines.sort((a, b) => b.subTotal - a.subTotal);
@@ -489,18 +545,35 @@ export function previewRemoteAutoSell(tt, { mode = 'below_realm', realmGap = 2, 
 }
 
 export function executeRemoteAutoSell(tt, preview) {
-  const run = tt?.state?.()?.run;
+  const st = tt?.state?.();
+  const run = st?.run;
+  const meta = st?.meta;
   const nv = run?.nhanVat;
   if (!nv || !preview?.lines?.length) {
     return { ok: false, msg: 'Không có vật phẩm nào phù hợp để dọn kho.' };
   }
   let earned = 0;
   let soldQty = 0;
+  let touchedStorage = false;
+  const { noSellFromStorage } = getMagicStoragePrefs();
   const protMap = protectedCounts(tt, nv);
   const keepSet = loadAutoSellKeep();
   const locked = new Set(Array.isArray(nv.khoaVat) ? nv.khoaVat : []);
   for (const line of preview.lines) {
     if (keepSet.has(line.itemId) || locked.has(line.itemId)) continue;
+    if (line.fromStorage) {
+      if (noSellFromStorage || !line.storageKho) continue;
+      const have = Math.floor(Number(line.storageKho[line.itemId]) || 0);
+      const take = Math.min(have, line.qty);
+      if (take <= 0) continue;
+      const left = have - take;
+      if (left <= 0) delete line.storageKho[line.itemId];
+      else line.storageKho[line.itemId] = left;
+      earned += take * line.unitPrice;
+      soldQty += take;
+      touchedStorage = true;
+      continue;
+    }
     const have = Math.floor(Number(nv.tuiDo?.[line.itemId]) || 0);
     const { sellable } = getSafeSellableQty(tt, nv, line.itemId, protMap);
     const take = Math.min(sellable, line.qty);
@@ -512,6 +585,7 @@ export function executeRemoteAutoSell(tt, preview) {
     soldQty += take;
   }
   nv.linhThach = (Number(nv.linhThach) || 0) + earned;
+  if (touchedStorage && meta) { try { tt.game?.writeMeta?.(meta); } catch {} }
   commitStateSync(tt);
   return {
     ok: true,
