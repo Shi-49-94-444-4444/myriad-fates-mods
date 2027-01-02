@@ -48,22 +48,26 @@ html[data-qlth-theme="da_sac_muc"] .ui-hover-tip:not(:has(.ui-the-vat)) :is(.so-
   color: #f1fa8c !important;
 }
 
-/* Clicked item detail: keep native flex layout intact; only allow long text to wrap cleanly. */
+/* Clicked & hover item detail: let label (dt) wrap cleanly while keeping numeric value (dd) intact on one line. */
 :root:root .ui-the-vat .bnv-tt-bang > div {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: baseline !important;
   gap: 8px !important;
 }
 :root:root .ui-the-vat .bnv-tt-bang dt {
-  flex: 0 0 auto !important;
-  max-width: 45% !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
   white-space: normal !important;
   overflow-wrap: break-word !important;
 }
 :root:root .ui-the-vat .bnv-tt-bang dd {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
+  flex: 0 0 auto !important;
   text-align: right !important;
-  white-space: normal !important;
-  overflow-wrap: break-word !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: keep-all !important;
 }
 :root:root .ui-the-vat .ui-mo-ta-hq {
   overflow-wrap: anywhere !important;
